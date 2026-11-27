@@ -1,0 +1,285 @@
+# Steel Tide: every model, and where its rebuild stands
+
+## How to use this file
+
+- One row per model. Status is exactly one of: `not started`, `modeling`, `in game`, `checked`, `checked, kept as is`.
+  - `modeling`: a Blender script exists and is being worked on. `in game`: the new model is loaded by the game, pictures
+    not yet passed. `checked`: turntable pictures compared with references and passed. `checked, kept as is`: compared
+    with the standard (the Elite Diver helmet) and found good enough, so not rebuilt; still needs a screenshot.
+- When resuming, always read this file and `git log --oneline -15` first.
+- Commit after every finished model (update its row in the same commit). Push after each finished group (all rows of the
+  group `checked` or `checked, kept as is`), never a half-finished group. Old models stay in the game until their
+  replacement is `checked`.
+- Scripts: group 1 in `tools/cosmetics/` (shared library `kit.py`), everything else in `tools/blender/<model>.py`.
+  Exports go to `assets/` as Draco `.glb` with meshes `<name>_lod0`, `_lod1`, `_lod2` and WebP textures.
+- Screenshots: turntable pictures live in the owner's notes folder under `report/` (not in this repo).
+- Triangles are left blank until a script reports them. Line numbers below are as of commit `fcd0f9b`.
+
+## Budgets per tier (PROPOSED, not yet agreed)
+
+What the game draws today (from earlier measurements in the notes, may be out of date): aircraft 14k to 29k triangles
+near, about 500 far; patrol boat 14k, corvette 32k, battlecruiser 100k, carrier 58k, submarines 8k to 11k near, about
+1k far (25 Nov, before cabins and the Super Destroyer); a person's middle level about 10k (Beta 0.6.1); a whole battle
+180k to 300k triangles and about 150 draw calls. Today units have two levels (near `lod0`, far `lod1`, switched at
+`lodDist x quality.lod`: ships at length x 16, aircraft at length x 34, js/sim/unit.js, jet.js, heli.js) plus `fine`
+detail on Medium and up (`fineDetail()`, js/units/v2/airkit.js). People have three levels and a first-person arms set.
+The one finished item, the Elite Diver helmet: 16,724 / 5,536 / 1,104 triangles, three 1024 px textures, 482 KB.
+
+| Tier | Near (lod0) | Mid (lod1) | Far (lod2) | Textures (largest shipped) | File size | Draw calls |
+|---|---|---|---|---|---|---|
+| HERO cosmetic (helmet, uniform) | 18,000 | 6,000 | 1,200 | 3 x 1024 (base, normal, AO-rough-metal) + 1024 base per extra nation | 500 KB | 1 + glass |
+| HERO accessory | 4,000 | 1,500 | none (dropped on far level, as today) | 3 x 512, or a shared accessory atlas 3 x 1024 | 150 KB | shares the figure's |
+| HERO person (body + head + hands, any uniform) | 25,000 | 10,000 | 2,500 | body 2048, head 2048 per skin tone (6 tones) | 4 MB all tones | 3 to 4 |
+| HERO first-person rifle / arms | 30,000 / 15,000 | 5,000 (3rd person) | 1,000 | 3 x 2048 rifle, arms use the uniform's | 1.5 MB | 3 |
+| HERO unit (ships, subs, aircraft), hull and superstructure only | 40,000 + 750 x length in m (cap 320,000) | 25% of near | 3% of near, at least 1,000 | aircraft: 3 x 2048 unique set; ships and subs: shared tiling PBR sets 3 x 2048 + one 2048 mask set per ship (AO, grime, paint zones) | aircraft 3 MB, ships 6 MB, Super Destroyer 9 MB with interior | aircraft 15, ships 45 (turrets extra) |
+| MAJOR turret or gun | heavy 25,000, deck gun 12,000, CIWS / SAM 10,000, MG 6,000 | 25% | 3%, at least 150 | 3 x 1024 (heavy 2048) | 600 KB | 2 (base, elevating part) as today |
+| MAJOR ordnance (missile, bomb, torpedo) | 3,000 | 800 | 100 | shared ordnance atlas 3 x 1024 | 300 KB all | 1 to 2, instanced |
+| MAJOR interior room / carrier deck vehicle | 20,000 a room / 8,000 a vehicle | 25% | none / 200 | shared interior trim sheet 3 x 2048 | 400 KB a room | |
+| MAJOR island (terrain + coast) | 80,000 | 20,000 | 4,000 | terrain splat 4 layers x 3 x 1024 + 2048 mask | 3 MB all five | |
+| MINOR prop / debris / casing | 1,500 (casing 100) | 400 | 60 or dropped | shared prop atlas 3 x 1024 (512 a prop) | 50 KB | instanced or merged |
+
+Examples of the HERO unit rule (near): fighter 19 m 54k, attack helicopter 15 m 51k, bomber 44 m 73k, patrol boat 34 m
+66k, corvette 95 m 111k, recon sub 42 m 72k, attack sub 68 m 91k, battlecruiser 250 m 228k, carrier 330 m 288k, Super
+Destroyer 360 m 310k.
+
+Graphics settings (PROPOSED; the texture cap is `QUALITY[preset].tex` in js/core/config.js, the distance factor
+`QUALITY[preset].lod`):
+
+| Setting | Player's own unit / first person | Everything else | Textures |
+|---|---|---|---|
+| Ultra | near | near inside lodDist x 1.8, then mid, far beyond 3 x | full size (2048 / 1024) |
+| High | near | near inside lodDist x 1.3, then mid, far beyond 2.5 x | one step down: 1024 for 2048 items, 1024 cosmetics |
+| Medium | near | near inside lodDist x 1, then mid, far beyond 2 x | 1024 / 512 |
+| Low | near | mid inside lodDist x 0.75, then far | 512 |
+| Fast Graphics | mid (first-person rifle and arms near) | far beyond 150 m, mid inside | 256 (as today) |
+
+Crowds always use the far person level baked to vertex colours. The lower texture sizes should ship as separate small
+files loaded first (see staged loading below), not be cut down in the browser.
+
+## 1. Helmets, uniforms, accessories
+
+Shared for every helmet: weighted 100% to the `head` bone, fits all six heads in `assets/people` without floating or
+clipping, material slots `hel` / `helglass` (`gear.material(key, 'shell' | 'glass', nation)`), an entry in `GEAR_ITEMS`
+(js/units/v2/gear.js: file, glass look, `nations`, `anchors.crownBack` for head accessories), per-nation crowd vertex
+colours, and the code-built look as fallback while loading. Shared for every uniform: skinned to the 23 bones of `SK`
+(hips, spine, chest, neck, head, uarmR/L, larmR/L, handR/L, finR/L, fin2R/L, thumbR/L, ulegR/L, llegR/L, footR/L; same
+in tools/people/fit.py), the attachment points `attach_head`, `_face`, `_back`, `_chest`, `_belt`, `_neck`,
+`_shoulderL/R`, `_kneeL/R` (`ATTACH`, human.js line 806) sitting on its new surface, first-person sleeves and gloves
+(`parts: 'arms'`), the `tint` vertex attribute (per-person dye in crowds), three levels. Shared for every accessory:
+its slot in js/core/cosmetics.js (`SLOTS`, one per slot, `MAX_ACCESSORIES` 4), drawn on levels 0 and 1 only, fits over
+every uniform and vest (`surfZ`, `shoulderY`, vest type `carrier` / `flak` / `float` / `harness`).
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Elite Diver helmet (`diver`) | HERO | checked | assets/cosmetics/diver_helmet.glb via gear.js `loadItem`; fallback human.js `buildFigure` (`H === 'diver'`) | tools/cosmetics/diver_helmet.py | 16,724 / 5,536 / 1,104 | 3 x 1024 WebP | report/cosmetics/diver-helmet.jpg | glass part (tinted, coat 1), `anchors.crownBack`, blocks the gas mask | Live in Beta 0.7.0 (482 KB; 498 KB on disk after the glass and far-level fixes in fcd0f9b). Not yet tested: hose and neck dam in extreme head poses, chemlights on it. |
+| Heavy Ballistic helmet (`heavy`) | HERO | modeling | assets/cosmetics/heavy_helmet.glb (+ `_extro.webp`); fallback human.js `buildFigure` (`H === 'heavy'`) | tools/cosmetics/heavy_helmet.py | | 1024 WebP set + Extro base | report/cosmetics/heavy-helmet-aethia.jpg, heavy-helmet-extro.jpg (work pictures) | visor glass, Extro colourway, `anchors.crownBack`, blocks the gas mask | Committed in fcd0f9b, not pushed. 486 KB + 95 KB. |
+| Standard combat helmet (`standard` = `combat`) | HERO | modeling | assets/cosmetics/combat_helmet.glb (+ `_extro.webp`); fallback human.js `combatHelmet()` | tools/cosmetics/combat_helmet.py | | 1024 WebP set + Extro base | report/cosmetics/standard-helmet-aethia.jpg, standard-helmet-extro.jpg (work pictures) | `standard: true` (start-up waits for it), camo cover per nation, `anchors.crownBack` | Committed in fcd0f9b, not pushed. Also worn by every marine, gunner and lookout (role helmet `combat`), so it is in every crowd. 357 KB + 65 KB. |
+| Deck Crew cranial (`deckcrew` = `cranial`) | HERO | not started | human.js `buildFigure` (`H === 'cranial'`) | | | | | goggles on top, ear cups | Worn by all flight-deck crew (role `deck`). |
+| Arctic Ops helmet and balaclava (`arctic`) | HERO | not started | human.js `buildFigure` (`H === 'arctic'`) | | | | | balaclava covers the face (head flags) | |
+| Flight Helmet (`flight`) | HERO | not started | human.js `buildFigure` (`H === 'flight'`) | | | | | visor glass, oxygen hose to the chest, blocks the gas mask | Also every pilot (role `pilot`) and the pilots baked into cockpits (airkit.js `pilotGeo`). |
+| Tac-Ops helmet (`tacops`) | HERO | not started | human.js `buildFigure` (`H === 'tacops'`) | | | | | night-vision mount, rails, headset | An uncommitted tools/cosmetics/tacops_helmet.py appeared while this file was written: set `modeling` once it is committed. |
+| Bridge Officer peaked cap (`officer` = `peaked`) | HERO | not started | human.js `buildFigure` (`H === 'peaked'`) | | | | | | |
+| Fleet fatigues (`standard` = `fatigues`) | HERO | not started | human.js `buildFigure` / `addPart` + `clothShape('shirt'/'trousers')`, `vest()` (`carrier`), `boot()`; humankit.js `UNIFORMS.fatigues`, camo canvas | | | | | nation camo, plate carrier with 3 mag pouches, admin pouch, radio, gear belt | Every marine wears it. |
+| Flight-deck jersey and float vest (`deckcrew` = `jersey`) | HERO | not started | human.js `buildFigure`, `vest()` (`float`); `UNIFORMS.jersey` | | | | | 7 jersey colours (`JERSEY`: yellow, green, red, blue, white, brown, purple) dyed through `tint`; ordnance crew red, fuel purple (js/sim/crew.js `attend`) | Owner wants job letters on the back. All deck crew wear it. |
+| Arctic parka (`arctic`) | HERO | not started | human.js `buildFigure`; `UNIFORMS.arctic` (fur trim) | | | | | | |
+| Flight suit with harness and G-suit (`flight` = `flightsuit`) | HERO | not started | human.js `buildFigure`, `vest()` (`harness`); `UNIFORMS.flightsuit` | | | | | seated pose for cockpits | Also every pilot. |
+| Tac-Ops kit (`tacops`) | HERO | not started | human.js `buildFigure`; `UNIFORMS.tacops` (fatigues + black carrier, kneeboard) | | | | | | |
+| Dress uniform (`officer` = `dress`) | HERO | not started | human.js `buildFigure`; `UNIFORMS.dress` (ribbons, sword) | | | | | | |
+| Drysuit (`diver` = `drysuit`) | HERO | not started | human.js `buildFigure`; `UNIFORMS.drysuit` (weights, fins, nation stripe) | | | | | fins on the back clear of back accessories | |
+| Heavy armoured suit (`heavy`) | HERO | not started | human.js `buildFigure`; `UNIFORMS.heavy` (fatigues + plates) | | | | | | |
+| Tac-Pack (`tacpack`) | HERO | not started | human.js `buildFigure` accessories block (`has('tacpack')`, line 701) | | | | | back slot, bone `chest` | The cosmetics brief planned to keep accessories code-built; the all-models request makes them HERO. |
+| Parachute (`parachute`) | HERO | not started | human.js line 702 | | | | | back slot, bone `chest`, red handle on the front | |
+| Oxygen Tank (`oxygen`) | HERO | not started | human.js line 703 (shared branch with dual) | | | | | back slot, hose to the chest | |
+| Dual Oxygen Tank (`dualoxygen`) | HERO | not started | human.js line 703 | | | | | back slot | |
+| Mag Pouches (`magpouches`) | HERO | not started | human.js line 708 | | | | | chest slot; two layouts (on a vest: side pouches; without: three on the chest) | |
+| Radio (`radio`) | HERO | not started | human.js line 709 | | | | | chest slot, whip antenna | |
+| Grenade Pouches (`grenades`) | HERO | not started | human.js line 710 | | | | | chest slot, bones spine/chest 50/50 | |
+| Flare Gun (`flaregun`) | HERO | not started | human.js line 711 | | | | | belt slot, bone `hips`, left hip | |
+| Dive Knife (`diveknife`) | HERO | not started | human.js line 712 | | | | | belt slot, bone `hips` | Drysuit set also has a leg knife in the owner's spec. |
+| Sidearm Holster (`sidearm`) | HERO | not started | human.js line 713 | | | | | belt slot, bone `ulegR`, thigh strap | |
+| Gas Mask (`gasmask`) | HERO | not started | human.js line 714 | | | | | face slot, bone `head`, glass eyes; hidden with diver, flight and heavy helmets | |
+| Binoculars (`binoculars`) | HERO | not started | human.js line 719 | | | | | neck slot, strap | The lookout's hand-held pair is a separate prop (group 2). |
+| Knee Pads (`kneepads`) | HERO | not started | human.js line 720 (shared with the set) | | | | | limbs slot, bones `llegR/L` | |
+| Shoulder Pads (`shoulderpads`) | HERO | not started | human.js line 721 (shared with the set) | | | | | limbs slot, bones `uarmR/L` | |
+| Shoulder and Knee Pad Set (`padset`) | HERO | not started | human.js lines 720 and 721 | | | | | limbs slot | Can reuse the two rows above. |
+| Dog Tags (`dogtags`) | HERO | not started | human.js line 722 | | | | | detail slot, chain round the neck | |
+| Chemlights and IR Strobe (`chemlights`) | HERO | not started | human.js line 723 | | | | | detail slot; strobe sits on `anchors.crownBack` of a Blender helmet, else at a fixed point | |
+
+## 2. Marine body and face for all crew types, first-person rifle and hands
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Person body (every role: marine, sailor, crew, officer, gunner, lookout, pilot, deck) | HERO | not started | tools/people/build.py + fit.py -> assets/people/people.bin, people.json; js/units/v2/people.js `loadPeople`; human.js `buildSoldier`, `buildFigure`, `addPart` | | | | | skeleton `SK` (23 bones, bind pose arms and legs straight down, kept identical in fit.py and human.js), `ATTACH` points, poses and IK in human.js (`solve`, `armIK`, `animateSoldier` states idle, stand, walk, run, crouch, air, dead, patrol, watch, signal, work, sit), 3 levels, `userData.tris`, collision box 0.4 x 1.85 m (js/sim/soldier.js) | Different heights and builds per person since Beta 0.6.1. If people files fail, the old simple figure is used. |
+| Head, face, hair, six skin tones | HERO | not started | assets/people (MakeHuman head), skin_0..5.webp; humankit.js `SKIN`, `hairline`, `drawFace` (fallback), `kit.skin` (physical material with sheen) | | | | | six faces, skin material slot `skin`, scalp flag for helmets (`headFix`) | |
+| First-person arms and hands | HERO | not started | js/sim/v2/fpview.js (`buildSoldier(..., { parts: 'arms' })`) | | | | | the uniform's sleeves and gloves, `holdRifle`, `reloadPose` | |
+| Rifle (first and third person) | HERO | not started | human.js `rifleGeo`, `buildRifle(lod 0..2)` | | | | | separate `mag` mesh (reload), anchors `butt`, `muzzle`, `eject`, `sight`, `wristR`, `wristL` (`RB`, line 735), lens glass slot | fpview.js uses level 0. |
+| Sailor's cap (`cap`) | MAJOR | not started | human.js `buildFigure` (`H === 'cap'`) | | | | | | Crew only (sailor, crew, officer); not sold. |
+| Working uniform (sailor, crew) | MAJOR | not started | human.js `buildFigure`; `UNIFORMS.working` | | | | | `tint` dye | |
+| Khaki uniform (officer) | MAJOR | not started | human.js `buildFigure`; `UNIFORMS.khaki` | | | | | | |
+| Battle dress and flak vest (gunner, lookout) | MAJOR | not started | human.js `buildFigure`, `vest()` (`flak`); `UNIFORMS.battle` | | | | | gunner turns with his gun (`turret.gunner`) | |
+| Lookout's hand-held binoculars | MINOR | not started | human.js `buildFigure` (`S.prop === 'binoculars'`, line 726) | | | | | held in both hands in the `watch` pose | |
+| Pilot in the cockpit (seated) | MAJOR | not started | js/units/v2/airkit.js `pilotGeo` (baked `sit` pose, level 1) + `addPilot` (seat) | | | | | head at the old dummy's head point, flight-suit dye, near aircraft model only | Rebuilt for free once body, flight suit and flight helmet are done. |
+| Crowd figures (baked, instanced) | MINOR | not started | human.js `bakeFigure`; js/sim/v2/crew.js | | | | | vertex colours (cosmetic items bake their base colour), one instanced draw per pose | |
+| Contact shadow blob | MINOR | not started | humankit.js `blobGeometry`, `kit.blob` | | | | | | |
+
+## 3. Playable ships
+
+Shared for every ship (js/units/v2/shipkit.js `startShip` / `finishShip`): `userData.model` with `dims`, `turrets`
+(order fixed per ship, read by weapons and crew), `spinners`, `decks` (walkable rectangles), `blocks` (solid boxes),
+`posts` (crew stations: bridge, deck, lookout, flight), `smoke` (funnel points), `view` (`bridge` eye, `chase`,
+`chaseH`), `interior`; a far model (`lod 1`) with `proxy()` turrets; materials named `ship_hull_<nation>`,
+`ship_sup_`, `ship_deck_`, `ship_flight_` (paint schemes repaint their `map`; names with `insignia` / `hullnum` /
+`deck` are treated as markings or deck), the hull waterline shader (`ShipPaint`: anti-fouling and boot-topping from
+height), hull numbers and insignia decals, metre UVs. Cabins are carved by js/units/v2/cabins.js out of the biggest
+deckhouse block, so that block must stay. Camera: `bridgeEye` raycasts the near model (js/sim/camrig.js).
+Damage today: scorch decals added at hit points (js/sim/unit.js `addScorch`); ships sink whole (no wreck pieces).
+Both nations are built by one function each with nation branches (Aethia knuckled and faceted, Extro flared and upright).
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Battlecruiser hull and superstructure | HERO | not started | js/units/v2/battlecruiser.js `buildBattlecruiser` / `make` | | | | | turrets in order heavy x4 (z -78, -58, 58, 78), ciws x2, sam, mg x8; 3 radar spinners; `dock` { pos L/2+24, yaw, exit } with pontoon arms, gangways, gantry crane; 2 smoke points; insignia discs on turrets 2 and 3 | 250 m. |
+| Super Destroyer hull and superstructure | HERO | not started | js/units/v2/superdestroyer.js `buildSuperDestroyer` / `make`, `deckGeo`, `roofGeo` | | | | | turrets heavy x12 (4 centre line, 8 wings), sam x10, ciws x8; 3 spinners; `dockDoors` [2 Groups, `userData.side`]; `dock` { under, depth, only: 'attacksub' }; `helipads`; deck openings for the stair tower and hatchway; glass `sdGlass.insignia` | 360 m. Must line up with the interior's `PLAN`. |
+| Aircraft Carrier hull, flight deck and island | HERO | not started | js/units/v2/carrier.js `buildCarrier` / `make`, `paintDeck` (canvas deck markings) | | | | | turrets ciws x4, mg x4, sam x2; 2 spinners; `deckY`, `catapults` (x -8.5, 8.5), `landing` (angled strip, `stripX`), `helipads` (2), `parking` (12), `elevators` (3), `spawn.marine`; deck paint plane `carrierDeckPaint_<nation>` | 330 m. 10 fighters and 2 attack helicopters are parked on it as full near models (js/world/battle.js `parkedGroup`). |
+| Corvette hull and superstructure | HERO | not started | js/units/v2/corvette.js `buildCorvette` / `make` | | | | | turrets deckgun, mg (hangar roof); 2 spinners; `helipad` { pos, r 5 }; hangar roof deck | 95 m. |
+| Patrol Boat hull and superstructure | HERO | not started | js/units/v2/patrolboat.js `buildPatrolBoat` / `make` | | | | | turret mg (foredeck); 1 spinner; deckhouse roof deck; RHIB and crane aft | 34 m. |
+| Ship radar sets (bar, panel, twin, mesh) | MAJOR | not started | js/units/v2/shipkit.js `radar(M, kind)` | | | | | one Group turning about Y from the foot of its pedestal (`spin()`), one draw call | Shared by all five ships and the carrier; rebuild with the first ship that uses each. |
+
+## 4. Aircraft
+
+Shared for every aircraft: `userData.model` with `dims` (span is used by wreck cutting and the rearm crew ring),
+`gearHeight`, `gear` (Groups shown when the gear is down), `engines`, `burners` (afterburner cones, hidden until used),
+`pylons`, `spinners`, `turrets`, `cockpit` (first-person eye and cockpit frame), `nose` { pos, radius } (shark-mouth
+paint), `view`; control surfaces on hinge nodes (airkit.js `hinge` / `pivot`); far model (`lod 1`) silhouette;
+materials `airPaint_<nation>` (paint schemes repaint the camouflage `map`), `airTrim/airMetal ... .insignia` and
+`airGlazing_ ... .insignia` (left alone by paint), vertex colours (wreck pieces copy them); wreckage is cut from the
+near model by zones (js/sim/wreck.js `template`), spinners come away whole.
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Attack Helicopter | HERO | not started | js/units/v2/helicopters.js `buildAttackHeli` / `makeAttack` | | | | | main and tail rotor spinners { node, axis, speed, blades, disc }, `rotorDisc`, `tailDisc`; chin turret (group 6); 4 pylons with AGMs and rocket pods; fixed gear | 15 m. |
+| Stealth Fighter | HERO | not started | js/units/v2/fighter.js `buildFighter` / `make` | | | | | `surfaces` elevL/R (all-moving, rotation.x), ailL/R; `rudders` [2] on canted hinges; gear [nose, left, right] with doors; 2 engines and burners; 4 pylons with AAMs; cockpit (0, 0.95, -4.95) | 19 m. Canopy does not open. |
+| Heavy Bomber | HERO | not started | js/units/v2/bomber.js `buildBomber` / `make` | | | | | `swing` [left, right] wing Groups with `swingSign` [1, -1] (0 to 0.85 rad); `surfaces` elevL/R; `rudders` [1]; 4 engines and burners; `bay` (release point); 3 pylons | 44 m. |
+| Recon Plane | HERO | not started | js/units/v2/reconplane.js `buildReconPlane` / `make` | | | | | spinners: radar dome (axis y, 0.8) and 2 propellers (axis z, +-40, `blades`, `disc`, `park`); `surfaces` elevL/R, ailL/R; `rudders` [1 or 2] | 26 m. Aethia T-tail, Extro twin fins. |
+| Transport Helicopter | HERO | not started | js/units/v2/helicopters.js `buildTransportHeli` / `makeTransport` | | | | | 2 rotor spinners (forward = `rotorDisc`, aft = `tailDisc`); `seats` [8]; `door` (behind the rear ramp) | 16 m. Seated passengers are not drawn today. |
+
+## 5. Submarines
+
+Shared: origin at the waterline when surfaced, hull axis at `axisY` = -0.2 x diameter; `userData.model` with `mast`
+(periscope Group moved between `userData.down` and `.up`), `scopeTop`, `tubes`, `sailTop`, `axisY`, `spinners`
+(propulsor rotor { axis 'z', speed 12, prop: true }), `decks` (casing), `blocks` (sail), `posts`, `view`; material
+`ship_sub_<nation>` with its own waterline band. Dive planes do not move today.
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Recon Sub | HERO | not started | js/units/v2/submarines.js `buildReconSub` -> `buildSub(..., RECON)` | | | | | X stern planes, bow planes, no tubes; fits the battlecruiser dock | 42 m, diameter 5.2 m. |
+| Attack Sub | HERO | not started | js/units/v2/submarines.js `buildAttackSub` -> `buildSub(..., ATTACK)` | | | | | cross stern planes, fairwater planes, 4 bow `tubes`; fits the Super Destroyer's underwater dock (`only: 'attacksub'`) | 68 m, diameter 8 m. Same code as the Recon Sub with other numbers. |
+
+## 6. Turrets, guns and weapons
+
+Shared for every ship mount (js/units/v2/turrets.js `makeTurretV2` / `build`, placed by `mount()`): the object
+{ kind, node, pitch, muzzles, rest, arc, minPitch, maxPitch, gunner, yaw, elev }; `node` turns about Y at the base,
+`pitch` is the child Group at the trunnion (rotation.x up), barrels along -Z, muzzle Object3Ds under `pitch`; trunnion
+and muzzle positions match the old mounts; two draw calls (base, elevating part); a static `proxy()` stand-in for far
+models; Gold Trim paint turns everything under a turret node gold (js/gfx/paint.js `applyPaint`).
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Triple 380 mm heavy turret (`heavy`) | MAJOR | not started | turrets.js `build('heavy')`; far: `proxy` | | | | | pitch at (0, 2.9, -4.2), 3 muzzles x -2.1 / 0 / 2.1 at z -13.2, elevation -0.05 to 0.75 | Battlecruiser x4, Super Destroyer x12. |
+| Twin 76 mm deck gun (`deckgun`) | MAJOR | not started | turrets.js `build('deckgun')`; far: `proxy` | | | | | pitch at (0, 1.5, -1.6), 2 muzzles x -0.45 / 0.45 at z -5.1, elevation -0.08 to 1.2 | Corvette. |
+| Close-in AA gun (`ciws`) | MAJOR | not started | turrets.js `build('ciws')` | | | | | pitch at (0, 1.9, 0), 1 muzzle (0, -0.05, -2.6), elevation -0.2 to 1.45; radar on the elevating part | Aethia tall radome, Extro radar drum (branches). |
+| SAM launcher (`sam`) | MAJOR | not started | turrets.js `build('sam')` | | | | | pitch at (0, 2.2, 0), 2 muzzles x +-1.25 at z -2.3, rest elevation 0.5, range 0.1 to 1.3 | Aethia 8-cell box, Extro rail launcher carrying `buildSAM` rounds. |
+| Ship machine gun mount (`mg`) | MAJOR | not started | turrets.js `build('mg')` | | | | | pitch at (0, 1.25, 0), muzzle (0, 0.02, -1.6), `gunner` (0, 0, 0.85), elevation -0.3 to 1.3 | Manned by a crew figure or the player. |
+| Quad chin gun (attack helicopter) | MAJOR | not started | helicopters.js `chinTurret` | | | | | `node`, `pitch` at (0, -0.42, 0), `barrels` Group spun about Z when firing, arc 1.9, elevation -1.0 to 0.25; mounted at (0, -0.95, -3.6) | |
+| Rocket pod (attack helicopter) | MAJOR | not started | helicopters.js `rocketPod` | | | | | | Decoration: the helicopter fires no rockets. |
+| Vertical-launch cells | MAJOR | not started | shipkit.js `vls` | | | | | modules of 8 cells, origin on the deck | Static. Corvette, battlecruiser, others. |
+| Anti-ship missile canisters | MAJOR | not started | shipkit.js `canisters` | | | | | | Static. |
+| Decoy launcher | MAJOR | not started | shipkit.js `decoys` | | | | | | Static. |
+| Air-to-air missile (IR and radar share it) | MAJOR | not started | js/units/v2/ordnance.js `buildAAM` | | | | | [{ geo, mat }] parts, nose -Z, origin mid-length, full size 3.6 m, at most 2 parts | In flight (js/sim/weapons.js) and on fighter pylons. |
+| Surface-to-air missile | MAJOR | not started | ordnance.js `buildSAM` | | | | | same form, 5.4 m | Also on the Extro SAM launcher. |
+| Guided attack missile | MAJOR | not started | ordnance.js `buildAGM` | | | | | same form, 1.9 m | Also on helicopter pylons. |
+| 900 kg bomb | MAJOR | not started | ordnance.js `buildBomb` | | | | | same form, 3.3 m | |
+| Heavy torpedo | MAJOR | not started | ordnance.js `buildTorpedo` | | | | | same form, 5.8 m | |
+
+## 7. Interiors, carrier deck equipment, islands
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Super Destroyer interior | HERO | not started | js/units/v2/sdinterior.js `buildInterior` (stair tower, upper deck: lobby, mess, barracks, armoury, briefing; lower deck: engine rooms, generators, pumps; dock bay with hoist and water; bridge consoles, helm, chart table), `interiorMats`, `signGeo` | | | | | `PLAN` drives walls, decks (`in: 1`), blocks and posts; `zones` (camera inside), `hole` (no sea drawn), alert lighting (`setAlert`), sign plates (`SIGN`) | Shown only while the camera is at the ship. |
+| Ship compartments (patrol 1 cabin, corvette 8, battlecruiser 12, carrier 9 to 11) | MAJOR | not started | js/units/v2/cabins.js `addCabins` (passage, mess tables and benches, bunks, lockers, consoles, chart table, notice and status boards, open watertight door) | | | | | layout computed from the deckhouse block size; door on the side with more deck; `interior` { group, mats, zones, hole, door, rooms } | One code path for four ships; furniture generated by room size. |
+| Ship bridge view (first person) | MAJOR | not started | cabins.js `buildBridgeView` (windows, wipers, console, helm and binnacle, overhead panel, chair, chart table) | | | | | built round `view.bridge`, shown by js/sim/player.js `camera()` | |
+| Aircraft cockpit, first person (jet and helicopter) | MAJOR | not started | js/sim/camrig.js `buildCockpit(kind)` | | | | | placed at `model.cockpit`; must not block the forward view | Not in the owner's list. Today plain boxes and bars in one dark material. |
+| Carrier catapults (tracks, shuttles, bow fittings) | MAJOR | not started | carrier.js `make` (catapults section) | | | | | track lines at x -8.5 / 8.5, z -161 to -64 (`catapults` length 95) | Shuttle does not move. |
+| Carrier blast-deflector panels | MAJOR | not started | carrier.js `make` | | | | | at z -52 behind each catapult | Static (flat on deck). |
+| Carrier arresting wires and sheaves | MAJOR | not started | carrier.js `make` (`WIRES` z 105, 113, 121, 129) | | | | | across the angled strip (`stripX`) | |
+| Carrier deck-edge elevators and hangar doors | MAJOR | not started | carrier.js `make` (`ELEVATORS`, 3) | | | | | `elevators` rectangles at deck height | Static. |
+| Carrier tow tractors (2) | MAJOR | not started | carrier.js `make` (`tractor`) | | | | | | |
+| Carrier crash crane | MAJOR | not started | carrier.js `make` (at x 21, z -108) | | | | | | |
+| Carrier optical landing aid | MAJOR | not started | carrier.js `make` (at x -44.4, z 40) | | | | | lamp colours | |
+| Islands and coastline (5 islands) | MAJOR | not started | js/world/world.js `buildIslands` (one vertex-coloured mesh each from `terrain()`), `ISLANDS` | | | | | the shape comes from `islandH` / `world.terrain()`, which also drives walking, collision, ship grounding and `ocean.setIslands` | |
+| Island trees | MINOR | not started | world.js `buildIslands` (instanced 6-sided cones, `MAT.foliage`) | | | | | instanced, placed by seed 99 | |
+| Island landing pads and bunkers (2 pads) | MAJOR | not started | world.js `buildIslands` (`PADS`: concrete disc, H marking, one box bunker each) | | | | | pad positions and height `y` 9 (marine fights) | |
+
+## 8. Minor props and debris
+
+Ship fittings are written once in their own coordinates in js/units/v2/shipkit.js and placed by `ShipKit.at` /
+`frame` on every ship; they are merged into the ship's draw calls today (vertex-coloured), so a rebuilt prop should
+come in as an instanced or merged mesh per ship.
+
+| Model | Tier | Status | Where it is built today (file and function) | New script | Triangles (near / mid / far) | Texture | Screenshot | What it must keep | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| Watertight door | MINOR | not started | shipkit.js `door` | | | | | wall-frame origin at the foot | Cabin doors are open leaves in cabins.js `leaf`. |
+| Porthole | MINOR | not started | shipkit.js `porthole` | | | | | | |
+| Vertical ladder | MINOR | not started | shipkit.js `ladder` | | | | | | Decoration only (not climbable). |
+| Inclined ladder (ship's stairs) | MINOR | not started | shipkit.js `stairs` | | | | | | Decoration only. |
+| Deck hatch | MINOR | not started | shipkit.js `hatch` | | | | | | |
+| Mushroom vent | MINOR | not started | shipkit.js `vent` | | | | | | |
+| Gooseneck air pipe | MINOR | not started | shipkit.js `gooseneck` | | | | | | |
+| Life raft canister and cradle | MINOR | not started | shipkit.js `liferaft` (turrets.js has its own copy, `raft`) | | | | | | |
+| Life ring | MINOR | not started | shipkit.js `lifering` | | | | | | |
+| Fire station | MINOR | not started | shipkit.js `firebox` | | | | | | |
+| Mooring bitts | MINOR | not started | shipkit.js `bitts` | | | | | | |
+| Chock / fairlead | MINOR | not started | shipkit.js `chock` | | | | | | |
+| Capstan | MINOR | not started | shipkit.js `capstan` | | | | | | |
+| Anchor windlass | MINOR | not started | shipkit.js `windlass` | | | | | | |
+| Stowed anchor and hawse pipe | MINOR | not started | shipkit.js `anchor` | | | | | | |
+| Whip aerial | MINOR | not started | shipkit.js `whip` (turrets.js `aerial`) | | | | | | |
+| Radome | MINOR | not started | shipkit.js `dome` | | | | | | |
+| Searchlight | MINOR | not started | shipkit.js `searchlight` | | | | | | |
+| Flood light | MINOR | not started | shipkit.js `flood` | | | | | | |
+| Navigation light | MINOR | not started | shipkit.js `navlight` | | | | | red / green / white lens colours | |
+| Deck locker | MINOR | not started | shipkit.js `locker` | | | | | | |
+| Cable / hose reel | MINOR | not started | shipkit.js `reel` | | | | | | |
+| Flag staff | MINOR | not started | shipkit.js `staff` | | | | | | |
+| Rigid inflatable boat | MINOR | not started | shipkit.js `rhib` | | | | | | Largest prop (6 to 8.4 m). |
+| Boat davit | MINOR | not started | shipkit.js `davit` | | | | | | |
+| Deck crane (boat crane) | MINOR | not started | shipkit.js `crane` | | | | | | |
+| Propeller and rudder | MINOR | not started | shipkit.js `screw` | | | | | | Static, mostly under water. |
+| Guard rails | MINOR | not started | shipkit.js `rail` (and `net`, `lattice4`, `breakwater`, `strake` for nets, lattice masts, breakwaters, rubbing strakes) | | | | | follows deck-edge polylines (`hull.edge`) | Thousands of thin rods today: a big part of each ship's triangles. |
+| Aircraft wreck pieces | MINOR | not started | js/sim/wreck.js `template` (cuts the near model into zones by x / z), `meshes` | | | | | levels light / medium / heavy / crash; spinners whole; scorched material copies | Owner asks for pre-split wreck pieces: the new aircraft need break lines. |
+| Small debris fragments | MINOR | not started | wreck.js `init` (one instanced box, `spray`) | | | | | instanced | |
+| Ship hit scorch marks | MINOR | not started | js/sim/unit.js `addScorch` (circle decals on the near model) | | | | | | The only ship damage state today. |
+| Ejected pilot under parachute | MINOR | not started | wreck.js `eject` (half-sphere canopy, capsule figure, 6 lines) | | | | | | Not in the owner's list. |
+| Spent rifle casings | MINOR | not started | js/sim/v2/fpview.js (8 pooled cylinders) | | | | | | |
+| Muzzle flash cards (first person) | MINOR | not started | fpview.js (3 planes, `kit.flash`) | | | | | | |
+| Tracer streak | MINOR | not started | js/sim/weapons.js `init` (instanced box, `MAT.tracer`) | | | | | instanced, up to `MAXB` | |
+| Ceremonial White flags | MINOR | not started | js/gfx/paint.js `flag` | | | | | placed at the model's highest point | |
+| Shark-mouth decal | MINOR | not started | paint.js `sharkMouth` (generated from the airframe's side triangles) | | | | | uses `model.nose`; the new airframes must still give it side faces near the nose | |
+
+## Not drawn any more (no rebuild needed)
+
+- js/units/battlecruiser.js, bomber.js, carrier.js, corvette.js, fighter.js, helicopters.js, marine.js, patrolboat.js,
+  reconplane.js, submarines.js: nothing imports them (js/sim/factory.js uses js/units/v2/ directly; its `?v2` switch
+  is now redundant). js/units/builders.js is still imported for `slab()` (carrier deck) and `PartBuilder` (placeholder
+  missile, bomb and torpedo shapes in weapons.js `init`, replaced on the next line). js/units/human.js only re-exports
+  v2/human.js.
+- js/sim/crew.js: its capsule figures are never drawn (`init` is not called); only `attend()` is used, by rearm.js.
+- ordnance.js `buildRocket` and `buildShell`: not used anywhere.
+
+## Not models, tracked elsewhere
+
+| Item | Status | Notes |
+|---|---|---|
+| Marines clip through buildings, turrets and walls | not started | Owner's bug in the same request: walking and standing, on every ship and on the islands, with a before-and-after test. Collision today is the `decks` / `blocks` rectangles of each model (and `in: 1` interior ones), soldier box 0.4 x 1.85 m. No block was found for turret houses (only the battlecruiser's two barbettes have one) and the island bunkers have no collision at all. |
+| Staged loading with a progress bar, caching after the first visit, play starts before every model has loaded (lower detail first) | not started | Today start-up waits for people.bin / people.json / six skins and the standard helmet (`loadGear` `standard`), everything else loads in the background. No service worker is allowed (CLAUDE.md), so caching has to come from HTTP caching or another browser store. |
+| Total download size, before | measured 26 Nov 2026 (commit fcd0f9b, files on disk, before gzip) | Everything a full session fetches: 7,515,436 bytes (7.5 MB). Code 2,325,332: index.html 4,730, css 33,164, 57 js modules 1,095,172 (debug.js only with `devtest`), three.js and add-ons 941,390, Draco decoder (wrapper + wasm) 250,876. Assets 5,190,104: people 3,344,994 (people.bin 2,367,784, people.json 11,328, six skins 965,882), cosmetics 1,500,806 (diver 498,340; heavy 485,612 + 94,644; combat 357,344 + 64,866), sounds 344,304. `assets/` on disk is 5,276,459 (also holds steel-tide-share.jpg, 86,355, not fetched by the game). The live Beta 0.7.0 lacks the heavy and combat files (1,002,466), so about 6.5 MB. |
+| Total download size, after | not measured | Fill in when the rebuild is done: total, and what must load before play starts. |
