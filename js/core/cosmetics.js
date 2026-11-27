@@ -28,7 +28,7 @@ export const ITEMS = [
   ...H('tacops', 'Tac-Ops', 'Tac-Ops kit', 'epic', 12000, 'Cut-away helmet with night-vision mount, rails and headset.', 'Plate carrier, combat shirt, gloves and kneeboard.'),
   ...H('officer', 'Bridge Officer', 'Dress uniform', 'epic', 14000, "Peaked officer's cap.", 'Dress uniform with ribbons and sword belt.'),
   ...H('diver', 'Elite Diver', 'Drysuit', 'elite', 25000, 'Full-face dive helmet with lamp.', 'Drysuit, weight belt, fins carried on the back.'),
-  ...H('heavy', 'Heavy Ballistic', 'Heavy armoured suit', 'elite', 30000, 'Full-coverage helmet with armoured visor and jaw guard.', 'Armoured suit with neck, groin and arm plates.'),
+  ...H('heavy', 'Heavy Ballistic', 'Heavy armoured suit', 'elite', 30000, 'Riot helmet with a thick clear face shield and a padded neck guard.', 'Armoured suit with neck, groin and arm plates.'),
   A('tacpack', 'back', 'Tac-Pack', 'standard', 2000, 'Compact assault pack.'),
   A('parachute', 'back', 'Parachute', 'rare', 5000, 'Packed parachute and harness.'),
   A('oxygen', 'back', 'Oxygen Tank', 'rare', 5000, 'Single breathing cylinder.'),
@@ -52,7 +52,8 @@ export const ITEMS = [
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
 // Helmet and accessory pairs that cannot be worn together: the helmet already covers the face (the Flight Helmet's oxygen
-// mask, the Elite Diver's faceplate, the Heavy Ballistic's visor and jaw guard), so a gas mask has nowhere to go.
+// mask, the Elite Diver's faceplate, the Heavy Ballistic's riot shield, which comes down past the chin), so a gas mask has
+// nowhere to go.
 const CLASH = { flight: ['gasmask'], diver: ['gasmask'], heavy: ['gasmask'] };
 const clashes = (helmet, acc) => !!(CLASH[helmet] && CLASH[helmet].includes(acc));
 const clashWhy = (helmet, acc) => `${ITEM['helmet.' + helmet].name} already covers the face, so the ${ITEM['acc.' + acc].name} cannot be worn with it. Unequip one first.`;

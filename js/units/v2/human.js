@@ -33,7 +33,7 @@ const BASE = 0.955, L1 = 0.295, L2 = 0.264, SOLE = 0.085;
 const armBase = (s) => (s > 0 ? ARM_R : ARM_L), legBase = (s) => (s > 0 ? LEG_R : LEG_L);
 
 /* =============================================================== geometry */
-const SLOTS = ['cloth', 'gear', 'skin', 'glass', 'hel', 'helglass'], WHITE = [1, 1, 1], SKINUV = [0.5, 0.045];
+const SLOTS = ['cloth', 'gear', 'skin', 'glass', 'hel', 'helglass', 'heltint'], WHITE = [1, 1, 1], SKINUV = [0.5, 0.045];
 const CC = new Map(), _c = new THREE.Color();
 const C = (hex, k = 1) => { const key = hex + ':' + k; let v = CC.get(key); if (!v) { _c.setHex(hex); v = [_c.r * k, _c.g * k, _c.b * k]; CC.set(key, v); } return v; };
 class Acc { constructor() { this.parts = {}; this.fixed = []; this.s = {}; for (const k of SLOTS) this.s[k] = { p: [], n: [], uv: [], c: [], si: [], sw: [], t: [], idx: [] }; } }
@@ -142,14 +142,20 @@ function finish(A, skinned, oneGroup) {
 // slots carry its materials; the vertex colours are only used by baked crowds.
 // acc: the accessories worn (an item's optional part is left off under the ones its GEAR_ITEMS entry names).
 // push: how far forward (m) the item's chest-weighted vertices move, by their chest weight (a hose's end over a vest).
-function addItem(A, it, L, nation, acc = [], push = 0, slots = ['hel', 'helglass']) {
-  const lod = it.lods[clamp(L, 0, it.lods.length - 1)], drop = it.def.opt && it.def.opt.drop && it.def.opt.drop.some((k) => acc.includes(k));
-  ['shell', 'glass', 'opt'].forEach((part, k) => {
-    const P = lod[part]; if (!P || (part === 'opt' && drop)) return; const S = A.s[slots[part === 'glass' ? 1 : 0]], base = S.p.length / 3, col = P.col[nation] || P.col[''];
+// lift: turn the item's hinged part (its '_visor' part and the glass) up about its GEAR_ITEMS lift axis (a raised shield).
+// tint: the dyed part's crowd tint flag (1 on baked crowd figures: the per-person colour dyes it).
+function addItem(A, it, L, nation, acc = [], push = 0, lift = false, tint = 0) {
+  const lod = it.lods[clamp(L, 0, it.lods.length - 1)], drop = it.def.opt && it.def.opt.drop && it.def.opt.drop.some((k) => acc.includes(k)), lf = lift && it.def.lift;
+  const ca = lf ? Math.cos(lf.a) : 1, sa = lf ? Math.sin(lf.a) : 0, oy = lf ? lf.o[1] : 0, oz = lf ? lf.o[2] : 0;
+  ['shell', 'glass', 'opt', 'visor', 'tint'].forEach((part) => {
+    const P = lod[part]; if (!P || (part === 'opt' && drop)) return; const S = A.s[part === 'glass' ? 'helglass' : part === 'tint' ? 'heltint' : 'hel'], base = S.p.length / 3, col = P.col[nation] || P.col[''];
+    const turn = lf && (part === 'visor' || part === 'glass'), tf = part === 'tint' ? tint : 0;
     for (let i = 0; i < P.n; i++) {
       const wc = push ? (P.si[i * 2] === CHEST ? 1 - P.sw[i] : 0) + (P.si[i * 2 + 1] === CHEST ? P.sw[i] : 0) : 0;
-      S.p.push(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2] - wc * push); S.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
-      S.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); S.t.push(0); S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
+      let y = P.pos[i * 3 + 1], z = P.pos[i * 3 + 2] - wc * push, ny = P.nrm[i * 3 + 1], nz = P.nrm[i * 3 + 2];
+      if (turn) { const dy = y - oy, dz = z - oz; y = oy + dy * ca - dz * sa; z = oz + dy * sa + dz * ca; const n1 = ny * ca - nz * sa; nz = ny * sa + nz * ca; ny = n1; }
+      S.p.push(P.pos[i * 3], y, z); S.n.push(P.nrm[i * 3], ny, nz); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
+      S.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); S.t.push(tf); S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
     }
     for (let i = 0; i < P.idx.length; i++) S.idx.push(base + P.idx[i]);
   });
@@ -599,7 +605,7 @@ function buildFigure(S) {
   const H = S.helmet, sideRim = (front, side, back) => (th) => { const a = Math.abs(th) / (PI / 2); return a < 1 ? lerp(front, side, sm(a)) : lerp(side, back, sm(a - 1)); };
   const hrows = L <= 0 ? 8 : L === 1 ? 5 : 3, hseg = L <= 0 ? 20 : L === 1 ? 12 : 8;
   const IT = itemFor(S);
-  if (IT) addItem(A, IT, PL, S.nation, S.acc, (IT.def.chestPush && IT.def.chestPush[V]) || 0);
+  if (IT) addItem(A, IT, PL, S.nation, S.acc, (IT.def.chestPush && IT.def.chestPush[V]) || 0, !!(IT.def.lift && IT.def.lift.props.includes(S.prop)), S.tintable ? 1 : 0);
   else if (NEW && H === 'combat') { const camo = U.cloth === 'camo'; combatHelmet(A, camo ? 'cloth' : 'gear', camo ? WHITE : C(helmetColor(S.nation, 'combat')), L); }
   else if (H === 'combat') {
     const camo = U.cloth === 'camo', hc = camo ? WHITE : C(helmetColor(S.nation, 'combat'));
@@ -805,7 +811,9 @@ function figureGeo(S) {
   let g = GEO.get(key); if (!g) { g = finish(buildFigure(S), true); GEO.set(key, g); }
   return g;
 }
-function materialsFor(S, slots) { return slots.map((k) => (k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
+// the dyed part of a Blender-built helmet takes the colour the code-built one wore (the cranial: the flight-deck jersey's)
+const itemTint = (S) => (S.U.tintTop ? S.U.top : 0xd9ad18);
+function materialsFor(S, slots) { return slots.map((k) => (k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'heltint' ? gear.material(S.helmet, 'tint', S.nation, itemTint(S)) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
 const ATTACH = { head: [HEAD, 0, 1.705, 0.005], face: [HEAD, 0, 1.675, -0.1], back: [CHEST, 0, 1.3, 0.13], chest: [CHEST, 0, 1.3, -0.15], belt: [HIPS, 0, 1.02, 0], neck: [CHEST, 0, 1.47, -0.07], shoulderL: [ARM_L, -0.208, 1.468, 0], shoulderR: [ARM_R, 0.208, 1.468, 0], kneeL: [LEG_L + 1, -0.092, 0.505, -0.075], kneeR: [LEG_R + 1, 0.092, 0.505, -0.075] };
 let SEED = 1;
 

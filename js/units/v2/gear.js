@@ -1,8 +1,10 @@
 // Cosmetic items modelled in Blender (tools/cosmetics/*.py) and shipped as assets/cosmetics/<file>.glb: Draco geometry,
 // WebP textures, meshes <file>_lod0 / _lod1 / _lod2, each with material 0 (the item, baked base colour / normal /
 // AO + roughness + metalness) and an optional material 1 (glass). A material named '<file>_opt' marks an optional part
-// with the item's own textures (drawn as part of the item unless GEAR_ITEMS[key].opt.drop says otherwise). Vertices are
-// in the game's model space and bind pose, skinned to the game's skeleton by bone name.
+// with the item's own textures (drawn as part of the item unless GEAR_ITEMS[key].opt.drop says otherwise); '<file>_visor'
+// marks a hinged part with the item's own textures that turns with the glass (GEAR_ITEMS[key].lift); '<file>_tint' marks
+// the part dyed a per-person colour (its base colour is baked pale; gear.material(key, 'tint', nation, colour)). Vertices
+// are in the game's model space and bind pose, skinned to the game's skeleton by bone name.
 //
 // Nation colourways (one mechanism for every item): the .glb carries the Aethia base colour; every nation listed in
 // GEAR_ITEMS[key].nations has one more base-colour image with the same UVs, assets/cosmetics/<file>_<nation>.webp. Each
@@ -26,12 +28,18 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 export const GEAR_ITEMS = {
   combat: { file: 'combat_helmet', kind: 'helmet', standard: true, nations: ['extro'], anchors: { crownBack: { p: [0, 1.806, 0.0712], n: [0, 0.832, 0.555] } } },
   diver: { file: 'diver_helmet', kind: 'helmet', glass: { color: 0x0b1615, opacity: 0.66, env: 3.4, coat: 1 }, coat: 0.6, anchors: { crownBack: { p: [0, 1.80, 0.097], n: [0, 0.618, 0.786] } } },
-  heavy: { file: 'heavy_helmet', kind: 'helmet', nations: ['extro'], glass: { color: 0x17140b, opacity: 0.8, env: 3.4, coat: 1 }, anchors: { crownBack: { p: [0.0492, 1.80, 0.1001], n: [0.275, 0.658, 0.701] } } },
+  // glass.clear: a clear shield whose reflections are not dimmed by its low opacity; glass.scratch: fine scratches drawn
+  // with the glass's own UVs (metres / 0.25). lift: the shield (glass + '_visor' part) turns up by `a` radians about the
+  // hubs' axis (x, through o) while the figure holds one of these props, so the binoculars reach the eyes.
+  heavy: { file: 'heavy_helmet', kind: 'helmet', nations: ['extro'], glass: { color: 0x9fb0b2, opacity: 0.2, env: 3.6, coat: 0.6, clear: true, scratch: true }, lift: { o: [0, 1.712, -0.012], a: 1.05, props: ['binoculars'] }, anchors: { crownBack: { p: [0.0579, 1.786, 0.0939], n: [0.400, 0.566, 0.720] } } },
   // opt: the part drawn with material '<file>_opt' (the headset's boom microphone) is left off while any of these
   // accessories is worn (a gas mask covers the mouth, so the boom is swung away)
   // chestPush: the hose's chest end (its vertices weighted to the chest bone) moves this far forward per vest type, so the
   // connector sits on the vest instead of inside it (human.js); glass.metal: a mirror coating on the visor
   flight: { file: 'flight_helmet', kind: 'helmet', standard: true, nations: ['extro'], glass: { color: 0x2b2210, opacity: 0.9, env: 4.2, coat: 1, metal: 0.55 }, chestPush: { carrier: 0.038, flak: 0.026, float: 0.032 }, anchors: { crownBack: { p: [0, 1.792, 0.1009], n: [0, 0.708, 0.707] } } },
+  // the flight-deck cranial: its '_tint' part (cloth and plates) is dyed the wearer's jersey colour (human.js itemTint). Every
+  // deck crew member wears it and crowds are baked once, so start-up waits for it (standard).
+  cranial: { file: 'cranial_helmet', kind: 'helmet', standard: true, glass: { color: 0x2a3034, opacity: 0.5, env: 3.0, coat: 1 }, anchors: { crownBack: { p: [0.0564, 1.7937, 0.0672], n: [0.487, 0.703, 0.518] } } },
   tacops: { file: 'tacops_helmet', kind: 'helmet', nations: ['extro'], opt: { drop: ['gasmask'] }, anchors: { crownBack: { p: [0, 1.8191, 0.0508], n: [0, 0.929, 0.370] } } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
@@ -45,7 +53,15 @@ export const gear = {
   get(key) { return items.get(key) || null; },
   has(key) { return items.has(key); },
   onLoad(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-  material(key, part, nation = '') { return mats.get(key + ':' + part + ':' + nation) || mats.get(key + ':' + part + ':') || null; },
+  // part 'tint': the item's own material dyed `color` (made once per colour)
+  material(key, part, nation = '', color = 0xffffff) {
+    if (part === 'tint') {
+      const id = key + ':tint:' + nation + ':' + color; let m = mats.get(id);
+      if (!m) { const b = this.material(key, 'shell', nation); if (!b) return null; m = b.clone(); m.name = b.name + '_tint'; m.color.setHex(color); mats.set(id, m); }
+      return m;
+    }
+    return mats.get(key + ':' + part + ':' + nation) || mats.get(key + ':' + part + ':') || null;
+  },
   load(key) { return items.has(key) || !GEAR_ITEMS[key] ? Promise.resolve(items.get(key) || null) : loadItem(key); }, // (again, after a failure)
 };
 
@@ -85,8 +101,8 @@ function extract(key, def, gltf, nat) {
     if (!o.isMesh) return;
     let p = o, m = null; while (p && !(m = /_lod(\d)/.exec(p.name || ''))) p = p.parent;
     if (!m) return;
-    const lod = +m[1], glass = /glass/i.test(o.material.name || ''), opt = !glass && /_opt$/.test(o.material.name || ''), g = o.geometry;
-    if (glass) glassMat = glassMat || o.material; else if (!opt) shellMat = shellMat || o.material;
+    const mn = o.material.name || '', lod = +m[1], glass = /glass/i.test(mn), extra = glass ? '' : (/_(opt|visor|tint)$/.exec(mn) || [])[1] || '', g = o.geometry;
+    if (glass) glassMat = glassMat || o.material; else if (!extra) shellMat = shellMat || o.material;
     const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, n = pos.count;
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), si = new Uint8Array(n * 2), sw = new Float32Array(n);
     nm.getNormalMatrix(o.matrixWorld);
@@ -106,15 +122,16 @@ function extract(key, def, gltf, nat) {
     }
     const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
     const L = lods[lod] || (lods[lod] = {});
-    L[glass ? 'glass' : opt ? 'opt' : 'shell'] = { n, pos: P, nrm: N, uv: U, si, sw, idx, col: null };
+    L[glass ? 'glass' : extra || 'shell'] = { n, pos: P, nrm: N, uv: U, si, sw, idx, col: null };
   });
   for (let i = 0; i < lods.length; i++) if (!lods[i]) lods[i] = lods[i - 1];
   makeMaterials(key, def, shellMat, glassMat, nat);
+  if (!shellMat) console.warn('Cosmetic item ' + key + ' has no base material.');
   // vertex colours for baked crowd figures: the base colour (times the baked occlusion) under each vertex, per colourway
   const occl = sampler(shellMat && shellMat.aoMap, true), maps = { '': shellMat && shellMat.map, ...nat }, samplers = {};
   for (const k in maps) samplers[k] = sampler(maps[k]);
   for (const L of lods) {
-    for (const part of ['shell', 'opt']) {
+    for (const part of ['shell', 'opt', 'visor', 'tint']) {
       const S = L[part]; if (!S || S.col) continue; S.col = {};
       for (const k in samplers) {
         const sample = samplers[k], c = (S.col[k] = new Float32Array(S.n * 3));
@@ -158,6 +175,44 @@ function makeMaterials(key, def, src, glassSrc, nat) {
     t.needsUpdate = true; make(t, n);
   }
   const G = def.glass || {};
-  mats.set(key + ':glass:', new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: G.metal ?? 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: G.env ?? 2.4, specularIntensity: 1, ior: 1.5, clearcoat: G.coat ?? 0, clearcoatRoughness: 0.02 }));
+  const gm = new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: G.metal ?? 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: G.env ?? 2.4, specularIntensity: 1, ior: 1.5, clearcoat: G.coat ?? 0, clearcoatRoughness: 0.02 });
+  if (G.scratch) { // fine scratches and wipe marks: rougher (blurred reflections) and a little more opaque along each one
+    const s = scratchTextures(G.opacity ?? 0.35); gm.roughnessMap = s.rough; gm.alphaMap = s.alpha; gm.roughness = 1; gm.opacity = 1;
+  }
+  if (G.clear) { // reflections are added in full instead of being scaled by the low opacity (the scene is drawn linear: see renderer.js)
+    gm.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;', 'vec3 outgoingLight = totalDiffuse + ( totalSpecular + totalEmissiveRadiance ) / max( diffuseColor.a, 0.04 );')
+        .replace('( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;', '( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat / max( diffuseColor.a, 0.04 );')
+        // and like real polycarbonate it turns milky toward grazing angles, so the curve of the shield shows
+        .replace('#include <opaque_fragment>', 'diffuseColor.a = mix( diffuseColor.a, 0.62, pow( 1.0 - saturate( abs( dot( normalize( vViewPosition ), normal ) ) ), 3.0 ) );\n#include <opaque_fragment>');
+    };
+    gm.customProgramCacheKey = () => 'hk_clear_glass';
+  }
+  mats.set(key + ':glass:', gm);
   if (glassSrc && glassSrc.dispose) glassSrc.dispose();
+}
+
+// Two 512 px tiles (one per 0.25 m of glass) for scratched polycarbonate, drawn once: roughness (base 0.05, scratches up to
+// about 0.5) and opacity (base = the item's opacity, scratches a little more opaque, so they catch the light).
+const SCR = new Map();
+function scratchTextures(base) {
+  if (SCR.has(base)) return SCR.get(base);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const make = (lo, hi) => {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), g = (v) => { const k = Math.round(Math.min(1, v) * 255); return `rgb(${k},${k},${k})`; };
+    x.fillStyle = g(lo); x.fillRect(0, 0, 512, 512); seed = 7; x.lineCap = 'round';
+    for (let i = 0; i < 150; i++) { // short fine scratches, mostly along the wiping direction
+      const px = rnd() * 512, py = rnd() * 512, a = (rnd() - 0.5) * 0.7 + (rnd() < 0.25 ? Math.PI / 2 : 0), l = 5 + rnd() * 34, w = 0.5 + rnd() * 0.5, k = 0.2 + rnd() * 0.5;
+      x.strokeStyle = g(lo + (hi - lo) * k); x.lineWidth = w;
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + Math.cos(a) * l, py + oy + Math.sin(a) * l); x.stroke(); }
+    }
+    for (let i = 0; i < 10; i++) { // a few long curved ones (cleaning arcs)
+      const px = rnd() * 512, py = rnd() * 512, r = 60 + rnd() * 220, a0 = rnd() * 6.28, da = 0.3 + rnd() * 0.6, k = 0.15 + rnd() * 0.35;
+      x.strokeStyle = g(lo + (hi - lo) * k); x.lineWidth = 0.5 + rnd() * 0.5;
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { x.beginPath(); x.arc(px + ox, py + oy, r, a0, a0 + da); x.stroke(); }
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t;
+  };
+  const r = { rough: make(0.05, 0.5), alpha: make(base, Math.min(1, base * 2.2)) }; SCR.set(base, r); return r;
 }
