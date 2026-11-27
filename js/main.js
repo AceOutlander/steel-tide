@@ -38,8 +38,9 @@ export const app = {
     save.load();
     const canvas = el('game');
     prog(15, 'Mustering the crew');
-    loadPeople().then(() => {
-      loadGear(); // Blender-built cosmetics: in the background; figures wear the code-built look until they arrive
+    // Blender-built cosmetics: the standard helmet every marine wears is waited for (at most 4 s), so crowds baked at the
+    // start of a battle wear it too; the rest load in the background and figures wear the code-built look until they arrive
+    loadPeople().then(() => Promise.race([loadGear(), new Promise((r) => setTimeout(r, 4000))])).then(() => {
       prog(25, 'Painting hulls');
       try {
         gfx.init(canvas); prog(45, 'Filling the sea');

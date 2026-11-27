@@ -3,19 +3,28 @@
 // AO + roughness + metalness) and an optional material 1 (glass). Vertices are in the game's model space and bind pose,
 // skinned to the game's skeleton by bone name.
 //
+// Nation colourways (one mechanism for every item): the .glb carries the Aethia base colour; every nation listed in
+// GEAR_ITEMS[key].nations has one more base-colour image with the same UVs, assets/cosmetics/<file>_<nation>.webp. Each
+// nation gets its own material (the other maps are shared) and its own crowd vertex colours.
+//
 //   loadGear()        starts loading every item in the background (call once at start-up; never throws)
 //   gear.get(key)     -> the loaded item for a helmet key, or null while it is loading, missing or failed (synchronous)
 //   gear.onLoad(fn)   fn(key) after an item has loaded (human.js rebuilds the figures already on screen)
-//   gear.material(key, part)  the shared material for 'shell' or 'glass'
-// An item: { key, kind, lods: [{ shell, glass }] } where a part is { n, pos, nrm, uv, si (2 bones a vertex), sw (weight of
-// the second), col (linear RGB from the base colour texture, for baked crowds), idx }.
+//   gear.material(key, part, nation)  the shared material for 'shell' or 'glass'
+// An item: { key, kind, def, lods: [{ shell, glass }] } where a part is { n, pos, nrm, uv, si (2 bones a vertex), sw (weight
+// of the second), col ({ '': default, <nation>: ... } linear RGB from the base colour texture, for baked crowds), idx }.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 // helmet key -> file. Items whose file is missing simply stay on the code-built look.
+//   glass: the visor's look; coat: clear coat on the item (a physical material; without it a plain standard one);
+//   nations: extra colourways; anchors: where head accessories sit on this item ({ crownBack: { p: point on the shell,
+//   n: its outward normal } }, model space); standard: worn by everyone, so start-up waits for it (see loadGear).
 export const GEAR_ITEMS = {
-  diver: { file: 'diver_helmet', kind: 'helmet', glass: { color: 0x14201f, opacity: 0.46 }, coat: 0.6 },
+  combat: { file: 'combat_helmet', kind: 'helmet', standard: true, nations: ['extro'], anchors: { crownBack: { p: [0, 1.806, 0.0712], n: [0, 0.832, 0.555] } } },
+  diver: { file: 'diver_helmet', kind: 'helmet', glass: { color: 0x0b1615, opacity: 0.66, env: 3.4, coat: 1 }, coat: 0.6, anchors: { crownBack: { p: [0, 1.80, 0.097], n: [0, 0.618, 0.786] } } },
+  heavy: { file: 'heavy_helmet', kind: 'helmet', nations: ['extro'], glass: { color: 0x17140b, opacity: 0.8, env: 3.4, coat: 1 }, anchors: { crownBack: { p: [0.0492, 1.80, 0.1001], n: [0.275, 0.658, 0.701] } } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -28,7 +37,7 @@ export const gear = {
   get(key) { return items.get(key) || null; },
   has(key) { return items.has(key); },
   onLoad(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-  material(key, part) { return mats.get(key + ':' + part) || null; },
+  material(key, part, nation = '') { return mats.get(key + ':' + part + ':' + nation) || mats.get(key + ':' + part + ':') || null; },
   load(key) { return items.has(key) || !GEAR_ITEMS[key] ? Promise.resolve(items.get(key) || null) : loadItem(key); }, // (again, after a failure)
 };
 
@@ -38,23 +47,29 @@ function getLoader() {
   loader = new GLTFLoader(); loader.setDRACOLoader(draco); return loader;
 }
 
+// returns a promise that settles when the standard items (GEAR_ITEMS[key].standard: worn by everyone) are in or failed
+let standard = Promise.resolve();
 export function loadGear() {
-  if (started) return; started = true;
-  for (const key in GEAR_ITEMS) loadItem(key);
+  if (started) return standard; started = true;
+  const wait = [];
+  for (const key in GEAR_ITEMS) { const p = loadItem(key); if (GEAR_ITEMS[key].standard) wait.push(p); }
+  return (standard = Promise.all(wait));
 }
 
 async function loadItem(key) {
   const def = GEAR_ITEMS[key];
   try {
-    const gltf = await getLoader().loadAsync(ROOT + 'assets/cosmetics/' + def.file + '.glb');
-    const item = extract(key, def, gltf);
+    const base = ROOT + 'assets/cosmetics/' + def.file, tl = new THREE.TextureLoader();
+    const [gltf, ...extra] = await Promise.all([getLoader().loadAsync(base + '.glb'), ...(def.nations || []).map((n) => tl.loadAsync(base + '_' + n + '.webp').catch((e) => { console.warn('Colourway ' + n + ' of ' + key + ' did not load.', e); return null; }))]);
+    const nat = {}; (def.nations || []).forEach((n, i) => { if (extra[i]) nat[n] = extra[i]; });
+    const item = extract(key, def, gltf, nat);
     items.set(key, item);
     for (const fn of listeners) { try { fn(key); } catch (e) { console.error(e); } }
     return item;
   } catch (e) { console.warn('Cosmetic item ' + key + ' did not load; using the built-in look.', e); return null; }
 }
 
-function extract(key, def, gltf) {
+function extract(key, def, gltf, nat) {
   const scene = gltf.scene; scene.updateMatrixWorld(true);
   const lods = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
   let shellMat = null, glassMat = null;
@@ -86,17 +101,21 @@ function extract(key, def, gltf) {
     L[glass ? 'glass' : 'shell'] = { n, pos: P, nrm: N, uv: U, si, sw, idx, col: null };
   });
   for (let i = 0; i < lods.length; i++) if (!lods[i]) lods[i] = lods[i - 1];
-  makeMaterials(key, def, shellMat, glassMat);
-  // vertex colours for baked crowd figures: the base colour (times the baked occlusion) under each vertex
-  const sample = sampler(shellMat && shellMat.map), occl = sampler(shellMat && shellMat.aoMap, true);
+  makeMaterials(key, def, shellMat, glassMat, nat);
+  // vertex colours for baked crowd figures: the base colour (times the baked occlusion) under each vertex, per colourway
+  const occl = sampler(shellMat && shellMat.aoMap, true), maps = { '': shellMat && shellMat.map, ...nat }, samplers = {};
+  for (const k in maps) samplers[k] = sampler(maps[k]);
   for (const L of lods) {
-    const S = L.shell; if (!S || S.col) continue; S.col = new Float32Array(S.n * 3);
-    for (let i = 0; i < S.n; i++) { const c = sample(S.uv[i * 2], S.uv[i * 2 + 1]), a = occl(S.uv[i * 2], S.uv[i * 2 + 1]); S.col[i * 3] = c[0] * a[0]; S.col[i * 3 + 1] = c[1] * a[0]; S.col[i * 3 + 2] = c[2] * a[0]; }
-    if (L.glass) { L.glass.col = new Float32Array(L.glass.n * 3).fill(0.02); }
+    const S = L.shell; if (!S || S.col) continue; S.col = {};
+    for (const k in samplers) {
+      const sample = samplers[k], c = (S.col[k] = new Float32Array(S.n * 3));
+      for (let i = 0; i < S.n; i++) { const q = sample(S.uv[i * 2], S.uv[i * 2 + 1]), a = occl(S.uv[i * 2], S.uv[i * 2 + 1]); c[i * 3] = q[0] * a[0]; c[i * 3 + 1] = q[1] * a[0]; c[i * 3 + 2] = q[2] * a[0]; }
+    }
+    if (L.glass && !L.glass.col) { const c = new Float32Array(L.glass.n * 3).fill(0.02); L.glass.col = { '': c }; }
   }
   // the GPU copies of the file are not used: figures take the arrays above
   scene.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-  return { key, kind: def.kind, lods };
+  return { key, kind: def.kind, def, lods };
 }
 
 // reads a texture's image once into a small canvas; returns (u, v) -> [r, g, b] linear (or raw for data maps)
@@ -109,18 +128,26 @@ function sampler(tex, raw = false) {
   return (u, v) => { const px = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), py = Math.min(H - 1, Math.max(0, Math.floor((v - Math.floor(v)) * H))), o = (py * W + px) * 4; return [lin(d[o]), lin(d[o + 1]), lin(d[o + 2])]; };
 }
 
-function makeMaterials(key, def, src, glassSrc) {
-  // the item: its baked maps on a physical material. Clear coat follows the base colour's red channel, which is high on
-  // the painted shell and low on rubber, so only the gloss paint gets the lacquer layer.
-  const m = new THREE.MeshPhysicalMaterial({ name: 'hk_item_' + key, color: 0xffffff, roughness: 1, metalness: 1 });
-  if (src) {
-    m.map = src.map; m.normalMap = src.normalMap; if (src.normalScale) m.normalScale.copy(src.normalScale);
-    const orm = src.roughnessMap || src.metalnessMap || src.aoMap; m.roughnessMap = orm; m.metalnessMap = orm; m.aoMap = src.aoMap || orm; m.aoMapIntensity = 1;
-    if (!orm) { m.roughness = src.roughness; m.metalness = src.metalness; }
-    if (def.coat) { m.clearcoat = def.coat; m.clearcoatRoughness = 0.1; m.clearcoatMap = src.map; }
+function makeMaterials(key, def, src, glassSrc, nat) {
+  // the item: its baked maps. With def.coat a physical material whose clear coat follows the base colour's red channel
+  // (high on the painted shell, low on rubber, so only the gloss paint gets the lacquer layer); otherwise a standard one.
+  const make = (map, nation) => {
+    const m = def.coat ? new THREE.MeshPhysicalMaterial({ name: 'hk_item_' + key, color: 0xffffff, roughness: 1, metalness: 1 }) : new THREE.MeshStandardMaterial({ name: 'hk_item_' + key, color: 0xffffff, roughness: 1, metalness: 1 });
+    if (src) {
+      m.map = map; m.normalMap = src.normalMap; if (src.normalScale) m.normalScale.copy(src.normalScale);
+      const orm = src.roughnessMap || src.metalnessMap || src.aoMap; m.roughnessMap = orm; m.metalnessMap = orm; m.aoMap = src.aoMap || orm; m.aoMapIntensity = 1;
+      if (!orm) { m.roughness = src.roughness; m.metalness = src.metalness; }
+      if (def.coat) { m.clearcoat = def.coat; m.clearcoatRoughness = 0.1; m.clearcoatMap = map; }
+    }
+    mats.set(key + ':shell:' + nation, m);
+  };
+  make(src && src.map, '');
+  for (const n in nat) {
+    const t = nat[n], b = src && src.map; t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
+    if (b) { t.wrapS = b.wrapS; t.wrapT = b.wrapT; t.minFilter = b.minFilter; t.magFilter = b.magFilter; t.anisotropy = b.anisotropy; t.channel = b.channel; }
+    t.needsUpdate = true; make(t, n);
   }
-  mats.set(key + ':shell', m);
   const G = def.glass || {};
-  mats.set(key + ':glass', new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: 2.4, specularIntensity: 1, ior: 1.5 }));
+  mats.set(key + ':glass:', new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: G.env ?? 2.4, specularIntensity: 1, ior: 1.5, clearcoat: G.coat ?? 0, clearcoatRoughness: 0.02 }));
   if (glassSrc && glassSrc.dispose) glassSrc.dispose();
 }

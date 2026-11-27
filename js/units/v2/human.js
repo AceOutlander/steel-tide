@@ -140,13 +140,13 @@ function finish(A, skinned, oneGroup) {
 
 // A Blender-built item (js/units/v2/gear.js) added as it is: it was modelled round the new head, so no headFix. Its own
 // slots carry its materials; the vertex colours are only used by baked crowds.
-function addItem(A, it, L, slots = ['hel', 'helglass']) {
+function addItem(A, it, L, nation, slots = ['hel', 'helglass']) {
   const lod = it.lods[clamp(L, 0, it.lods.length - 1)];
   ['shell', 'glass'].forEach((part, k) => {
-    const P = lod[part]; if (!P) return; const S = A.s[slots[k]], base = S.p.length / 3;
+    const P = lod[part]; if (!P) return; const S = A.s[slots[k]], base = S.p.length / 3, col = P.col[nation] || P.col[''];
     for (let i = 0; i < P.n; i++) {
       S.p.push(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]); S.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
-      S.c.push(P.col[i * 3], P.col[i * 3 + 1], P.col[i * 3 + 2]); S.t.push(0); S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
+      S.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); S.t.push(0); S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
     }
     for (let i = 0; i < P.idx.length; i++) S.idx.push(base + P.idx[i]);
   });
@@ -596,7 +596,7 @@ function buildFigure(S) {
   const H = S.helmet, sideRim = (front, side, back) => (th) => { const a = Math.abs(th) / (PI / 2); return a < 1 ? lerp(front, side, sm(a)) : lerp(side, back, sm(a - 1)); };
   const hrows = L <= 0 ? 8 : L === 1 ? 5 : 3, hseg = L <= 0 ? 20 : L === 1 ? 12 : 8;
   const IT = itemFor(S);
-  if (IT) addItem(A, IT, PL);
+  if (IT) addItem(A, IT, PL, S.nation);
   else if (NEW && H === 'combat') { const camo = U.cloth === 'camo'; combatHelmet(A, camo ? 'cloth' : 'gear', camo ? WHITE : C(helmetColor(S.nation, 'combat')), L); }
   else if (H === 'combat') {
     const camo = U.cloth === 'camo', hc = camo ? WHITE : C(helmetColor(S.nation, 'combat'));
@@ -720,7 +720,8 @@ function buildFigure(S) {
     if (has('kneepads') || has('padset')) for (const s of [-1, 1]) shell(A, G, [s * 0.094, 0.507, -0.058], [0.068, 0.086, 0.046], { rows: 5, seg: sg, th0: -1.75, th1: 1.75, p0: 0.25, p1: PI - 0.25, b: legBase(s) + 1, c: dk, center: [s * 0.094, 0.507, 0] });
     if (has('shoulderpads') || has('padset')) for (const s of [-1, 1]) { shell(A, G, [s * 0.212, 1.47, 0], [0.068, 0.048, 0.078], { rows: 5, seg: 8, b: armBase(s), c: dk }); shell(A, G, [s * 0.234, 1.385, 0], [0.032, 0.07, 0.06], { rows: 4, seg: 8, b: armBase(s), c: C(0x202326) }); }
     if (has('dogtags')) { const ch = new THREE.TorusGeometry(0.085, 0.002, 3, 14); addGeo(A, G, ch, TM(0, 1.46, -0.035, 1.15, 0, 0, [0.9, 1.3, 1]), CHEST, C(0xaeb3b8)); for (const dx of [-0.006, 0.008]) rbox(A, G, 0.018, 0.03, 0.003, TM(dx, 1.385, -zf - 0.004 - dx * 0.3, 0, 0, dx * 20), { b: CHEST, c: C(0xaeb3b8), seg: 4, n: 4 }); }
-    if (has('chemlights')) { const CL = [0x55ff7a, 0xff9a2e, 0x4aa8ff]; for (let k = 0; k < 3; k++) addGeo(A, G, new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), TM(-0.125 + k * 0.017, 1.4, -zf * 0.93 + 0.004), CHEST, C(CL[k], 1.6)); rbox(A, G, 0.03, 0.022, 0.04, TM(0, 1.812, 0.06), { b: HEAD, c: dk, seg: 6, n: 4 }); }
+    if (has('chemlights')) { const CL = [0x55ff7a, 0xff9a2e, 0x4aa8ff]; for (let k = 0; k < 3; k++) addGeo(A, G, new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), TM(-0.125 + k * 0.017, 1.4, -zf * 0.93 + 0.004), CHEST, C(CL[k], 1.6)); const cb = IT && IT.def.anchors && IT.def.anchors.crownBack, m0c = mark(A); // on a Blender-built helmet: its own spot, lying on the shell
+      rbox(A, G, 0.03, 0.022, 0.04, cb ? new THREE.Matrix4().compose(new THREE.Vector3(...cb.p).addScaledVector(new THREE.Vector3(...cb.n), 0.011), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...cb.n).normalize()), _s1) : TM(0, 1.812, 0.06), { b: HEAD, c: dk, seg: 6, n: 4 }); if (cb) fixed(A, m0c); }
   }
   if (S.prop === 'binoculars' && L <= 1) {
     for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(0.019, 0.015, 0.1, 8); addGeo(A, 'gear', g, TM(s * 0.032, 1.699, -0.15, PI / 2), HEAD, C(0x121314)); }
@@ -801,7 +802,7 @@ function figureGeo(S) {
   let g = GEO.get(key); if (!g) { g = finish(buildFigure(S), true); GEO.set(key, g); }
   return g;
 }
-function materialsFor(S, slots) { return slots.map((k) => (k === 'hel' ? gear.material(S.helmet, 'shell') : k === 'helglass' ? gear.material(S.helmet, 'glass') : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
+function materialsFor(S, slots) { return slots.map((k) => (k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
 const ATTACH = { head: [HEAD, 0, 1.705, 0.005], face: [HEAD, 0, 1.675, -0.1], back: [CHEST, 0, 1.3, 0.13], chest: [CHEST, 0, 1.3, -0.15], belt: [HIPS, 0, 1.02, 0], neck: [CHEST, 0, 1.47, -0.07], shoulderL: [ARM_L, -0.208, 1.468, 0], shoulderR: [ARM_R, 0.208, 1.468, 0], kneeL: [LEG_L + 1, -0.092, 0.505, -0.075], kneeR: [LEG_R + 1, 0.092, 0.505, -0.075] };
 let SEED = 1;
 

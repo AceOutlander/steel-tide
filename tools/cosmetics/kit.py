@@ -262,6 +262,64 @@ def sweep(name, pts, radius, seg=10, mat=None, caps=True, twist=0.0, ribs=None, 
             P[i, j] = (pts[i] + (u * math.cos(a) + v * math.sin(a)) * R[i] * k)[:]
     return from_grid(name, P, True, caps, caps, mat)
 
+def strip(name, pts, normals, profile, mat=None, caps=True, side=None, scale=None):
+    """A solid band along a line of GAME points lying on a surface (straps, rails, ribs, edge trims). normals: the surface
+    normal at each point; profile: closed list of (across, out) in metres (across = sideways, out = along the normal) drawn
+    round the band's cross-section. side: optional per-point sideways vectors (default: tangent x normal). scale: optional
+    per-point (width factor, height factor), e.g. to taper the ends."""
+    pts = [Vector(p) for p in pts]; nrm = [Vector(n).normalized() for n in normals]; n = len(pts)
+    P = np.zeros((n, len(profile), 3))
+    for i in range(n):
+        t = (pts[min(n - 1, i + 1)] - pts[max(0, i - 1)]).normalized(); nn = (nrm[i] - t * nrm[i].dot(t)).normalized()
+        s = Vector(side[i]).normalized() if side is not None else t.cross(nn).normalized()
+        kw, kh = scale[i] if scale is not None else (1.0, 1.0)
+        for j, (a, o) in enumerate(profile): P[i, j] = (pts[i] + s * a * kw + nn * (o * kh if o > 0 else o))[:]
+    return from_grid(name, P, True, caps, caps, mat)
+
+def ring_strip(name, pts, normals, profile, mat=None, scale=None):
+    """strip() round a closed loop (the last point joins the first): bands round a helmet."""
+    pts = [Vector(p) for p in pts]; nrm = [Vector(n).normalized() for n in normals]; n = len(pts)
+    P = np.zeros((n + 1, len(profile), 3))
+    for i in range(n):
+        t = (pts[(i + 1) % n] - pts[(i - 1) % n]).normalized(); nn = (nrm[i] - t * nrm[i].dot(t)).normalized(); s = t.cross(nn).normalized()
+        kw, kh = scale[i] if scale is not None else (1.0, 1.0)
+        for j, (a, o) in enumerate(profile): P[i, j] = (pts[i] + s * a * kw + nn * (o * kh if o > 0 else o))[:]
+    P[n] = P[0]
+    return from_grid(name, P, True, False, False, mat)
+
+def band_profile(w, h, round_=0.35, under=0.0015):
+    """A cross-section for strip(): a flat band w wide, h high, with rounded top corners, sinking `under` into the surface."""
+    r = min(h, w / 2) * round_; pr = [(-w / 2, -under), (w / 2, -under), (w / 2, h - r)]
+    for k in range(1, 4): a = math.pi / 2 * k / 4; pr.append((w / 2 - r + r * math.cos(a), h - r + r * math.sin(a)))
+    pr.append((w / 2 - r, h)); pr.append((-w / 2 + r, h))
+    for k in range(1, 4): a = math.pi / 2 + math.pi / 2 * k / 4; pr.append((-w / 2 + r + r * math.cos(a), h - r + r * math.sin(a)))
+    pr.append((-w / 2, h - r)); return pr
+
+def sheet(name, fn, u0, u1, v0, v1, nu, nv, mat=None, p=None, center=(0, 1.69, -0.01)):
+    """An open grid sheet on a surface fn(u, v) -> game point over [u0, u1] x [v0, v1], facing away from `center`.
+    p: squircle exponent (e.g. 5) to round the sheet's corners. Give it thickness with solidify()."""
+    P = np.zeros((nv + 1, nu + 1, 3))
+    for i in range(nv + 1):
+        b = -1 + 2 * i / nv
+        for j in range(nu + 1):
+            a = -1 + 2 * j / nu; a2, b2 = a, b
+            if p:
+                m = max(abs(a), abs(b)); q = (abs(a) ** p + abs(b) ** p) ** (1 / p)
+                if q > 0: a2, b2 = a * m / q, b * m / q
+            P[i, j] = fn((u0 + u1) / 2 + (u1 - u0) / 2 * a2, (v0 + v1) / 2 + (v1 - v0) / 2 * b2)
+    return from_grid(name, P, False, False, False, mat, center=center)
+
+def surface_sampler(fn, center=(0, 1.69, -0.01), e=1e-4):
+    """fn(u, v) -> game point (array). Returns f(u, v) -> (point, outward unit normal) with the normal from finite
+    differences, turned away from `center`."""
+    c = Vector(center)
+    def f(u, v):
+        p = np.asarray(fn(u, v), float); du = np.asarray(fn(u + e, v), float) - np.asarray(fn(u - e, v), float); dv = np.asarray(fn(u, v + e), float) - np.asarray(fn(u, v - e), float)
+        nn = Vector(np.cross(du, dv)); nn = nn.normalized() if nn.length > 1e-12 else Vector((0, 1, 0))
+        if nn.dot(Vector(p) - c) < 0: nn = -nn
+        return tuple(p), tuple(nn)
+    return f
+
 def resample(pts, step):
     """Even points along a polyline (game space)."""
     pts = [Vector(p) for p in pts]; out = [pts[0]]; acc = 0.0
@@ -272,6 +330,16 @@ def resample(pts, step):
         t = total * k / n; i = max(0, min(len(seglen) - 1, np.searchsorted(d, t) - 1)); f = (t - d[i]) / max(1e-9, seglen[i])
         out.append(pts[i].lerp(pts[i + 1], f))
     return out
+
+def bezier_path(pts, n=4):
+    """A smooth curve through all the points (Catmull-Rom), n samples per span."""
+    P = [Vector(p) for p in pts]; P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]; out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n):
+            t = k / n; t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    out.append(P[-2]); return out
 
 def bezier(p0, p1, p2, p3, n):
     p0, p1, p2, p3 = map(Vector, (p0, p1, p2, p3))
@@ -542,9 +610,23 @@ def _route(ob, key):
         nt.links.new(src, sock(em.inputs, 'Color'))
         nt.links.new(em.outputs[0], out.inputs['Surface'])
 
-def bake(ob, size=1024, samples_ao=128, margin=12, hide=(), ao_distance=0.06):
+def bake(ob, size=1024, samples_ao=128, margin=12, hide=(), ao_distance=0.06, colorways=None, clean_tagged=False):
     """Bakes NORMAL (tangent space, from the mesh's own bevels plus every material's bump), AO, and EMIT copies of the
-    base colour, roughness and metalness. Returns dict of numpy arrays (size, size, 3 or 1), rows bottom-up like Blender."""
+    base colour, roughness and metalness. Returns dict of numpy arrays (size, size, 3 or 1), rows bottom-up like Blender.
+    colorways: {nation: setter()} bakes the base colour again after each setter (see NATION below): out['color_<nation>'].
+    clean_tagged: the faces tagged 'detail' (small parts dropped from the far level) leave no contact shadow or grime on
+    the surfaces under them, so the far levels, which lose those parts, show no dark dots where they were."""
+    if clean_tagged and _has_tagged(ob):
+        a = bake(ob, size, samples_ao, margin, hide, ao_distance, colorways, False)
+        c = copy(ob, ob.name + '_untagged'); drop_tagged(c); ob.hide_render = True
+        b = bake(c, size, samples_ao, margin, hide, ao_distance, colorways, False)
+        ob.hide_render = False; remove(c)
+        m = uv_mask(ob, size, tagged=True, grow=1)
+        for k in a:
+            mm = m if a[k].ndim == 2 else m[..., None]
+            a[k] = np.where(mm, a[k], b[k])
+        log('clean_tagged: %.1f%% of the texture kept from the full bake' % (100 * m.mean()))
+        return a
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
     for o in hide: o.hide_render = True  # e.g. the glass: it should not shade the AO of what is behind it
     activate(ob)
@@ -564,11 +646,117 @@ def bake(ob, size=1024, samples_ao=128, margin=12, hide=(), ao_distance=0.06):
     out['normal'] = run('NORMAL', None, _image('bake_normal', size, True, True), 4)
     ao_set = sc.world.light_settings if sc.world else None
     out['ao'] = run('AO', None, _image('bake_ao', size, True, True), samples_ao)[..., 0]
+    if colorways: set_nation(NATIONS[0])
     out['color'] = run('EMIT', 'color', _image('bake_color', size, False, True), 4)  # float: linear values
     out['rough'] = run('EMIT', 'rough', _image('bake_rough', size, True, True), 4)[..., 0]
     out['metal'] = run('EMIT', 'metal', _image('bake_metal', size, True, True), 4)[..., 0]
+    for nation, setter in (colorways or {}).items():
+        setter(); out['color_' + nation] = run('EMIT', 'color', _image('bake_color_' + nation, size, False, True), 4)
+    if colorways: set_nation(NATIONS[0])
     _route(ob, None)
     return out
+
+def _has_tagged(ob, key='detail'):
+    a = ob.data.attributes.get(key)
+    if not a: return False
+    vals = [0] * len(ob.data.polygons); a.data.foreach_get('value', vals); return any(vals)
+
+def uv_mask(ob, size, tagged=True, key='detail', grow=1):
+    """(size, size) bool image, rows bottom-up: the texels the UV islands of the tagged (or untagged) faces cover."""
+    me = ob.data; me.calc_loop_triangles(); a = me.attributes.get(key)
+    vals = [0] * len(me.polygons)
+    if a: a.data.foreach_get('value', vals)
+    uv = me.uv_layers['UVMap'].data; M = np.zeros((size, size), bool)
+    for lt in me.loop_triangles:
+        if bool(vals[lt.polygon_index]) != tagged: continue
+        P = np.array([uv[l].uv[:] for l in lt.loops]) * size - 0.5
+        x0, y0 = np.floor(P.min(0)).astype(int); x1, y1 = np.ceil(P.max(0)).astype(int)
+        x0, y0 = max(0, x0 - 1), max(0, y0 - 1); x1, y1 = min(size - 1, x1 + 1), min(size - 1, y1 + 1)
+        if x1 < x0 or y1 < y0: continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        (ax, ay), (bx, by), (cx, cy) = P; d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(d) < 1e-12: continue
+        l1 = ((by - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / d; l2 = ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / d; l3 = 1 - l1 - l2
+        e = -0.6 / max(1.0, np.sqrt(abs(d)))  # a little slack so thin triangles still mark their texels
+        M[gy, gx] |= (l1 >= e) & (l2 >= e) & (l3 >= e)
+    for _ in range(grow):
+        G = M.copy(); G[1:] |= M[:-1]; G[:-1] |= M[1:]; G[:, 1:] |= M[:, :-1]; G[:, :-1] |= M[:, 1:]; M = G
+    return M
+
+# ------------------------------------------------------------------ nation colourways
+# One mechanism for every item: the .glb carries the Aethia base colour; each other nation the item lists gets one extra
+# base-colour image with the same UVs, assets/cosmetics/<item>_<nation>.webp (normal, AO / roughness / metalness and the
+# geometry are shared). js/units/v2/gear.js loads them (GEAR_ITEMS[key].nations) and makes one material per nation.
+# In a script, materials read the nation from NATION (a Value node per material made by nation_value()); bake() is given
+# colorways={'extro': lambda: set_nation('extro')} and bakes the base colour once more per nation.
+NATIONS = ('aethia', 'extro')
+_NATION_NODES = []
+def nation_value(n):
+    """A Value socket (0 = Aethia, 1 = Extro) that set_nation() drives; mix nation colours with it."""
+    v = n.new('ShaderNodeValue'); v.outputs[0].default_value = 0.0; _NATION_NODES.append(v); return v.outputs[0]
+
+def set_nation(nation):
+    k = float(NATIONS.index(nation))
+    for v in _NATION_NODES:
+        try: v.outputs[0].default_value = k
+        except ReferenceError: pass
+
+def save_webp(a, path, quality=86):
+    """a: (h, w, 3) floats 0..1 already in the file's encoding, rows bottom-up. Writes an 8-bit WebP."""
+    h, w = a.shape[:2]; rgba = np.ones((h, w, 4), np.float32); rgba[..., :3] = a[..., :3]
+    im = bpy.data.images.new(os.path.basename(path), w, h, alpha=False, float_buffer=False); im.colorspace_settings.name = 'Non-Color'
+    im.pixels.foreach_set(np.clip(rgba, 0, 1).ravel()); im.filepath_raw = path; im.file_format = 'WEBP'; im.save(quality=quality)
+    bpy.data.images.remove(im); log('wrote %s (%d bytes)' % (path, os.path.getsize(path))); return path
+
+def write_colorways(maps, item, nations=('extro',), quality=86):
+    """The extra base-colour images the game loads next to <item>.glb."""
+    out = {}
+    for n in nations:
+        out[n] = save_webp(lin2srgb(maps['color_' + n]), os.path.join(REPO, 'assets', 'cosmetics', '%s_%s.webp' % (item, n)), quality)
+    return out
+
+# ------------------------------------------------------------------ the game's digital camouflage (js/units/v2/humankit.js)
+def _mulberry(seed):
+    a = [seed & 0xffffffff]
+    def r():
+        a[0] = (a[0] + 0x6d2b79f5) & 0xffffffff; x = a[0]
+        t = ((x ^ (x >> 15)) * (1 | x)) & 0xffffffff
+        t = ((t + (((t ^ (t >> 7)) * (61 | t)) & 0xffffffff)) & 0xffffffff) ^ t
+        return ((t ^ (t >> 14)) & 0xffffffff) / 4294967296.0
+    return r
+
+def _pnoise(seed, period):
+    r = _mulberry(seed); g = np.array([r() for _ in range(period * period)]).reshape(period, period)  # g[j, i]
+    def f(x, y):
+        xi = np.floor(x).astype(int); yi = np.floor(y).astype(int); fx = x - xi; fy = y - yi
+        sx = fx * fx * (3 - 2 * fx); sy = fy * fy * (3 - 2 * fy); A = lambda i, j: g[j % period, i % period]
+        return (A(xi, yi) * (1 - sx) + A(xi + 1, yi) * sx) * (1 - sy) + (A(xi, yi + 1) * (1 - sx) + A(xi + 1, yi + 1) * sx) * sy
+    return f
+
+CAMO = {'aethia': (['#5a6775', '#465260', '#6f7b87', '#36414c', '#828d98'], 101), 'extro': (['#323d36', '#242d29', '#445345', '#1b382f', '#535f4e'], 202)}
+CAMO_TILE_M = 0.55  # metres of cloth one tile covers (176 cells: about 3 mm a cell)
+
+def camo_tile(nation):
+    """The same 176 x 176 cell tile digitalCamo() draws for the nation (same seeds, palette, layers and thresholds):
+    uint8 (176, 176, 3), row 0 = the canvas's top row. Clusters come from noise of period 9, 19 and 55 cells per tile:
+    about 6 cm, 3 cm and 1 cm on the cloth."""
+    P, seed = CAMO[nation]; G = 176
+    rgb = np.array([[int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16)] for s in P], np.uint8)
+    L = [(k, th, _pnoise(seed + i * 17 + 1, 9), _pnoise(seed + i * 17 + 2, 19), _pnoise(seed + i * 17 + 3, 55)) for i, (k, th) in enumerate([(1, 0.555), (2, 0.6), (3, 0.665), (4, 0.705)])]
+    jj, ii = np.meshgrid(np.arange(G), np.arange(G), indexing='ij'); u = ii / G; v = jj / G; idx = np.zeros((G, G), int)
+    for k, th, a, b, c in L:
+        n = a(u * 9, v * 9) * 0.46 + b(u * 19, v * 19) * 0.34 + c(u * 55, v * 55) * 0.2; idx[n > th] = k
+    return rgb[idx]
+
+def camo_image(nation, name=None):
+    """The camouflage tile as a Blender image (sRGB, nearest-pixel sampling is set on the node that uses it)."""
+    t = camo_tile(nation).astype(np.float32) / 255.0; G = t.shape[0]
+    im = bpy.data.images.new(name or 'camo_' + nation, G, G, alpha=False, float_buffer=False); im.colorspace_settings.name = 'sRGB'
+    rgba = np.ones((G, G, 4), np.float32); rgba[..., :3] = t[::-1]  # Blender rows run bottom-up
+    im.pixels.foreach_set(rgba.ravel())
+    try: im.pack()
+    except Exception: pass
+    return im
 
 def lin2srgb(a):
     a = np.clip(a, 0, 1); return np.where(a <= 0.0031308, a * 12.92, 1.055 * np.power(a, 1 / 2.4) - 0.055)
@@ -678,7 +866,7 @@ def read_glb_json(path):
     raw = open(path, 'rb').read(); n = struct.unpack_from('<I', raw, 12)[0]; return json.loads(raw[20:20 + n])
 
 # ------------------------------------------------------------------ checking
-def clearance(helmet_objs, heads, below=1.0, center=(0, 1.69, -0.02)):
+def clearance(helmet_objs, heads, below=1.0, center=(0, 1.69, -0.02), with_hit=False):
     """heads: list of (name, co (N,3 game)). For each head point a ray goes out from `center` (inside the head) through
     the point; the gap is how far beyond the point the ray first meets the item (negative: the point pokes through).
     Rays that leave through an opening (no hit) are skipped, as are points below `below`. Returns
@@ -690,7 +878,7 @@ def clearance(helmet_objs, heads, below=1.0, center=(0, 1.69, -0.02)):
     bm.normal_update(); tree = BVHTree.FromBMesh(bm)
     res = []
     for name, co in heads:
-        best = (1e9, None)
+        best = (1e9, None, None)
         for p in co:
             if p[1] < below: continue
             q = B(p); c = B(center); d = q - c; L = d.length
@@ -698,8 +886,8 @@ def clearance(helmet_objs, heads, below=1.0, center=(0, 1.69, -0.02)):
             hit = tree.ray_cast(c, d / L, 1.0)
             if hit[0] is None: continue
             s = (hit[0] - c).length - L
-            if s < best[0]: best = (s, tuple(round(v, 4) for v in p))
-        res.append((name, best[0], best[1]))
+            if s < best[0]: best = (s, tuple(round(float(v), 4) for v in p), tuple(round(float(v), 4) for v in G(hit[0])))
+        res.append((name, best[0], best[1], best[2]) if with_hit else (name, best[0], best[1]))
     bm.free(); return res
 
 # ------------------------------------------------------------------ preview renders

@@ -340,12 +340,13 @@ def main():
     counts = sorted(((kit.tris(o), o.name) for o in parts), reverse=True); log('parts:', ', '.join('%s %d' % (n, t) for t, n in counts[:40]), '... total', sum(t for t, _ in counts))
     for o in parts:
         if not o.data.materials or any(m is None for m in o.data.materials): log('NO MATERIAL', o.name, list(o.data.materials))
+    af = shell_frame(PI, 1.80); log('ANCHOR crownBack p=[%.4f, %.4f, %.4f] n=[%.3f, %.3f, %.3f]' % (*af.translation, *(af.to_3x3() @ Vector((0, 0, 1)))))
     lo = kit.join(parts, NAME + '_lod0'); kit.clean(lo)
     log('lod0 opaque tris', kit.tris(lo))
     if os.environ.get('DH_PARTS'): return
     kit.unwrap(lo, angle=52, margin=0.003, density={'shell': 1.15, 'chrome': 1.2, 'liner': 0.45, 'latex': 0.8})
     os.makedirs(WORK, exist_ok=True)
-    maps = kit.bake(lo, TEX, samples_ao=96)
+    maps = kit.bake(lo, TEX, samples_ao=96, clean_tagged=True)  # the far levels drop the screws: leave no shadow dots where they were
     files = kit.write_maps(maps, WORK, NAME)
     # detail levels: lod1 = a third of lod0; lod2 = the big shapes only, under 1,200 triangles with the glass
     l1 = kit.decimate(lo, ratio=0.33, name=NAME + '_lod1')
