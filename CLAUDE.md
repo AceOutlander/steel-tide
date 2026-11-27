@@ -65,6 +65,39 @@ accessories are still built in code; gear written for the old head goes through 
 `dev.person({ role, nation, skin, helmet, uniform, acc, state })` and `dev.lineup([...])` save pictures through the
 local test server. Only CC0 sources (see CREDITS.md).
 
+### Blender-built uniforms (cosmetics)
+
+A uniform can be a file, `assets/cosmetics/<file>.glb`, made by a script in `tools/cosmetics/` (`fatigues.py`, with the
+shared garment library `garment.py` and `kit.py`; run like the helmet scripts:
+`blender -b --python tools/cosmetics/fatigues.py [-- --probe --preview <folder>]`, `--probe` stops after the geometry and
+saves quick Workbench views). Conventions:
+
+- Declared in `js/units/v2/gear.js` `GEAR_ITEMS` as `'uniform.<UNIFORMS key>'` with `kind: 'uniform'`, `nations` (extra
+  colourways, `<file>_<nation>.webp`), `standard: true` if start-up must wait for it, and flags for what the file brings:
+  `gloves` (the hands are left out), `boots` (no code-built boots), `belt` (no code-built belt or buckle). While the file is
+  loading or missing, the code-built shirt and trousers are drawn; figures are rebuilt when it arrives (`WAITING` in
+  human.js, first-person arms included).
+- What it replaces: the body's `shirt` and `trousers` parts and every code-built cloth detail (collar, pockets, sleeve
+  pocket, cuffs). The head part (with the neck down under the collar) and, without `gloves`, the hands stay. There is no
+  skin body under it, so nothing can poke through. Vests, accessories and helmets are still drawn on top by the code
+  (`vest()` and the rest read `U.fit` and the measured torso; the uniform's cloth stands 9 to 14 mm off the body).
+- The file: meshes `<file>_lod0/1/2` skinned to the 23 bones (at most two a vertex), materials `<file>` (boots, gloves,
+  belt, tapes...) and `<file>_camo` (camouflage cloth). The `_camo` faces' baked colour is shading only (0.8 = no change);
+  the game multiplies it by the nation's digital camouflage tile (humankit `digitalCamo`, 0.55 m a tile) read through the
+  file's second UV map (`TEXCOORD_1`, which human.js carries as the vertex attribute `cuv`) and adds a fine weave to the
+  normal (`camoMaterial` in gear.js). Figure slots `uni` and `unicamo`.
+- Boots and gloves are part of each uniform file, not shared items: they differ per uniform (laced combat boots, armoured
+  boots...), the trousers are bloused into the boot tops and the sleeves close over the glove cuffs, so each pair is
+  modelled to fit its own uniform.
+- Skinning: the cloth is the body's own surface pushed out, so each vertex keeps the body's weights; parts sewn on take
+  the weights of the cloth under them; small rigid parts (buttons, buckles, eyelets) one set for the whole part.
+  Textures are baked with the arms out and the legs apart (`garment.bake_pose`), so limbs leave no shadows on the body.
+- First person: `parts: 'arms'` keeps only the uniform's triangles whose three vertices hang mainly on arm or hand bones
+  (sleeves, cuffs, gloves). Crowds (`bakeFigure`): vertex colours are the baked colour times the camouflage under the
+  vertex (gear.js), per nation.
+- To look: `dev.person({ uniform, vest: false, ... }, name, 'cosmetics')`, and `dev.poses(opts, [{ state, t, phase,
+  head: [yaw, pitch] }, ...], name, 'cosmetics')` for a deformation mosaic.
+
 ## Interiors (since Beta 0.6.0)
 
 Every ship model may carry `model.interior = { group, mats, zones, hole }`: the group is drawn only while the camera

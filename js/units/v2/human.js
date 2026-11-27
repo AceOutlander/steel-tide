@@ -33,7 +33,7 @@ const BASE = 0.955, L1 = 0.295, L2 = 0.264, SOLE = 0.085;
 const armBase = (s) => (s > 0 ? ARM_R : ARM_L), legBase = (s) => (s > 0 ? LEG_R : LEG_L);
 
 /* =============================================================== geometry */
-const SLOTS = ['cloth', 'gear', 'skin', 'glass', 'hel', 'helglass', 'heltint'], WHITE = [1, 1, 1], SKINUV = [0.5, 0.045];
+const SLOTS = ['cloth', 'gear', 'skin', 'glass', 'hel', 'helglass', 'heltint', 'uni', 'unicamo'], WHITE = [1, 1, 1], SKINUV = [0.5, 0.045];
 const CC = new Map(), _c = new THREE.Color();
 const C = (hex, k = 1) => { const key = hex + ':' + k; let v = CC.get(key); if (!v) { _c.setHex(hex); v = [_c.r * k, _c.g * k, _c.b * k]; CC.set(key, v); } return v; };
 class Acc { constructor() { this.parts = {}; this.fixed = []; this.s = {}; for (const k of SLOTS) this.s[k] = { p: [], n: [], uv: [], c: [], si: [], sw: [], t: [], idx: [] }; } }
@@ -125,14 +125,17 @@ const TM = (x, y, z, rx = 0, ry = 0, rz = 0, sc = 1) => new THREE.Matrix4().comp
 // soft-edged box (sx, sy, sz) centred on the transform m
 function rbox(A, slot, sx, sy, sz, m, o = {}) { tube(A, slot, [{ y: -sy / 2, rx: sx / 2, rz: sz / 2 }, { y: sy / 2, rx: sx / 2, rz: sz / 2 }], { n: 7, seg: 12, a0: 0, ...o, m }); }
 function finish(A, skinned, oneGroup) {
-  const g = new THREE.BufferGeometry(), used = SLOTS.filter((k) => A.s[k].idx.length), p = [], n = [], uv = [], c = [], si = [], sw = [], t = [], idx = []; let base = 0, start = 0;
+  const g = new THREE.BufferGeometry(), used = SLOTS.filter((k) => A.s[k].idx.length), p = [], n = [], uv = [], c = [], si = [], sw = [], t = [], idx = [], cu = []; let base = 0, start = 0;
+  const hasCu = used.some((k) => A.s[k].cu && A.s[k].cu.length);
   for (const k of used) {
     const S = A.s[k]; for (const [a, b] of [[p, S.p], [n, S.n], [uv, S.uv], [c, S.c], [si, S.si], [sw, S.sw], [t, S.t]]) for (let i = 0; i < b.length; i++) a.push(b[i]);
+    if (hasCu) { if (S.cu && S.cu.length === S.uv.length) for (let i = 0; i < S.cu.length; i++) cu.push(S.cu[i]); else for (let i = 0; i < S.uv.length; i++) cu.push(0); }
     for (let i = 0; i < S.idx.length; i++) idx.push(S.idx[i] + base);
     if (!oneGroup) g.addGroup(start, S.idx.length, used.indexOf(k)); start += S.idx.length; base += S.p.length / 3;
   }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('tint', new THREE.Float32BufferAttribute(t, 1));
+  if (hasCu) g.setAttribute('cuv', new THREE.Float32BufferAttribute(cu, 2)); // a Blender-built uniform's camouflage coordinates
   if (skinned) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); }
   g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.4); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1.6, -1.3, -1.6), new THREE.Vector3(1.6, 2.6, 1.6));
   return { geo: g, slots: used, tris: idx.length / 3 };
@@ -162,6 +165,28 @@ function addItem(A, it, L, nation, acc = [], push = 0, lift = false, tint = 0, p
   });
 }
 const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) : null);
+// A Blender-built uniform (gear.js 'uniform.<key>'): it replaces the body's shirt and trousers (and, as its entry says, the
+// hands with its gloves, the boots, the belt). Its parts go to the slots 'uni' (boots, gloves, belt, tapes...) and 'unicamo'
+// (the camouflage cloth), with their camouflage coordinates (cu). armsOnly: the first-person arms (only triangles whose three
+// vertices hang mainly on an arm or hand bone: sleeves, cuffs, gloves).
+const uniformFor = (S) => (people.ready ? gear.get('uniform.' + S.ukey) : null);
+function addUniform(A, it, L, nation, armsOnly) {
+  const lod = it.lods[clamp(L, 0, it.lods.length - 1)];
+  for (const part of ['shell', 'camo']) {
+    const P = lod[part]; if (!P) continue; const S = A.s[part === 'camo' ? 'unicamo' : 'uni'], base = S.p.length / 3, col = P.col[nation] || P.col[''];
+    if (!S.cu) S.cu = [];
+    for (let i = 0; i < P.n; i++) {
+      S.p.push(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]); S.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
+      S.cu.push(P.cu ? P.cu[i * 2] : 0, P.cu ? P.cu[i * 2 + 1] : 0); S.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); S.t.push(0);
+      S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
+    }
+    for (let i = 0; i < P.idx.length; i += 3) {
+      const a = P.idx[i], b = P.idx[i + 1], c = P.idx[i + 2];
+      if (armsOnly && !(isArm(P.si[a * 2]) && isArm(P.si[b * 2]) && isArm(P.si[c * 2]))) continue;
+      S.idx.push(base + a, base + b, base + c);
+    }
+  }
+}
 
 /* ------------------------------------------------------------------- body */
 const HC = [0, 1.685, 0], CHIN = 1.567, HEADH = 0.233;
@@ -450,11 +475,15 @@ function buildFigure(S) {
   const tintTop = S.tintable && U.cloth === 'plain' ? 1 : 0, tintBot = S.tintable && U.cloth === 'plain' && !U.tintTop ? 1 : 0;
   const top = tintTop ? WHITE : C(U.top), bot = tintBot ? C(0xffffff, 0.62) : C(U.bottom), body = S.parts !== 'arms';
   const gearC = (hex, k = 1) => C(hex, k);
+  const UI = NEW ? uniformFor(S) : null, UD = UI ? UI.def : {}; // a Blender-built uniform replaces the code-built cloth
 
   if (NEW) {
     const sk = PL === 0 ? 0.74 : PL === 1 ? 0.85 : 0; // seam shading
-    if (body) addPart(A, 'cloth', 'trousers', PL, { c: bot, tint: tintBot, shape: clothShape('trousers', U, PL), seams: sk });
-    addPart(A, 'cloth', 'shirt', PL, { c: top, tint: tintTop, shape: clothShape('shirt', U, PL), keep: body ? null : isArm, seams: sk });
+    if (UI) addUniform(A, UI, PL, S.nation, !body);
+    else {
+      if (body) addPart(A, 'cloth', 'trousers', PL, { c: bot, tint: tintBot, shape: clothShape('trousers', U, PL), seams: sk });
+      addPart(A, 'cloth', 'shirt', PL, { c: top, tint: tintTop, shape: clothShape('shirt', U, PL), keep: body ? null : isArm, seams: sk });
+    }
     if (body) addPart(A, 'skin', 'head' + S.skin, PL, { flag: true, shape: neckTuck });
   }
   if (body) {
@@ -463,7 +492,7 @@ function buildFigure(S) {
     if (!NEW) tube(A, 'cloth', keep(TORSO.slice(2).map((t, i) => ({ y: i === 0 ? 1.025 : t[0], rx: t[1] + 0.004, rf: t[2] + 0.004, rb: t[3] + 0.004, b: torsoBone(t[0]), e: i % 2 === 0, d: i === 2 }))), { seg: tseg, n: 2.3, c: top, tint: tintTop, cap0: false });
     // a flat strip of cloth or webbing lying on the torso: pockets, button strips, straps
     const strip = (slot, x, ys, w, th, col, tint = 0, back = false) => tube(A, slot, ys.map((y) => ({ y, x, z: (back ? 1 : -1) * (surfZ(y, x, back) + 0.004 + th * 0.5), rx: w, rz: th, b: torsoBone(y) })), { seg: 6, n: 4, c: col, tint, a0: PI / 4 });
-    if (NEW && L <= 1 && !U.noCollar) { // a stand collar following the neckline (lower in front)
+    if (NEW && L <= 1 && !U.noCollar && !UI) { // a stand collar following the neckline (lower in front)
       const cc = U.cloth === 'plain' ? (tintTop ? C(0xffffff, 0.82) : C(U.top, 0.82)) : C(0xffffff, 0.9), nb = [CHEST, NECK, 0.55];
       tube(A, 'cloth', [{ y: -0.034, rx: 0.132, rf: 0.078, rb: 0.082, b: CHEST }, { y: -0.01, rx: 0.126, rf: 0.074, rb: 0.077, b: CHEST }, { y: 0.004, rx: 0.112, rf: 0.07, rb: 0.072, b: nb }, { y: 0.016, rx: 0.086, rf: 0.065, rb: 0.066, b: nb }, { y: 0.034, rx: 0.0725, rf: 0.0605, rb: 0.061, b: nb }, { y: 0.036, rx: 0.069, rf: 0.057, rb: 0.058, b: nb }],
         { seg: tseg, n: 2.1, c: cc, tint: tintTop, cap0: false, cap1: false, m: TM(0, 1.528, -0.009, -0.37, 0, 0), us: 0.55 });
@@ -494,7 +523,7 @@ function buildFigure(S) {
     { seg: lseg, c: top, tint: tintTop, us: 0.36 });
     // hand: skin or glove
     const gl = U.glove != null, hs = gl ? 'gear' : 'skin', hc = gl ? gearC(U.glove) : WHITE, ho = { c: hc, uv: gl ? undefined : SKINUV };
-    if (NEW) addPart(A, hs, s > 0 ? 'handR' : 'handL', PL, gl ? { c: hc, off: 0.0016, uvk: 6 } : {});
+    if (NEW && !UD.gloves) addPart(A, hs, s > 0 ? 'handR' : 'handL', PL, gl ? { c: hc, off: 0.0016, uvk: 6 } : {});
     else if (L >= 2) tube(A, hs, [R(0.9, 0.028, 0.032, LA, { x: ax }), R(0.84, 0.02, 0.04, HA, { x: ax }), R(0.74, 0.016, 0.04, HA, { x: ax }), R(0.7, 0.012, 0.03, HA, { x: ax })], { seg: 5, n: 2.6, ...ho, cap0: false });
     else {
       tube(A, hs, [R(0.905, 0.028, 0.032, LA, { x: ax }), R(0.868, 0.021, 0.029, [LA, HA, 0.6], { x: ax }), R(0.84, 0.018, 0.039, HA, { x: ax, z: -0.003 }), R(0.8, 0.0155, 0.0435, HA, { x: ax, z: -0.003 }), R(0.772, 0.0135, 0.042, HA, { x: ax, z: -0.002 })], { seg: fp ? 12 : 8, n: 2.8, ...ho, cap0: false });
@@ -510,11 +539,11 @@ function buildFigure(S) {
         tube(A, 'gear', [R(0.905, 0.031, 0.035, LA, { x: ax }), R(0.878, 0.03, 0.034, LA, { x: ax })], { seg: fp ? 12 : 8, c: gearC(U.glove, 0.7), cap0: false, cap1: false }); // cuff strap
       }
     }
-    if (NEW && gl && L <= 1) { // glove: knuckle guard on the back of the hand, a wrist strap
+    if (NEW && gl && L <= 1 && !UD.gloves) { // glove: knuckle guard on the back of the hand, a wrist strap
       if (hi) for (let k = 0; k < 4; k++) rbox(A, 'gear', 0.005, 0.014, 0.014, TM(ax + s * (0.0155 - Math.abs(k - 1.4) * 0.0012), 0.757 + (k === 0 || k === 3 ? 0.004 : 0), -0.031 + k * 0.0205, 0, 0, s * 0.1), { b: HA, c: gearC(U.glove, 0.6), seg: 6, n: 2.6 }); // knuckle pads
       tube(A, 'gear', [R(0.893, 0.0325, 0.0355, LA, { x: ax }), R(0.868, 0.031, 0.036, LA, { x: ax })], { seg: fp ? 12 : 8, c: gearC(U.glove, 0.7), cap0: false, cap1: false });
     }
-    if (NEW && U.cloth === 'camo' && L <= 1) { // sleeve pocket with a patch panel
+    if (NEW && U.cloth === 'camo' && L <= 1 && !UI) { // sleeve pocket with a patch panel
       rbox(A, 'cloth', 0.012, 0.115, 0.085, TM(ax + s * 0.058, 1.3, 0.004, 0, 0, s * 0.05), { b: UA, c: C(0xffffff, 0.93), n: 4, seg: 8 });
       rbox(A, 'cloth', 0.014, 0.03, 0.089, TM(ax + s * 0.0585, 1.345, 0.004, 0, 0, s * 0.05), { b: UA, c: C(0xffffff, 0.8), n: 4, seg: 8 });
       if (hi) rbox(A, 'gear', 0.004, 0.05, 0.06, TM(ax + s * 0.0655, 1.292, 0.004, 0, 0, s * 0.05), { b: UA, c: C(S.nation === 'aethia' ? 0x2f4f86 : 0x7a2a1c), n: 5, seg: 6 });
@@ -523,7 +552,7 @@ function buildFigure(S) {
 
     // leg: trouser, boot, sole
     const lb = legBase(s), UL = lb, LL = lb + 1, FT = lb + 2, lx = 0.092 * s;
-    if (NEW) boot(A, s, U, L, keep);
+    if (NEW && !UD.boots) boot(A, s, U, L, keep);
     if (!NEW) tube(A, 'cloth', keep([R(0.985, 0.045, 0.05, UL, { x: lx }), R(0.94, 0.082, 0.09, UL, { x: lx, d: 1 }), R(0.87, 0.088, 0, UL, { x: lx * 1.02, rf: 0.092, rb: 0.098, e: 1 }), R(0.74, 0.08, 0, UL, { x: lx, rf: 0.086, rb: 0.085 }), R(0.6, 0.069, 0.074, UL, { x: lx, d: 1 }), R(0.54, 0.065, 0.068, UL, { x: lx }),
       R(0.5, 0.064, 0, [UL, LL, 0.5], { x: lx, rf: 0.068, rb: 0.064, e: 1 }), R(0.46, 0.062, 0.064, LL, { x: lx }), R(0.38, 0.062, 0, LL, { x: lx, rf: 0.058, rb: 0.07, d: 1 }), R(0.3, 0.061, 0.063, LL, { x: lx, e: 1 }), R(0.266, 0.057, 0.059, LL, { x: lx }), R(0.258, 0.049, 0.051, LL, { x: lx, d: 1 })]),
     { seg: lseg, c: bot, tint: tintBot, us: 0.5 });
@@ -541,7 +570,7 @@ function buildFigure(S) {
       shell(A, 'gear', [lx, 0.505, -0.052], [0.062, 0.078, 0.04], { rows: 5, seg: hi ? 10 : 6, th0: -1.75, th1: 1.75, p0: 0.25, p1: PI - 0.25, b: LL, c: gearC(U.pouchCol, 0.8), center: [lx, 0.505, 0] });
       if (hi) tube(A, 'gear', [R(0.478, 0.07, 0.072, LL, { x: lx }), R(0.46, 0.07, 0.072, LL, { x: lx })], { seg: 10, c: gearC(U.belt), cap0: false, cap1: false });
     }
-    if (U.pockets && L <= 1) { const px = NEW ? 0.089 + (((U.fit && U.fit.off) || 0.012) - 0.012) : 0.074; rbox(A, 'cloth', 0.03, 0.16, 0.12, TM(lx + s * px, 0.72, 0.006, 0, 0, s * 0.03), { b: UL, c: bot, n: 4, seg: 8 }); if (NEW) rbox(A, 'cloth', 0.033, 0.045, 0.124, TM(lx + s * px, 0.785, 0.006, 0, 0, s * 0.03), { b: UL, c: C(0xffffff, 0.82), n: 4, seg: 8 }); }
+    if (U.pockets && L <= 1 && !UI) { const px = NEW ? 0.089 + (((U.fit && U.fit.off) || 0.012) - 0.012) : 0.074; rbox(A, 'cloth', 0.03, 0.16, 0.12, TM(lx + s * px, 0.72, 0.006, 0, 0, s * 0.03), { b: UL, c: bot, n: 4, seg: 8 }); if (NEW) rbox(A, 'cloth', 0.033, 0.045, 0.124, TM(lx + s * px, 0.785, 0.006, 0, 0, s * 0.03), { b: UL, c: C(0xffffff, 0.82), n: 4, seg: 8 }); }
   }
   if (!body) return A;
 
@@ -590,8 +619,8 @@ function buildFigure(S) {
       rbox(A, 'gear', 0.06, 0.03, 0.02, TM(0, 1.335, -0.14), { b: CHEST, c: C(0x9a9d9f), seg: 6, n: 4 }); // chest buckle
     }
   }
-  // belt
-  if (L <= 1) {
+  // belt (a Blender-built uniform with its own belt leaves it out)
+  if (L <= 1 && !UD.belt) {
     const bx = NEW ? Math.max(0, ((U.fit && U.fit.off) || 0.012) - 0.012) + (U.tuck ? 0 : 0.009) : 0; // room for a loose blouse under the belt
     wrap(A, 'gear', [1.0, 1.045], U.gearBelt ? [0.012 + bx, 0.014 + bx, 0.014 + bx] : NEW ? [0.0125 + bx, 0.0125 + bx, 0.0125 + bx] : [0.006, 0.007, 0.007], { seg: tseg, n: 2.3, c: C(U.belt), cap0: false, cap1: false });
     if (U.gearBelt) {
@@ -698,7 +727,7 @@ function buildFigure(S) {
     if (U.weights) for (let k = 0; k < 6; k++) { const a = (k / 6) * 2 * PI + 0.5, t = torsoAt(1.02); rbox(A, 'gear', 0.06, 0.05, 0.03, TM(Math.sin(a) * (t[0] + 0.02), 1.022, Math.cos(a) * ((Math.cos(a) < 0 ? t[1] : t[2]) + 0.02), 0, a, 0), { b: HIPS, c: C(0x6f747a), seg: 6, n: 5 }); }
     if (U.fins) for (const s of [-1, 1]) rbox(A, 'gear', 0.13, 0.5, 0.02, TM(s * 0.075, 1.2, 0.14, 0.06, 0, s * 0.08), { b: CHEST, c: C(U.stripe), seg: 8, n: 3 });
     if (U.stripe) for (const s of [-1, 1]) tube(A, 'gear', [R(1.33, 0.057, 0.061, armBase(s), { x: 0.204 * s }), R(1.3, 0.055, 0.059, armBase(s), { x: 0.204 * s })], { seg: lseg, c: C(U.stripe), cap0: false, cap1: false });
-    if (U.plates) {
+    if (U.plates && !UI) {
       tube(A, 'gear', [{ y: 1.5, rx: 0.102, rf: 0.092, rb: 0.102, b: CHEST }, { y: 1.575, rx: 0.094, rf: 0.088, rb: 0.1, b: [CHEST, NECK, 0.4] }], { seg: tseg, n: 2.6, c: C(U.vestCol, 0.85), cap0: false, cap1: false }); // neck guard
       rbox(A, 'gear', 0.2, 0.17, 0.03, TM(0, 0.9, -0.122, 0.12), { b: HIPS, c: C(U.vestCol), seg: 8, n: 5 }); // groin plate
       for (const s of [-1, 1]) { shell(A, 'gear', [s * 0.214, 1.47, 0], [0.07, 0.05, 0.08], { rows: 5, seg: 8, b: armBase(s), c: C(U.vestCol) }); shell(A, 'gear', [s * 0.236, 1.36, 0], [0.034, 0.1, 0.064], { rows: 5, seg: 8, b: armBase(s), c: C(U.vestCol, 0.85) }); rbox(A, 'gear', 0.03, 0.22, 0.125, TM(s * 0.176, 0.72, 0), { b: legBase(s), c: C(U.vestCol, 0.85), seg: 8, n: 5 }); }
@@ -808,13 +837,13 @@ export function buildRifle(lod = 0) {
 /* ============================================================ the figure */
 const GEO = new Map();
 function figureGeo(S) {
-  const key = [S.nation, S.ukey, S.helmet + (itemFor(S) ? '*' : ''), S.jersey || '', S.vest ? 1 : 0, S.prop || '', S.lod, S.parts || '', S.tintable ? 1 : 0, S.acc.join('+'), people.ready ? 's' + S.skin : ''].join('|');
+  const key = [S.nation, S.ukey + (uniformFor(S) ? '*' : '') + (S.U.vest || '-'),S.helmet + (itemFor(S) ? '*' : ''),S.jersey || '', S.vest ? 1 : 0, S.prop || '', S.lod, S.parts || '', S.tintable ? 1 : 0, S.acc.join('+'), people.ready ? 's' + S.skin : ''].join('|');
   let g = GEO.get(key); if (!g) { g = finish(buildFigure(S), true); GEO.set(key, g); }
   return g;
 }
 // the dyed part of a Blender-built helmet takes the colour the code-built one wore (the cranial: the flight-deck jersey's)
 const itemTint = (S) => (S.U.tintTop ? S.U.top : 0xd9ad18);
-function materialsFor(S, slots) { return slots.map((k) => (k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'heltint' ? gear.material(S.helmet, 'tint', S.nation, itemTint(S)) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
+function materialsFor(S, slots) { return slots.map((k) => (k === 'uni' ? gear.material('uniform.' + S.ukey, 'shell', S.nation) : k === 'unicamo' ? gear.material('uniform.' + S.ukey, 'camo', S.nation) : k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'heltint' ? gear.material(S.helmet, 'tint', S.nation, itemTint(S)) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
 const ATTACH = { head: [HEAD, 0, 1.705, 0.005], face: [HEAD, 0, 1.675, -0.1], back: [CHEST, 0, 1.3, 0.13], chest: [CHEST, 0, 1.3, -0.15], belt: [HIPS, 0, 1.02, 0], neck: [CHEST, 0, 1.47, -0.07], shoulderL: [ARM_L, -0.208, 1.468, 0], shoulderR: [ARM_R, 0.208, 1.468, 0], kneeL: [LEG_L + 1, -0.092, 0.505, -0.075], kneeR: [LEG_R + 1, 0.092, 0.505, -0.075] };
 let SEED = 1;
 
@@ -823,8 +852,11 @@ const WAITING = new Set(), GEAR_KEYS = new Set(Object.keys(GEAR_ITEMS));
 gear.onLoad((key) => {
   for (const ref of WAITING) {
     const root = ref.deref(); if (!root) { WAITING.delete(ref); continue; }
-    const rig = root.userData.rig2; if (!rig || rig.S.helmet !== key) continue;
-    WAITING.delete(ref); refit(root);
+    const rig = root.userData.rig2; if (!rig) { WAITING.delete(ref); continue; }
+    const uk = 'uniform.' + rig.S.ukey; if (rig.S.helmet !== key && uk !== key) continue;
+    refit(root);
+    const helmetDone = rig.S.parts === 'arms' || !GEAR_KEYS.has(rig.S.helmet) || gear.has(rig.S.helmet), uniformDone = !GEAR_KEYS.has(uk) || gear.has(uk);
+    if (helmetDone && uniformDone) WAITING.delete(ref);
   }
 });
 function refit(root) {
@@ -861,7 +893,8 @@ export function buildSoldier(nation, opts = {}) {
   if (!arms && opts.shadow !== false) { shadow = new THREE.Mesh(blobGeometry(), kit.blob()); shadow.scale.set(0.95, 1, 0.95); shadow.position.y = 0.015; shadow.renderOrder = 2; root.add(shadow); }
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
   SEED++; rig.S = base;
-  if (!arms && people.ready && !gear.has(helmet) && GEAR_KEYS.has(helmet)) WAITING.add(new WeakRef(root));
+  const pendHelmet = !arms && !gear.has(helmet) && GEAR_KEYS.has(helmet), pendUniform = !gear.has('uniform.' + ukey) && GEAR_KEYS.has('uniform.' + ukey);
+  if (people.ready && (pendHelmet || pendUniform)) WAITING.add(new WeakRef(root)); // (first-person arms wait for their uniform too)
   root.userData.rig2 = rig; root.userData.attach = attach; root.userData.rifle = rifle; root.userData.shadow = shadow; root.userData.uniform = opts.uniform || ukey; root.userData.helmet = opts.helmet || helmet; root.userData.acc = base.acc;
   root.userData.tris = tris; root.userData.size = 2.6;
   if (!arms) animateSoldier(root, rifle ? 'idle' : 'stand', 0, 0, 0, { snap: true });

@@ -115,6 +115,7 @@ export function uniformDef(nation, key, opts = {}) {
   const f = UNIFORMS[UNIFORM_ALIAS[key] || key] || UNIFORMS.fatigues, u = f(nation, opts);
   u.key = key; u.boot = BOOT; u.sole = SOLE; u.nat = NAT[nation];
   if (opts.vest === true && !u.vest) { u.vest = 'float'; u.vestCol = 0xc8521c; u.vestShade = 1; }
+  else if (opts.vest === false) u.vest = null; // no vest at all (to look at a uniform on its own)
   return u;
 }
 // names used by the cosmetics shop (js/core/cosmetics.js) for the looks that exist so far; unknown keys fall back to the role's own
@@ -209,6 +210,8 @@ function textures() {
     }
     weave(ctx, w, h, 12, 0.55);
   } });
+  // the fine weave alone (no folds), added to the normal of a Blender-built uniform's camouflage cloth (gear.js camoMaterial)
+  T.weaveN = registerTexture('hk_weaveN', { kind: 'normal', strength: 2.4, draw(ctx, w, h) { ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h); weave(ctx, w, h, 12, 1.4); } });
   T.gear = registerTexture('hk_gear', { scale: 0.5, draw(ctx, w, h) { ctx.fillStyle = '#d2d2d2'; ctx.fillRect(0, 0, w, h); fade(ctx, w, h, 5, 10, 0.1); tiled(ctx, w, h, noiseTile(256, 21), 1, 0.3, 'overlay'); } });
   T.gearN = registerTexture('hk_gearN', { scale: 0.5, kind: 'normal', strength: 1.6, draw(ctx, w, h) {
     ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h);

@@ -216,6 +216,28 @@ export const dev = {
     const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.92)); await fetch(`/__save?dir=${dir}&name=${name}.jpg`, { method: 'POST', body: blob });
     return { name, tris: fig.userData.tris };
   },
+  // One figure in many poses, one tile each (a deformation check): poses = [{ state, t, phase, moving, pitch, head: [yaw,
+  // pitch] (turns the head after the pose), view: [[camera], [target], fov] (figure space), opts (buildSoldier options for
+  // this tile only), label }]. o: buildSoldier options.
+  async poses(o = {}, poses = [], name = 'poses', dir = 'people', cols = 6) {
+    const s = S(), cam = gfx.camera, src = gfx.renderer.domElement, V = THREE.Vector3, H = await import('./units/v2/human.js'), sd = gfx.sunDir, u = s.player.unit;
+    const tw = 300, th = 400, rows = Math.ceil(poses.length / cols), out = document.createElement('canvas'); out.width = tw * cols; out.height = th * rows; const ctx = out.getContext('2d');
+    const keep = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, near: cam.near }; cam.near = 0.05;
+    poses.forEach((P, i) => {
+      if (this._fig) gfx.scene.remove(this._fig);
+      const fo = { ...o, ...(P.opts || {}) }, fig = H.buildSoldier(fo.nation || 'aethia', fo); this._fig = fig; fig.position.set(u ? u.pos.x : 0, 420, u ? u.pos.z : 0); fig.rotation.y = Math.atan2(-sd.x, -sd.z) + (P.turn ?? o.turn ?? 0.5); gfx.scene.add(fig);
+      H.animateSoldier(fig, P.state || 'idle', P.t ?? 1.3, P.moving || 0, P.pitch || 0, { snap: true, dist: 0, phase: P.phase, dead: P.dead });
+      if (P.head) { const b = fig.userData.rig2.bones; b[4].rotation.y += P.head[0]; b[4].rotation.x += P.head[1]; b[3].rotation.y += P.head[0] * 0.4; }
+      fig.updateMatrixWorld(true);
+      const v = P.view || [[-1.6, 1.25, -2.6], [0, 0.85, 0], 36];
+      cam.position.copy(fig.localToWorld(new V(...v[0]))); cam.lookAt(fig.localToWorld(new V(...v[1]))); cam.fov = v[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); s.app.present(0, false, true);
+      const sh = src.height, sw = Math.min(src.width, sh * tw / th); ctx.drawImage(src, (src.width - sw) / 2, 0, sw, sh, (i % cols) * tw, Math.floor(i / cols) * th, tw, th);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect((i % cols) * tw, Math.floor(i / cols) * th, tw, 18); ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.fillText(P.label || P.state, (i % cols) * tw + 4, Math.floor(i / cols) * th + 13);
+    });
+    cam.position.copy(keep.p); cam.quaternion.copy(keep.q); cam.fov = keep.fov; cam.near = keep.near; cam.updateProjectionMatrix();
+    const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.9)); await fetch(`/__save?dir=${dir}&name=${name}.jpg`, { method: 'POST', body: blob });
+    return { name, n: poses.length };
+  },
   // Several figures side by side: each gets a whole-body and a face view. list: buildSoldier options (+ nation, state, t).
   async lineup(list, name = 'lineup', dir = 'people') {
     const s = S(), cam = gfx.camera, src = gfx.renderer.domElement, V = THREE.Vector3, H = await import('./units/v2/human.js'), n = list.length;

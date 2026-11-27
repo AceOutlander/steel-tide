@@ -4,8 +4,9 @@
 // with the item's own textures (drawn as part of the item unless GEAR_ITEMS[key].opt.drop (accessories) or .props (held
 // props) say otherwise; with opt.glass the glass goes with it); '<file>_visor'
 // marks a hinged part with the item's own textures that turns with the glass (GEAR_ITEMS[key].lift); '<file>_tint' marks
-// the part dyed a per-person colour (its base colour is baked pale; gear.material(key, 'tint', nation, colour)). Vertices
-// are in the game's model space and bind pose, skinned to the game's skeleton by bone name.
+// the part dyed a per-person colour (its base colour is baked pale; gear.material(key, 'tint', nation, colour)); '<file>_camo'
+// marks a uniform's camouflage cloth (see 'uniform.*' below). Vertices are in the game's model space and bind pose, skinned
+// to the game's skeleton by bone name.
 //
 // Nation colourways (one mechanism for every item): the .glb carries the Aethia base colour; every nation listed in
 // GEAR_ITEMS[key].nations has one more base-colour image with the same UVs, assets/cosmetics/<file>_<nation>.webp. Each
@@ -20,6 +21,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { kit } from './humankit.js';
 
 // helmet key -> file. Items whose file is missing simply stay on the code-built look.
 //   glass: the visor's look; coat: clear coat on the item (a physical material; without it a plain standard one);
@@ -51,6 +53,13 @@ export const GEAR_ITEMS = {
   // the background like the other Hangar items. The Extro colourway changes only the badge's backing cloth.
   peaked: { file: 'officer_cap', kind: 'helmet', nations: ['extro'], anchors: { crownBack: { p: [0.0551, 1.8171, 0.102], n: [0.381, 0.482, 0.789] } } },
   arctic: { file: 'arctic_helmet', kind: 'helmet', nations: ['extro'], opt: { props: ['binoculars'], glass: true }, glass: { color: 0xffffff, opacity: 0.9, env: 4.0, coat: 1, metal: 0.7, grad: [0xe0892a, 0x2f62b0] }, anchors: { crownBack: { p: [0.0389, 1.806, 0.0676], n: [0.311, 0.788, 0.532] } } },
+  // Uniforms: key 'uniform.<UNIFORMS key>' (humankit.js). A uniform replaces the body's shirt and trousers (human.js leaves
+  // them out, and the code-built collar, pockets and cuffs); its faces with the material '<file>_camo' are cloth whose baked
+  // colour is only shading (folds, seams, stitching, grime; 0.8 = unchanged) and is multiplied by the nation's camouflage
+  // (humankit's digital camouflage tile, the scale of Beta 0.6.11) through the second UV map (TEXCOORD_1, in tiles of
+  // 0.55 m), with a fine weave in the normal. Flags: gloves (the file has gloves: the hands are left out), boots (the file
+  // has boots: no code-built boots), belt (the file has the belt: no code-built belt or buckle).
+  'uniform.fatigues': { file: 'fatigues', kind: 'uniform', standard: true, nations: ['extro'], gloves: true, boots: true, belt: true },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -70,7 +79,7 @@ export const gear = {
       if (!m) { const b = this.material(key, 'shell', nation); if (!b) return null; m = b.clone(); m.name = b.name + '_tint'; m.color.setHex(color); mats.set(id, m); }
       return m;
     }
-    return mats.get(key + ':' + part + ':' + nation) || mats.get(key + ':' + part + ':') || null;
+    return mats.get(key + ':' + part + ':' + nation) || mats.get(key + ':' + part + ':') || null; // part: 'shell', 'glass', 'camo' (uniforms)
   },
   load(key) { return items.has(key) || !GEAR_ITEMS[key] ? Promise.resolve(items.get(key) || null) : loadItem(key); }, // (again, after a failure)
 };
@@ -111,15 +120,16 @@ function extract(key, def, gltf, nat) {
     if (!o.isMesh) return;
     let p = o, m = null; while (p && !(m = /_lod(\d)/.exec(p.name || ''))) p = p.parent;
     if (!m) return;
-    const mn = o.material.name || '', lod = +m[1], glass = /glass/i.test(mn), extra = glass ? '' : (/_(opt|visor|tint)$/.exec(mn) || [])[1] || '', g = o.geometry;
+    const mn = o.material.name || '', lod = +m[1], glass = /glass/i.test(mn), extra = glass ? '' : (/_(opt|visor|tint|camo)$/.exec(mn) || [])[1] || '', g = o.geometry;
     if (glass) glassMat = glassMat || o.material; else if (!extra) shellMat = shellMat || o.material;
-    const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, n = pos.count;
-    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), si = new Uint8Array(n * 2), sw = new Float32Array(n);
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, uv1 = g.attributes.uv1, n = pos.count;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), si = new Uint8Array(n * 2), sw = new Float32Array(n), CU = uv1 ? new Float32Array(n * 2) : null;
     nm.getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
       v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); N[i * 3] = v.x; N[i * 3 + 1] = v.y; N[i * 3 + 2] = v.z;
       if (uv) { U[i * 2] = uv.getX(i); U[i * 2 + 1] = uv.getY(i); }
+      if (CU) { CU[i * 2] = uv1.getX(i); CU[i * 2 + 1] = uv1.getY(i); }
     }
     // joints: the file's skin lists bones by name; keep the two strongest, as the game's figures do
     const ji = g.attributes.skinIndex, jw = g.attributes.skinWeight, bones = o.isSkinnedMesh ? o.skeleton.bones : [];
@@ -132,20 +142,25 @@ function extract(key, def, gltf, nat) {
     }
     const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
     const L = lods[lod] || (lods[lod] = {});
-    L[glass ? 'glass' : extra || 'shell'] = { n, pos: P, nrm: N, uv: U, si, sw, idx, col: null };
+    L[glass ? 'glass' : extra || 'shell'] = { n, pos: P, nrm: N, uv: U, cu: CU, si, sw, idx, col: null };
   });
   for (let i = 0; i < lods.length; i++) if (!lods[i]) lods[i] = lods[i - 1];
   makeMaterials(key, def, shellMat, glassMat, nat);
   if (!shellMat) console.warn('Cosmetic item ' + key + ' has no base material.');
-  // vertex colours for baked crowd figures: the base colour (times the baked occlusion) under each vertex, per colourway
-  const occl = sampler(shellMat && shellMat.aoMap, true), maps = { '': shellMat && shellMat.map, ...nat }, samplers = {};
-  for (const k in maps) samplers[k] = sampler(maps[k]);
+  // vertex colours for baked crowd figures: the base colour (times the baked occlusion) under each vertex, per colourway;
+  // a uniform's camouflage cloth also takes the nation's camouflage under the vertex (its baked colour is shading only)
+  const occl = sampler(shellMat && shellMat.aoMap, true), maps = { '': shellMat && shellMat.map, ...nat }, samplers = {}, camo = {};
+  for (const k in maps) { samplers[k] = sampler(maps[k]); if (def.kind === 'uniform') { const T = kit.tex().camo, t = T[k] || T.aethia; camo[k] = sampler(t, false, 64); } }
   for (const L of lods) {
-    for (const part of ['shell', 'opt', 'visor', 'tint']) {
+    for (const part of ['shell', 'opt', 'visor', 'tint', 'camo']) {
       const S = L[part]; if (!S || S.col) continue; S.col = {};
       for (const k in samplers) {
-        const sample = samplers[k], c = (S.col[k] = new Float32Array(S.n * 3));
-        for (let i = 0; i < S.n; i++) { const q = sample(S.uv[i * 2], S.uv[i * 2 + 1]), a = occl(S.uv[i * 2], S.uv[i * 2 + 1]); c[i * 3] = q[0] * a[0]; c[i * 3 + 1] = q[1] * a[0]; c[i * 3 + 2] = q[2] * a[0]; }
+        const sample = samplers[k], c = (S.col[k] = new Float32Array(S.n * 3)), cs = part === 'camo' && S.cu ? camo[k] : null;
+        for (let i = 0; i < S.n; i++) {
+          const q = sample(S.uv[i * 2], S.uv[i * 2 + 1]), a = occl(S.uv[i * 2], S.uv[i * 2 + 1]);
+          if (cs) { const m = cs(S.cu[i * 2], S.cu[i * 2 + 1]); q[0] *= m[0] * 1.25; q[1] *= m[1] * 1.25; q[2] *= m[2] * 1.25; }
+          c[i * 3] = q[0] * a[0]; c[i * 3 + 1] = q[1] * a[0]; c[i * 3 + 2] = q[2] * a[0];
+        }
       }
     }
     if (L.glass && !L.glass.col) { const c = new Float32Array(L.glass.n * 3).fill(0.02); L.glass.col = { '': c }; }
@@ -156,10 +171,10 @@ function extract(key, def, gltf, nat) {
 }
 
 // reads a texture's image once into a small canvas; returns (u, v) -> [r, g, b] linear (or raw for data maps)
-function sampler(tex, raw = false) {
+function sampler(tex, raw = false, size = 256) {
   const img = tex && tex.image;
   if (!img) return () => [raw ? 1 : 0.5, 0.5, 0.5];
-  const W = 256, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const W = size, H = size, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data;
   const lin = (b) => (raw ? b / 255 : Math.pow(b / 255, 2.2));
   return (u, v) => { const px = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), py = Math.min(H - 1, Math.max(0, Math.floor((v - Math.floor(v)) * H))), o = (py * W + px) * 4; return [lin(d[o]), lin(d[o + 1]), lin(d[o + 2])]; };
@@ -177,6 +192,7 @@ function makeMaterials(key, def, src, glassSrc, nat) {
       if (def.coat) { m.clearcoat = def.coat; m.clearcoatRoughness = 0.1; m.clearcoatMap = map; }
     }
     mats.set(key + ':shell:' + nation, m);
+    if (def.kind === 'uniform') mats.set(key + ':camo:' + nation, camoMaterial(m, nation || 'aethia'));
   };
   make(src && src.map, '');
   for (const n in nat) {
@@ -202,6 +218,24 @@ function makeMaterials(key, def, src, glassSrc, nat) {
   }
   mats.set(key + ':glass:', gm);
   if (glassSrc && glassSrc.dispose) glassSrc.dispose();
+}
+
+// A uniform's camouflage cloth: the item's baked maps (shading in the base colour, 0.8 = unchanged; seams, stitching and
+// folds in the normal map) times the nation's digital camouflage tile read through the vertex attribute `cuv` (the file's
+// second UV map, in tiles of 0.55 m), plus a fine weave added to the normal (the tile repeated 3 times: a thread about
+// 0.7 mm). The figure geometry carries `cuv` for every vertex (human.js finish()).
+function camoMaterial(base, nation) {
+  const m = base.clone(), T = kit.tex(); m.name = base.name + '_camo';
+  const camo = T.camo[nation] || T.camo.aethia, weave = T.weaveN;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.camoMap = { value: camo }; sh.uniforms.weaveMap = { value: weave };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cuv;\nvarying vec2 vCuv;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvCuv = cuv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D camoMap;\nuniform sampler2D weaveMap;\nvarying vec2 vCuv;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb *= texture2D( camoMap, vCuv ).rgb * 1.25;')
+      .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n\tmapN.xy += ( texture2D( weaveMap, vCuv * 3.0 ).xy * 2.0 - 1.0 ) * 0.45;');
+  };
+  m.customProgramCacheKey = () => 'hk_uniform_camo';
+  return m;
 }
 
 // A 4 x 64 px vertical gradient (top colour at v = 1, bottom colour at v = 0), eased so the middle blends softly.

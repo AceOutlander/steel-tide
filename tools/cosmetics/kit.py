@@ -112,7 +112,9 @@ def remove(ob):
     if me is not None and me.users == 0: bpy.data.meshes.remove(me)
 
 def activate(ob, others=()):
-    for o in bpy.context.view_layer.objects: o.select_set(False)
+    bpy.context.view_layer.update()
+    for o in bpy.context.view_layer.objects:
+        if o is not None: o.select_set(False)
     for o in (ob, *others): o.select_set(True)
     bpy.context.view_layer.objects.active = ob
 
@@ -837,15 +839,16 @@ def gltf_material(name, files=None, color=None, rough=0.5, metal=0.0, alpha=1.0,
     if coat: sock(b.inputs, 'Coat Weight').default_value = coat
     return m
 
-def export_glb(path, objects, rig, draco=True, webp_quality=82):
+def export_glb(path, objects, rig, draco=True, webp_quality=82, keep_uv=('UVMap',), texcoord_q=12):
     """Writes the given skinned mesh objects (named <item>_lod0..2) and their armature to a .glb with Draco geometry
-    and WebP textures."""
+    and WebP textures. keep_uv: the UV maps that go out, in their order in the mesh (uniforms keep 'camo' as
+    TEXCOORD_1)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for o in bpy.context.view_layer.objects: o.select_set(False)
     for o in list(objects) + [rig]: o.select_set(True)
-    for o in objects:  # only the baked UV map goes out
+    for o in objects:  # only the baked UV map (and any listed in keep_uv) goes out
         for uv in list(o.data.uv_layers):
-            if uv.name != 'UVMap': o.data.uv_layers.remove(uv)
+            if uv.name not in keep_uv: o.data.uv_layers.remove(uv)
         for a in list(o.data.attributes):
             if a.name in ('detail',): o.data.attributes.remove(a)
     bpy.context.view_layer.objects.active = rig
@@ -856,7 +859,7 @@ def export_glb(path, objects, rig, draco=True, webp_quality=82):
     except Exception: pass
     if draco:
         kw.update(export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=14,
-                  export_draco_normal_quantization=10, export_draco_texcoord_quantization=12, export_draco_color_quantization=10, export_draco_generic_quantization=12)
+                  export_draco_normal_quantization=10, export_draco_texcoord_quantization=texcoord_q, export_draco_color_quantization=10, export_draco_generic_quantization=12)
     bpy.ops.export_scene.gltf(**kw)
     log('wrote %s (%d bytes)' % (path, os.path.getsize(path)))
     return path
