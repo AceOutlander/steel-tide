@@ -277,6 +277,124 @@ export const dev = {
     });
     return out;
   },
+  // ---- model survey -----------------------------------------------------------------------------------------------------------
+  // One model on its own over the sea, Ultra preset, sun on its starboard (+X) side: a labelled mosaic of a fixed set of views,
+  // saved by the local test server as <dir>/<name>.jpg, plus what was drawn (triangles, draw calls of the colour pass, textures).
+  // type: a unit type ('battlecruiser', 'fighter', ...), 'turret:<kind>' (heavy, deckgun, ciws, sam, mg), 'ord:<AAM|SAM|AGM|Bomb|Torpedo>',
+  //       or 'world' (no model; o.views are world coordinates).
+  // o: { set: 'overview' | 'close' (default overview), views: [[label, [x, y, z] camera, [x, y, z] look, fov]] in model-local
+  //      coordinates (bow towards -Z), cols, tw, th, name, dir ('survey'), elev (turret elevation), turn (extra yaw), keep (leave it in the scene) }
+  async survey(type, nation = 'aethia', o = {}) {
+    const s = S(), cam = gfx.camera, src = gfx.renderer.domElement, V = THREE.Vector3, sd = gfx.sunDir, dir = o.dir || 'survey';
+    if (save.settings.quality !== 'ultra' || save.settings.fast) { save.settings.quality = 'ultra'; save.settings.fast = false; gfx.applyQuality(); }
+    if (!s.player.unit) this.spawn('corvette', nation);
+    if (this._sv) { gfx.scene.remove(this._sv); this._sv = null; }
+    const u = s.player.unit, base = new V(u.pos.x + 2600, 0, u.pos.z + 2600);
+    let g = null, m = {}, kind = 'world';
+    if (type.startsWith('turret:')) {
+      const T = await import('./units/v2/turrets.js'), t = T.makeTurretV2(type.slice(7), nation); g = new THREE.Group(); g.add(t.node); t.pitch.rotation.x = o.elev ?? 0.12;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(40, 4, 40), new THREE.MeshStandardMaterial({ color: 0x6d747a, roughness: 0.85 })); slab.position.y = -2; slab.name = 'survey-stand'; g.add(slab);
+      m = { turrets: [t] }; kind = 'turret'; base.y = 4;
+    } else if (type.startsWith('ord:')) {
+      const O = await import('./units/v2/ordnance.js'); g = new THREE.Group(); for (const p of O['build' + type.slice(4)]()) g.add(new THREE.Mesh(p.geo, p.mat)); kind = 'ord'; base.y = 40;
+    } else if (type !== 'world') {
+      const F = await import('./sim/factory.js'); g = F.BUILDERS[type](nation, 0); m = g.userData.model || {};
+      kind = m.gearHeight ? 'air' : m.sailTop != null ? 'sub' : 'ship'; if (kind === 'air') base.y = 120;
+      if (m.gear) for (const gr of m.gear) gr.visible = true; if (m.burners) for (const b of m.burners) b.visible = false;
+      if (m.interior && m.interior.group) m.interior.group.visible = false;
+      if (m.mast && m.mast.userData.up != null) m.mast.position.y = m.mast.userData.up;
+    }
+    base.y += o.lift || 0;   // e.g. lift a submarine clear of the water to see the whole hull
+    // what is drawn: triangles, draw calls (one per mesh or material group), textures
+    const stats = { tris: 0, calls: 0, meshes: 0, tex: {}, texMB: 0 };
+    if (g) {
+      const walk = (n) => { if (!n.visible || n.name === 'survey-stand') return; if (n.isMesh) { const gm = n.geometry, c = (gm.index ? gm.index.count : gm.attributes.position.count) / 3, mats = Array.isArray(n.material) ? n.material : [n.material]; stats.meshes++; stats.tris += c * (n.isInstancedMesh ? n.count : 1); stats.calls += Array.isArray(n.material) && gm.groups.length ? gm.groups.length : 1;
+        for (const mt of mats) for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap', 'alphaMap', 'clearcoatNormalMap']) { const t = mt && mt[key]; if (t && t.image && t.image.width && !stats.tex[t.uuid]) stats.tex[t.uuid] = `${key} ${t.image.width}x${t.image.height}`; } }
+        for (const k of n.children) walk(k); };
+      walk(g); stats.tris = Math.round(stats.tris);
+      for (const v of Object.values(stats.tex)) { const [w, h] = v.split(' ')[1].split('x').map(Number); stats.texMB += w * h * 4 * 1.33 / 1048576; }
+      stats.texMB = +stats.texMB.toFixed(1); stats.tex = Object.values(stats.tex);
+      g.updateMatrixWorld(true); this._box = new THREE.Box3().setFromObject(kind === 'turret' ? m.turrets[0].node : g, false);
+      g.position.copy(base); g.rotation.y = Math.atan2(-sd.z, sd.x) + (o.turn || 0); gfx.scene.add(g); g.updateMatrixWorld(true); this._sv = g;
+    }
+    const bmin = g ? this._box.min.clone() : new V(), bmax = g ? this._box.max.clone() : new V();
+    const ctr = bmin.clone().add(bmax).multiplyScalar(0.5), ext = bmax.clone().sub(bmin), L = ext.z, B = ext.x, R = ext.length() / 2;
+    const loc = (obj) => { const b = new THREE.Box3().setFromObject(obj, false); return g.worldToLocal(b.isEmpty() ? obj.getWorldPosition(new V()) : b.getCenter(new V())); };
+    const P = (a) => new V(...a), add = (a, b) => [a.x + b[0], a.y + b[1], a.z + b[2]], arr = (v) => [v.x, v.y, v.z];
+    let views = o.views, cols = o.cols, tw = o.tw, th = o.th;
+    if (!views && (o.set || 'overview') === 'overview' && g) {
+      const fov = 30, asp = 16 / 9, D = (1.08 * Math.max(R, 0.5)) / (Math.tan((fov * Math.PI) / 360) * Math.min(asp, 1.4)), at = arr(ctr);
+      const dirv = (x, y, z) => { const d = new V(x, y, z).normalize().multiplyScalar(D); return arr(ctr.clone().add(d)); };
+      views = [['front three-quarter', dirv(0.7, 0.3, -0.85), at, fov], ['side', dirv(1, 0.1, 0), at, fov], ['rear three-quarter', dirv(0.7, 0.35, 0.85), at, fov], ['top-down', dirv(0, 1, 0.0001), at, fov, 'top']];
+      cols = cols || 2; tw = tw || 800; th = th || 450;
+    } else if (!views && kind === 'ship') {
+      const decks = (m.decks || []).filter((d) => !d.in), area = (d) => (d.x1 - d.x0) * (d.z1 - d.z0), main = decks.slice().sort((a, b) => area(b) - area(a))[0] || { y: bmax.y * 0.3, x0: -2, x1: 2, z0: -5, z1: 5 }, dY = main.y;
+      const fore = decks.filter((d) => area(d) > area(main) * 0.15 && Math.abs(d.y - dY) < 3).sort((a, b) => a.z0 - b.z0)[0] || main;
+      const RK = { heavy: 9, deckgun: 3.2, sam: 3, ciws: 2.4, mg: 1.3 }, kinds = ['heavy', 'deckgun', 'sam', 'ciws', 'mg'].filter((k) => (m.turrets || []).some((t) => t.kind === k));
+      const tv = (t, label) => { const tp = g.worldToLocal(t.node.getWorldPosition(new V())), r = RK[t.kind] || 2, yaw = t.node.rotation.y, f = new V(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = new V(-f.z, 0, f.x);
+        const off = (a, b, c) => arr(tp.clone().addScaledVector(rt, a).addScaledVector(new V(0, 1, 0), b).addScaledVector(f, c));
+        return [[`${label} (${t.kind}) close three-quarter`, off(r * 1.7, r * 0.9, r * 1.9), off(0, r * 0.35, r * 0.3), 50], [`${label} (${t.kind}) gunner's eye`, t.kind === 'mg' ? off(0, 1.6, 0.85) : off(r * 0.2, t.pitch.position.y + r * 0.45, -r * 0.85), off(0, t.pitch.position.y, r * 4), 60]]; };
+      const sp = (m.spinners || []).map((x) => loc(x.node)).sort((a, b) => b.y - a.y)[0], fn = (m.smoke || [])[0], br = m.view && m.view.bridge;
+      views = [['bow', [B * 0.8 + 5, dY + 0.05 * L, bmin.z - 0.06 * L], [0, dY + 0.012 * L, bmin.z + 0.2 * L], 50]];
+      if (kinds[0]) views.push(...tv(m.turrets.find((t) => t.kind === kinds[0]), 'main gun'));
+      if (br) views.push(['bridge and superstructure', [B * 0.5 + 0.1 * L, br.y + 0.02 * L, br.z - 0.12 * L], arr(br), 50]);
+      if (sp) views.push(['mast and sensors', add(sp, [0.06 * L + 6, -0.02 * L - 2, -0.05 * L - 4]), arr(sp), 45]);
+      if (fn) views.push(['funnel', [B * 0.5 + 0.05 * L + 3, fn.y + 0.01 * L, fn.z + 0.06 * L], [fn.x, fn.y - 0.02 * L, fn.z], 50]);
+      views.push(['stern', [B * 0.8 + 5, dY + 0.04 * L, bmax.z + 0.08 * L], [0, dY, bmax.z - 0.15 * L], 50]);
+      const deckAt = (x, z) => decks.filter((d) => x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1).reduce((a, d) => Math.max(a, d.y), -99), ex = B * 0.17, ez1 = bmin.z + 0.2 * L, ez2 = bmin.z + 0.09 * L, y1 = deckAt(ex, ez1), y2 = deckAt(ex * 0.5, ez2);
+      views.push(['deck 1.7 m, looking forward', [ex, (y1 > -99 ? y1 : dY) + 1.7, ez1], [0, (y1 > -99 ? y1 : dY) + 1.2, bmin.z], 70]);
+      views.push(['deck 1.7 m, looking aft', [ex * 0.5, (y2 > -99 ? y2 : dY) + 1.7, ez2], [0, (y2 > -99 ? y2 : dY) + 4, 0], 70]);
+      views.push(['waterline', [B / 2 + 0.05 * L + 4, 2.2 + 0.006 * L, 0.05 * L], [B / 2 - 0.5, 0.3, -0.3 * L], 50]);
+      views.push(['hull plating', [B / 2 + 0.03 * L + 3, dY * 0.55, -0.1 * L], [B / 2, dY * 0.5, -0.13 * L], 50]);
+      if (kinds[1]) views.push(...tv(m.turrets.find((t) => t.kind === kinds[1]), 'second mount'));
+      views = views.slice(0, 12); cols = cols || 3; tw = tw || 533; th = th || 300;
+    } else if (!views && kind === 'sub') {
+      const st = m.sailTop, br = m.view.bridge, d = (m.decks || [])[0], spn = m.spinners && m.spinners[0] ? loc(m.spinners[0].node) : new V(0, m.axisY, bmax.z);
+      views = [['sail', [B * 0.9 + 4, st * 0.8, br.z - 0.12 * L], [0, st * 0.7, br.z], 45], ['sail top and masts', [B * 0.5 + 2, st + 3, br.z - 6], [0, st + 1, br.z + 1], 55], ['bow', [B * 0.8 + 3, 1.5, bmin.z - 0.12 * L], [0, 0, bmin.z + 0.12 * L], 50],
+        ['propulsor and stern planes', [B * 0.9 + 3, 0.5, spn.z + 4], arr(spn), 55], ['casing 1.7 m, looking forward', d ? [0.6, d.y + 1.7, (d.z0 + d.z1) / 2 + 6] : [0.6, 3, 6], d ? [0, d.y + 1, d.z0] : [0, 2, bmin.z], 70], ['casing 1.7 m, looking aft', d ? [0.6, d.y + 1.7, d.z0 + 3] : [0.6, 3, -6], d ? [0, d.y + 2.5, d.z1] : [0, 2, bmax.z], 70]];
+      cols = cols || 3; tw = tw || 533; th = th || 300;
+    } else if (!views && kind === 'air') {
+      const ck = m.cockpit ? (m.cockpit.isVector3 ? m.cockpit : m.cockpit.pos || m.cockpit) : new V(0, 1, bmin.z + L * 0.25), e = (m.engines || [])[0] || new V(0, 0, bmax.z * 0.8);
+      views = [['cockpit and canopy', [ck.x + 0.12 * L + 1, ck.y + 0.05 * L + 0.8, ck.z - 0.15 * L - 1], arr(ck), 45], ['nose and intakes, low front', [0.3 * B, -0.4, bmin.z - 0.35 * L], [0, 0, bmin.z + 0.3 * L], 45],
+        ['engine / exhaust', [e.x + 0.15 * L + 1, e.y + 0.06 * L, e.z + 0.3 * L], arr(e), 45]];
+      for (const [i, gr] of (m.gear || []).slice(0, 2).entries()) { const gp = loc(gr); views.push([i ? 'main gear down' : 'nose gear down', [gp.x + 0.15 * L + 1, gp.y - 0.2, gp.z - 0.15 * L], arr(gp), 45]); }
+      if (m.spinners && m.spinners[0]) { const hp = loc(m.spinners[0].node); views.push(['rotor hub / propeller', [hp.x + 0.1 * L + 1, hp.y + 0.07 * L + 0.5, hp.z - 0.12 * L], arr(hp), 45]); }
+      if (m.pylons && m.pylons[0]) { const p = m.pylons[0]; views.push(['weapons on pylons, from below', [p.x * 1.4 + (p.x < 0 ? -2.5 : 2.5), p.y - 2.2, p.z - 4.5], arr(p), 50]); }
+      if (m.turrets && m.turrets[0]) { const tp = loc(m.turrets[0].node); views.push(['gun turret', [tp.x + 2.5, tp.y - 1.2, tp.z - 2.5], arr(tp), 45]); }
+      views.push(['underside', [0.25 * B, bmin.y - 0.5 * L, ctr.z + 0.1 * L], arr(ctr), 45]);
+      views = views.slice(0, 9); cols = cols || 3; tw = tw || 533; th = th || 300;
+    } else if (!views && kind === 'turret') {
+      const t = m.turrets[0], pz = t.pitch.position, r = Math.max(R, 1.2), y0 = pz.y * 0.6, mu = t.muzzles[0] ? loc(t.muzzles[0]) : new V(0, pz.y, -r);
+      views = [['three-quarter front', [r * 1.3, r * 0.7, -r * 1.4], [0, y0, -r * 0.2], 45], ['three-quarter rear', [r * 1.3, r * 0.8, r * 1.4], [0, y0, 0], 45], ['side', [r * 2, y0 + 0.2 * r, 0], [0, y0, -r * 0.2], 45],
+        [t.gunner ? "gunner's eye" : "gunner's eye (over the roof)", t.gunner ? [t.gunner.x, t.gunner.y + 1.62, t.gunner.z] : [r * 0.12, pz.y + r * 0.45, r * 0.55], t.gunner ? [0, pz.y + 0.1, -6] : [0, pz.y, -r * 3], 65],
+        ['muzzles close', add(mu, [r * 0.35 + 0.6, r * 0.15, -r * 0.35 - 0.6]), arr(mu), 40], ['top', [0.001, r * 2.4, 0.3 * r], [0, 0, 0], 45]];
+      cols = cols || 3; tw = tw || 533; th = th || 300;
+    } else if (!views && kind === 'ord') {
+      const l = L || 3;
+      views = [['three-quarter', [l * 0.55, l * 0.18, -l * 0.6], arr(ctr), 40], ['side', [l * 1.05, 0, 0], arr(ctr), 40], ['nose close', [l * 0.22, l * 0.06, bmin.z - l * 0.2], [0, 0, bmin.z + l * 0.05], 40], ['tail close', [l * 0.25, l * 0.1, bmax.z + l * 0.2], [0, 0, bmax.z - l * 0.08], 40]];
+      cols = cols || 2; tw = tw || 800; th = th || 450;
+    }
+    cols = cols || 3; tw = tw || 533; th = th || 300;
+    const rows = Math.ceil(views.length / cols), out = document.createElement('canvas'); out.width = tw * cols; out.height = th * rows; const ctx = out.getContext('2d');
+    const keep = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, near: cam.near, up: cam.up.clone() }, fs = gfx.focusShadow;
+    const W = (a) => (g && type !== 'world' ? g.localToWorld(P(a)) : P(a));
+    views.forEach((v, i) => {
+      const cp = W(v[1]), lp = W(v[2]), dist = cp.distanceTo(lp);
+      gfx.focusShadow = (p, r) => fs.call(gfx, lp, Math.max(dist * 0.9, R * 0.6, 40));
+      cam.near = Math.max(0.03, Math.min(1, dist * 0.01)); cam.up.set(0, 1, 0);
+      if (v[4] === 'top' && g) cam.up.copy(new V(0, 0, -1).applyQuaternion(g.quaternion)).applyAxisAngle(new V(0, 1, 0), -Math.PI / 2);
+      cam.position.copy(cp); cam.lookAt(lp); cam.fov = v[3] || 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      s.app.present(0, false, true);
+      const sh0 = src.height, sw0 = src.width, sw = Math.min(sw0, sh0 * tw / th), sh = Math.min(sh0, sw0 * th / tw);
+      ctx.drawImage(src, (sw0 - sw) / 2, (sh0 - sh) / 2, sw, sh, (i % cols) * tw, Math.floor(i / cols) * th, tw, th);
+      label(ctx, (i % cols) * tw + 4, Math.floor(i / cols) * th + 4, v[0]);
+    });
+    gfx.focusShadow = fs; cam.position.copy(keep.p); cam.quaternion.copy(keep.q); cam.fov = keep.fov; cam.near = keep.near; cam.up.copy(keep.up); cam.updateProjectionMatrix();
+    if (g && !o.keep) { gfx.scene.remove(g); this._sv = null; }
+    const name = o.name || `${type.replace(':', '-')}-${nation}-${o.set || 'overview'}`;
+    const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.9)); await fetch(`/__save?dir=${dir}&name=${name}.jpg`, { method: 'POST', body: blob });
+    return { name, kind, size: [+B.toFixed(1), +ext.y.toFixed(1), +L.toFixed(1)], views: views.length, src: src.width + 'x' + src.height, ...stats };
+  },
 };
 
 // ---- the debug panel: only when the address has ?debugtest. Developer helpers that want a button. ---------------------------------
