@@ -1,7 +1,8 @@
 // Cosmetic items modelled in Blender (tools/cosmetics/*.py) and shipped as assets/cosmetics/<file>.glb: Draco geometry,
 // WebP textures, meshes <file>_lod0 / _lod1 / _lod2, each with material 0 (the item, baked base colour / normal /
 // AO + roughness + metalness) and an optional material 1 (glass). A material named '<file>_opt' marks an optional part
-// with the item's own textures (drawn as part of the item unless GEAR_ITEMS[key].opt.drop says otherwise); '<file>_visor'
+// with the item's own textures (drawn as part of the item unless GEAR_ITEMS[key].opt.drop (accessories) or .props (held
+// props) say otherwise; with opt.glass the glass goes with it); '<file>_visor'
 // marks a hinged part with the item's own textures that turns with the glass (GEAR_ITEMS[key].lift); '<file>_tint' marks
 // the part dyed a per-person colour (its base colour is baked pale; gear.material(key, 'tint', nation, colour)). Vertices
 // are in the game's model space and bind pose, skinned to the game's skeleton by bone name.
@@ -41,6 +42,15 @@ export const GEAR_ITEMS = {
   // deck crew member wears it and crowds are baked once, so start-up waits for it (standard).
   cranial: { file: 'cranial_helmet', kind: 'helmet', standard: true, glass: { color: 0x2a3034, opacity: 0.5, env: 3.0, coat: 1 }, anchors: { crownBack: { p: [0.0564, 1.7937, 0.0672], n: [0.487, 0.703, 0.518] } } },
   tacops: { file: 'tacops_helmet', kind: 'helmet', nations: ['extro'], opt: { drop: ['gasmask'] }, anchors: { crownBack: { p: [0, 1.8191, 0.0508], n: [0, 0.929, 0.370] } } },
+  // Arctic Ops: helmet, knitted balaclava and snow goggles. The knit is weighted head -> neck -> chest like the skin under it.
+  // opt.props: the '_opt' part (the goggles) is left off while the figure holds one of these props (binoculars to the eyes),
+  // with the lens too (opt.glass). glass.grad: the lens's mirror coating fades from the first colour at its top to the second
+  // at its bottom (the lens's UV v runs 0 at the bottom to 1 at the top).
+  // Bridge Officer's peaked cap (helmet key 'peaked', the shop's 'officer'): white crown, black band, patent peak, gold
+  // embroidery. Worn only by players and the few dressed marines (bridge crews wear the code-built 'cap'), so it loads in
+  // the background like the other Hangar items. The Extro colourway changes only the badge's backing cloth.
+  peaked: { file: 'officer_cap', kind: 'helmet', nations: ['extro'], anchors: { crownBack: { p: [0.0551, 1.8171, 0.102], n: [0.381, 0.482, 0.789] } } },
+  arctic: { file: 'arctic_helmet', kind: 'helmet', nations: ['extro'], opt: { props: ['binoculars'], glass: true }, glass: { color: 0xffffff, opacity: 0.9, env: 4.0, coat: 1, metal: 0.7, grad: [0xe0892a, 0x2f62b0] }, anchors: { crownBack: { p: [0.0389, 1.806, 0.0676], n: [0.311, 0.788, 0.532] } } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -176,6 +186,7 @@ function makeMaterials(key, def, src, glassSrc, nat) {
   }
   const G = def.glass || {};
   const gm = new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: G.metal ?? 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: G.env ?? 2.4, specularIntensity: 1, ior: 1.5, clearcoat: G.coat ?? 0, clearcoatRoughness: 0.02 });
+  if (G.grad) { gm.map = gradTexture(G.grad); gm.color.setHex(0xffffff); } // a mirror coating that changes colour down the lens
   if (G.scratch) { // fine scratches and wipe marks: rougher (blurred reflections) and a little more opaque along each one
     const s = scratchTextures(G.opacity ?? 0.35); gm.roughnessMap = s.rough; gm.alphaMap = s.alpha; gm.roughness = 1; gm.opacity = 1;
   }
@@ -191,6 +202,14 @@ function makeMaterials(key, def, src, glassSrc, nat) {
   }
   mats.set(key + ':glass:', gm);
   if (glassSrc && glassSrc.dispose) glassSrc.dispose();
+}
+
+// A 4 x 64 px vertical gradient (top colour at v = 1, bottom colour at v = 0), eased so the middle blends softly.
+function gradTexture([top, bottom]) {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64), hex = (v) => '#' + v.toString(16).padStart(6, '0');
+  g.addColorStop(0, hex(top)); g.addColorStop(0.3, hex(top)); g.addColorStop(0.75, hex(bottom)); g.addColorStop(1, hex(bottom));
+  x.fillStyle = g; x.fillRect(0, 0, 4, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
 // Two 512 px tiles (one per 0.25 m of glass) for scratched polycarbonate, drawn once: roughness (base 0.05, scratches up to

@@ -23,7 +23,7 @@ export const ITEMS = [
   P('goldtrim', 'Gold Trim', 'elite', 30000, 'Nation colours with gold edging, gold turrets and insignia.'),
   ...H('standard', 'Standard Issue', 'Fleet fatigues', 'free', 0, 'Basic combat helmet.', 'The uniform every marine is issued.'),
   ...H('deckcrew', 'Deck Crew', 'Flight-deck jersey', 'standard', 2000, 'Padded cranial helmet with goggles.', 'Bright flight-deck jersey and float vest.'),
-  ...H('arctic', 'Arctic Ops', 'Arctic parka', 'rare', 5000, 'Fur-lined helmet and balaclava.', 'White insulated parka and snow trousers.'),
+  ...H('arctic', 'Arctic Ops', 'Arctic parka', 'rare', 5000, 'Snow-covered helmet, knitted balaclava and snow goggles.', 'White insulated parka and snow trousers.'),
   ...H('flight', 'Flight Helmet', 'Flight suit', 'rare', 6000, 'Tinted visor and oxygen hose.', 'Flight suit with harness and G-suit.'),
   ...H('tacops', 'Tac-Ops', 'Tac-Ops kit', 'epic', 12000, 'Cut-away helmet with night-vision mount, rails and headset.', 'Plate carrier, combat shirt, gloves and kneeboard.'),
   ...H('officer', 'Bridge Officer', 'Dress uniform', 'epic', 14000, "Peaked officer's cap.", 'Dress uniform with ribbons and sword belt.'),
@@ -52,9 +52,9 @@ export const ITEMS = [
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
 // Helmet and accessory pairs that cannot be worn together: the helmet already covers the face (the Flight Helmet's oxygen
-// mask, the Elite Diver's faceplate, the Heavy Ballistic's riot shield, which comes down past the chin), so a gas mask has
-// nowhere to go.
-const CLASH = { flight: ['gasmask'], diver: ['gasmask'], heavy: ['gasmask'] };
+// mask, the Elite Diver's faceplate, the Heavy Ballistic's riot shield, which comes down past the chin, Arctic Ops' knitted
+// balaclava with snow goggles over the eyes), so a gas mask has nowhere to go.
+const CLASH = { flight: ['gasmask'], diver: ['gasmask'], heavy: ['gasmask'], arctic: ['gasmask'] };
 const clashes = (helmet, acc) => !!(CLASH[helmet] && CLASH[helmet].includes(acc));
 const clashWhy = (helmet, acc) => `${ITEM['helmet.' + helmet].name} already covers the face, so the ${ITEM['acc.' + acc].name} cannot be worn with it. Unequip one first.`;
 
