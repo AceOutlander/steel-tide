@@ -1,7 +1,8 @@
 // Cosmetic items modelled in Blender (tools/cosmetics/*.py) and shipped as assets/cosmetics/<file>.glb: Draco geometry,
 // WebP textures, meshes <file>_lod0 / _lod1 / _lod2, each with material 0 (the item, baked base colour / normal /
-// AO + roughness + metalness) and an optional material 1 (glass). Vertices are in the game's model space and bind pose,
-// skinned to the game's skeleton by bone name.
+// AO + roughness + metalness) and an optional material 1 (glass). A material named '<file>_opt' marks an optional part
+// with the item's own textures (drawn as part of the item unless GEAR_ITEMS[key].opt.drop says otherwise). Vertices are
+// in the game's model space and bind pose, skinned to the game's skeleton by bone name.
 //
 // Nation colourways (one mechanism for every item): the .glb carries the Aethia base colour; every nation listed in
 // GEAR_ITEMS[key].nations has one more base-colour image with the same UVs, assets/cosmetics/<file>_<nation>.webp. Each
@@ -20,11 +21,18 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 // helmet key -> file. Items whose file is missing simply stay on the code-built look.
 //   glass: the visor's look; coat: clear coat on the item (a physical material; without it a plain standard one);
 //   nations: extra colourways; anchors: where head accessories sit on this item ({ crownBack: { p: point on the shell,
-//   n: its outward normal } }, model space); standard: worn by everyone, so start-up waits for it (see loadGear).
+//   n: its outward normal } }, model space); standard: worn by everyone (or every pilot, baked into the cockpits), so
+//   start-up waits for it (see loadGear).
 export const GEAR_ITEMS = {
   combat: { file: 'combat_helmet', kind: 'helmet', standard: true, nations: ['extro'], anchors: { crownBack: { p: [0, 1.806, 0.0712], n: [0, 0.832, 0.555] } } },
   diver: { file: 'diver_helmet', kind: 'helmet', glass: { color: 0x0b1615, opacity: 0.66, env: 3.4, coat: 1 }, coat: 0.6, anchors: { crownBack: { p: [0, 1.80, 0.097], n: [0, 0.618, 0.786] } } },
   heavy: { file: 'heavy_helmet', kind: 'helmet', nations: ['extro'], glass: { color: 0x17140b, opacity: 0.8, env: 3.4, coat: 1 }, anchors: { crownBack: { p: [0.0492, 1.80, 0.1001], n: [0.275, 0.658, 0.701] } } },
+  // opt: the part drawn with material '<file>_opt' (the headset's boom microphone) is left off while any of these
+  // accessories is worn (a gas mask covers the mouth, so the boom is swung away)
+  // chestPush: the hose's chest end (its vertices weighted to the chest bone) moves this far forward per vest type, so the
+  // connector sits on the vest instead of inside it (human.js); glass.metal: a mirror coating on the visor
+  flight: { file: 'flight_helmet', kind: 'helmet', standard: true, nations: ['extro'], glass: { color: 0x2b2210, opacity: 0.9, env: 4.2, coat: 1, metal: 0.55 }, chestPush: { carrier: 0.038, flak: 0.026, float: 0.032 }, anchors: { crownBack: { p: [0, 1.792, 0.1009], n: [0, 0.708, 0.707] } } },
+  tacops: { file: 'tacops_helmet', kind: 'helmet', nations: ['extro'], opt: { drop: ['gasmask'] }, anchors: { crownBack: { p: [0, 1.8191, 0.0508], n: [0, 0.929, 0.370] } } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -77,8 +85,8 @@ function extract(key, def, gltf, nat) {
     if (!o.isMesh) return;
     let p = o, m = null; while (p && !(m = /_lod(\d)/.exec(p.name || ''))) p = p.parent;
     if (!m) return;
-    const lod = +m[1], glass = /glass/i.test(o.material.name || ''), g = o.geometry;
-    if (glass) glassMat = glassMat || o.material; else shellMat = shellMat || o.material;
+    const lod = +m[1], glass = /glass/i.test(o.material.name || ''), opt = !glass && /_opt$/.test(o.material.name || ''), g = o.geometry;
+    if (glass) glassMat = glassMat || o.material; else if (!opt) shellMat = shellMat || o.material;
     const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, n = pos.count;
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), si = new Uint8Array(n * 2), sw = new Float32Array(n);
     nm.getNormalMatrix(o.matrixWorld);
@@ -98,7 +106,7 @@ function extract(key, def, gltf, nat) {
     }
     const idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
     const L = lods[lod] || (lods[lod] = {});
-    L[glass ? 'glass' : 'shell'] = { n, pos: P, nrm: N, uv: U, si, sw, idx, col: null };
+    L[glass ? 'glass' : opt ? 'opt' : 'shell'] = { n, pos: P, nrm: N, uv: U, si, sw, idx, col: null };
   });
   for (let i = 0; i < lods.length; i++) if (!lods[i]) lods[i] = lods[i - 1];
   makeMaterials(key, def, shellMat, glassMat, nat);
@@ -106,10 +114,12 @@ function extract(key, def, gltf, nat) {
   const occl = sampler(shellMat && shellMat.aoMap, true), maps = { '': shellMat && shellMat.map, ...nat }, samplers = {};
   for (const k in maps) samplers[k] = sampler(maps[k]);
   for (const L of lods) {
-    const S = L.shell; if (!S || S.col) continue; S.col = {};
-    for (const k in samplers) {
-      const sample = samplers[k], c = (S.col[k] = new Float32Array(S.n * 3));
-      for (let i = 0; i < S.n; i++) { const q = sample(S.uv[i * 2], S.uv[i * 2 + 1]), a = occl(S.uv[i * 2], S.uv[i * 2 + 1]); c[i * 3] = q[0] * a[0]; c[i * 3 + 1] = q[1] * a[0]; c[i * 3 + 2] = q[2] * a[0]; }
+    for (const part of ['shell', 'opt']) {
+      const S = L[part]; if (!S || S.col) continue; S.col = {};
+      for (const k in samplers) {
+        const sample = samplers[k], c = (S.col[k] = new Float32Array(S.n * 3));
+        for (let i = 0; i < S.n; i++) { const q = sample(S.uv[i * 2], S.uv[i * 2 + 1]), a = occl(S.uv[i * 2], S.uv[i * 2 + 1]); c[i * 3] = q[0] * a[0]; c[i * 3 + 1] = q[1] * a[0]; c[i * 3 + 2] = q[2] * a[0]; }
+      }
     }
     if (L.glass && !L.glass.col) { const c = new Float32Array(L.glass.n * 3).fill(0.02); L.glass.col = { '': c }; }
   }
@@ -148,6 +158,6 @@ function makeMaterials(key, def, src, glassSrc, nat) {
     t.needsUpdate = true; make(t, n);
   }
   const G = def.glass || {};
-  mats.set(key + ':glass:', new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: G.env ?? 2.4, specularIntensity: 1, ior: 1.5, clearcoat: G.coat ?? 0, clearcoatRoughness: 0.02 }));
+  mats.set(key + ':glass:', new THREE.MeshPhysicalMaterial({ name: 'hk_visor_item_' + key, color: G.color ?? 0x1a2629, roughness: 0.03, metalness: G.metal ?? 0.0, transparent: true, opacity: G.opacity ?? 0.35, depthWrite: false, envMapIntensity: G.env ?? 2.4, specularIntensity: 1, ior: 1.5, clearcoat: G.coat ?? 0, clearcoatRoughness: 0.02 }));
   if (glassSrc && glassSrc.dispose) glassSrc.dispose();
 }

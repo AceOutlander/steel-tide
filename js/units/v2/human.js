@@ -140,12 +140,15 @@ function finish(A, skinned, oneGroup) {
 
 // A Blender-built item (js/units/v2/gear.js) added as it is: it was modelled round the new head, so no headFix. Its own
 // slots carry its materials; the vertex colours are only used by baked crowds.
-function addItem(A, it, L, nation, slots = ['hel', 'helglass']) {
-  const lod = it.lods[clamp(L, 0, it.lods.length - 1)];
-  ['shell', 'glass'].forEach((part, k) => {
-    const P = lod[part]; if (!P) return; const S = A.s[slots[k]], base = S.p.length / 3, col = P.col[nation] || P.col[''];
+// acc: the accessories worn (an item's optional part is left off under the ones its GEAR_ITEMS entry names).
+// push: how far forward (m) the item's chest-weighted vertices move, by their chest weight (a hose's end over a vest).
+function addItem(A, it, L, nation, acc = [], push = 0, slots = ['hel', 'helglass']) {
+  const lod = it.lods[clamp(L, 0, it.lods.length - 1)], drop = it.def.opt && it.def.opt.drop && it.def.opt.drop.some((k) => acc.includes(k));
+  ['shell', 'glass', 'opt'].forEach((part, k) => {
+    const P = lod[part]; if (!P || (part === 'opt' && drop)) return; const S = A.s[slots[part === 'glass' ? 1 : 0]], base = S.p.length / 3, col = P.col[nation] || P.col[''];
     for (let i = 0; i < P.n; i++) {
-      S.p.push(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]); S.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
+      const wc = push ? (P.si[i * 2] === CHEST ? 1 - P.sw[i] : 0) + (P.si[i * 2 + 1] === CHEST ? P.sw[i] : 0) : 0;
+      S.p.push(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2] - wc * push); S.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
       S.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); S.t.push(0); S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
     }
     for (let i = 0; i < P.idx.length; i++) S.idx.push(base + P.idx[i]);
@@ -596,7 +599,7 @@ function buildFigure(S) {
   const H = S.helmet, sideRim = (front, side, back) => (th) => { const a = Math.abs(th) / (PI / 2); return a < 1 ? lerp(front, side, sm(a)) : lerp(side, back, sm(a - 1)); };
   const hrows = L <= 0 ? 8 : L === 1 ? 5 : 3, hseg = L <= 0 ? 20 : L === 1 ? 12 : 8;
   const IT = itemFor(S);
-  if (IT) addItem(A, IT, PL, S.nation);
+  if (IT) addItem(A, IT, PL, S.nation, S.acc, (IT.def.chestPush && IT.def.chestPush[V]) || 0);
   else if (NEW && H === 'combat') { const camo = U.cloth === 'camo'; combatHelmet(A, camo ? 'cloth' : 'gear', camo ? WHITE : C(helmetColor(S.nation, 'combat')), L); }
   else if (H === 'combat') {
     const camo = U.cloth === 'camo', hc = camo ? WHITE : C(helmetColor(S.nation, 'combat'));

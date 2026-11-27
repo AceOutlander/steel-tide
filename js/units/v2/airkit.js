@@ -20,9 +20,12 @@ import { MAT, registerTexture } from '../../gfx/materials.js';
 import { gfx } from '../../gfx/renderer.js';
 import { bakeFigure, NATION_KIT } from './human.js';
 import { people } from './people.js';
+import { gear } from './gear.js';
 
 // the seated pilot: the same person as everyone else in the game (js/units/v2/human.js), frozen in the sitting pose
 const PILOTS = {};
+// the Flight Helmet (js/units/v2/gear.js) is waited for at start-up; if it came late, aircraft built from now on get it
+gear.onLoad((key) => { if (key === 'flight') for (const k in PILOTS) delete PILOTS[k]; });
 function pilotGeo(nation) {
   if (PILOTS[nation]) return PILOTS[nation];
   const { geo } = bakeFigure(nation, { role: 'pilot' }, 'sit', { lod: 1, t: 1 }); geo.computeBoundingBox();
