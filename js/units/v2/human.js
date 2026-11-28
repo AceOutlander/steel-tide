@@ -576,7 +576,7 @@ function buildFigure(S) {
 
   /* ---- load-bearing gear ---- */
   const V = U.vest, vt = S.tintable && U.tintTop ? 1 : 0, vc = V ? (vt ? C(0xffffff, U.vestShade || 1) : C(U.vestCol, U.vestShade || 1)) : null;
-  if (NEW && (V === 'carrier' || V === 'flak')) vest(A, U, V, vc, L, tseg, hi, keep);
+  if (NEW && (V === 'carrier' || V === 'flak') && !UD.armour) vest(A, U, V, vc, L, tseg, hi, keep); // (a uniform with its own armour: no vest)
   else if (V === 'carrier' || V === 'flak') {
     const P = [[1.135, 0.158, 0.13, 0.124], [1.2, 0.168, 0.14, 0.132], [1.29, 0.176, 0.148, 0.138], [1.35, 0.164, 0.146, 0.138], [1.41, 0.13, 0.134, 0.132], [1.447, 0.118, 0.116, 0.12]];
     tube(A, 'gear', keep(P.map((p, i) => ({ y: p[0], rx: p[1], rf: p[2], rb: p[3], b: torsoBone(p[0]), e: i === 2 || i === 4 }))), { seg: tseg, n: 3.4, c: vc });
@@ -735,7 +735,7 @@ function buildFigure(S) {
   }
   /* ---- accessories (looks only): each sits at one of the attachment points ---- */
   if (S.acc && S.acc.length && L <= 1) {
-    const has = (k) => S.acc.includes(k), arm = V === 'carrier' || V === 'flak' || V === 'float', zf = arm ? 0.168 : surfZ(1.3, 0) + 0.01, zb = V === 'carrier' ? 0.178 : arm ? 0.15 : 0.124;
+    const has = (k) => S.acc.includes(k), arm = V === 'carrier' || V === 'flak' || V === 'float' || !!UD.armour, zf = UD.armour ? UD.armour.zf : arm ? 0.168 : surfZ(1.3, 0) + 0.01, zb = UD.armour ? UD.armour.zb : V === 'carrier' ? 0.178 : arm ? 0.15 : 0.124;
     const pc = C(U.pouchCol ?? U.nat.pouch), dk = C(0x16181a), sg = hi ? 10 : 6, G = 'gear';
     if (has('tacpack')) { rbox(A, G, 0.27, 0.36, 0.14, TM(0, 1.29, zb + 0.07), { b: CHEST, c: pc, seg: sg, n: 4 }); rbox(A, G, 0.2, 0.15, 0.05, TM(0, 1.23, zb + 0.16), { b: CHEST, c: C(U.nat.web), seg: sg, n: 4 }); rbox(A, G, 0.25, 0.08, 0.1, TM(0, 1.49, zb + 0.055), { b: CHEST, c: C(U.nat.web), seg: sg, n: 3 }); }
     if (has('parachute')) { rbox(A, G, 0.31, 0.4, 0.11, TM(0, 1.26, zb + 0.055), { b: CHEST, c: C(0x4c4f3c), seg: sg, n: 4 }); rbox(A, G, 0.24, 0.1, 0.03, TM(0, 1.38, zb + 0.12), { b: CHEST, c: C(0x3a3d2e), seg: sg, n: 4 }); rbox(A, G, 0.035, 0.03, 0.02, TM(0.105, 1.34, -zf - 0.012), { b: CHEST, c: C(0xb32d24), seg: 6, n: 4 }); }
@@ -757,7 +757,7 @@ function buildFigure(S) {
     }
     if (has('binoculars')) { for (const s of [-1, 1]) addGeo(A, G, new THREE.CylinderGeometry(0.02, 0.016, 0.11, 8), TM(s * 0.027, 1.32, -zf - 0.03), CHEST, dk); rbox(A, G, 0.03, 0.04, 0.02, TM(0, 1.33, -zf - 0.03), { b: CHEST, c: dk, seg: 6, n: 4 }); const st = new THREE.TorusGeometry(0.1, 0.004, 4, 14); addGeo(A, G, st, TM(0, 1.44, -0.03, 1.2, 0, 0, [0.9, 1.25, 1]), CHEST, dk); }
     if (has('kneepads') || has('padset')) for (const s of [-1, 1]) shell(A, G, [s * 0.094, 0.507, -0.058], [0.068, 0.086, 0.046], { rows: 5, seg: sg, th0: -1.75, th1: 1.75, p0: 0.25, p1: PI - 0.25, b: legBase(s) + 1, c: dk, center: [s * 0.094, 0.507, 0] });
-    if (has('shoulderpads') || has('padset')) for (const s of [-1, 1]) { shell(A, G, [s * 0.212, 1.47, 0], [0.068, 0.048, 0.078], { rows: 5, seg: 8, b: armBase(s), c: dk }); shell(A, G, [s * 0.234, 1.385, 0], [0.032, 0.07, 0.06], { rows: 4, seg: 8, b: armBase(s), c: C(0x202326) }); }
+    if ((has('shoulderpads') || has('padset')) && !UD.armour) for (const s of [-1, 1]) { shell(A, G, [s * 0.212, 1.47, 0], [0.068, 0.048, 0.078], { rows: 5, seg: 8, b: armBase(s), c: dk }); shell(A, G, [s * 0.234, 1.385, 0], [0.032, 0.07, 0.06], { rows: 4, seg: 8, b: armBase(s), c: C(0x202326) }); }
     if (has('dogtags')) { const ch = new THREE.TorusGeometry(0.085, 0.002, 3, 14); addGeo(A, G, ch, TM(0, 1.46, -0.035, 1.15, 0, 0, [0.9, 1.3, 1]), CHEST, C(0xaeb3b8)); for (const dx of [-0.006, 0.008]) rbox(A, G, 0.018, 0.03, 0.003, TM(dx, 1.385, -zf - 0.004 - dx * 0.3, 0, 0, dx * 20), { b: CHEST, c: C(0xaeb3b8), seg: 4, n: 4 }); }
     if (has('chemlights')) { const CL = [0x55ff7a, 0xff9a2e, 0x4aa8ff]; for (let k = 0; k < 3; k++) addGeo(A, G, new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), TM(-0.125 + k * 0.017, 1.4, -zf * 0.93 + 0.004), CHEST, C(CL[k], 1.6)); const cb = IT && IT.def.anchors && IT.def.anchors.crownBack, m0c = mark(A); // on a Blender-built helmet: its own spot, lying on the shell
       rbox(A, G, 0.03, 0.022, 0.04, cb ? new THREE.Matrix4().compose(new THREE.Vector3(...cb.p).addScaledVector(new THREE.Vector3(...cb.n), 0.011), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...cb.n).normalize()), _s1) : TM(0, 1.812, 0.06), { b: HEAD, c: dk, seg: 6, n: 4 }); if (cb) fixed(A, m0c); }

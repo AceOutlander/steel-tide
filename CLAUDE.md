@@ -74,7 +74,9 @@ saves quick Workbench views). Conventions:
 
 - Declared in `js/units/v2/gear.js` `GEAR_ITEMS` as `'uniform.<UNIFORMS key>'` with `kind: 'uniform'`, `nations` (extra
   colourways, `<file>_<nation>.webp`), `standard: true` if start-up must wait for it, and flags for what the file brings:
-  `gloves` (the hands are left out), `boots` (no code-built boots), `belt` (no code-built belt or buckle). While the file is
+  `gloves` (the hands are left out), `boots` (no code-built boots), `belt` (no code-built belt or buckle), `armour: { zf, zb }`
+  (the file has its own body armour: no code-built vest; chest and back accessories sit at those depths; the Heavy suit).
+  Accessories a uniform cannot take are blocked in `js/core/cosmetics.js` `UCLASH` (with a message). While the file is
   loading or missing, the code-built shirt and trousers are drawn; figures are rebuilt when it arrives (`WAITING` in
   human.js, first-person arms included).
 - What it replaces: the body's `shirt` and `trousers` parts and every code-built cloth detail (collar, pockets, sleeve

@@ -60,6 +60,9 @@ export const GEAR_ITEMS = {
   // 0.55 m), with a fine weave in the normal. Flags: gloves (the file has gloves: the hands are left out), boots (the file
   // has boots: no code-built boots), belt (the file has the belt: no code-built belt or buckle).
   'uniform.fatigues': { file: 'fatigues', kind: 'uniform', standard: true, nations: ['extro'], gloves: true, boots: true, belt: true },
+  // armour: the file has its own body armour (no code-built vest or plates); zf / zb: how far in front of and behind the
+  // body's axis the chest accessories (radio, grenades, binoculars...) and the back ones (packs, tanks) sit on it.
+  'uniform.heavy': { file: 'heavy_suit', kind: 'uniform', nations: ['extro'], gloves: true, boots: true, belt: true, armour: { zf: 0.18, zb: 0.146 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));

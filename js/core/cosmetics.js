@@ -57,6 +57,11 @@ export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 const CLASH = { flight: ['gasmask'], diver: ['gasmask'], heavy: ['gasmask'], arctic: ['gasmask'] };
 const clashes = (helmet, acc) => !!(CLASH[helmet] && CLASH[helmet].includes(acc));
 const clashWhy = (helmet, acc) => `${ITEM['helmet.' + helmet].name} already covers the face, so the ${ITEM['acc.' + acc].name} cannot be worn with it. Unequip one first.`;
+// Uniform and accessory pairs that cannot be worn together: the Heavy armoured suit has its own articulated shoulder guards,
+// so shoulder pads have nowhere to go (knee pads still fit: the suit leaves the knees free).
+const UCLASH = { heavy: ['shoulderpads', 'padset'] };
+const uclashes = (uniform, acc) => !!(UCLASH[uniform] && UCLASH[uniform].includes(acc));
+const uclashWhy = (uniform, acc) => `The ${ITEM['uniform.' + uniform].name} already has shoulder guards, so the ${ITEM['acc.' + acc].name} cannot be worn with it. Unequip one first.`;
 
 export const cosmetics = {
   get owned() { return save.data.econ.owned; },
@@ -101,12 +106,17 @@ export const cosmetics = {
       if (bad) return { ok: false, why: clashWhy(next, bad) };
       s.helmet = next;
     }
-    else if (it.kind === 'uniform') s.uniform = s.uniform === it.key ? 'standard' : it.key;
+    else if (it.kind === 'uniform') {
+      const next = s.uniform === it.key ? 'standard' : it.key, bad = s.acc.find((k) => uclashes(next, k));
+      if (bad) return { ok: false, why: uclashWhy(next, bad) };
+      s.uniform = next;
+    }
     else {
       const i = s.acc.indexOf(it.key);
       if (i >= 0) s.acc.splice(i, 1);
       else {
         if (clashes(s.helmet, it.key)) return { ok: false, why: clashWhy(s.helmet, it.key) };
+        if (uclashes(s.uniform, it.key)) return { ok: false, why: uclashWhy(s.uniform, it.key) };
         const clash = s.acc.find((k) => ITEM['acc.' + k] && ITEM['acc.' + k].slot === it.slot);
         if (clash) return { ok: false, why: `The ${SLOTS[it.slot].toLowerCase()} slot already holds ${ITEM['acc.' + clash].name}. Unequip something first.` };
         if (s.acc.length >= MAX_ACCESSORIES) return { ok: false, why: `You can wear ${MAX_ACCESSORIES} accessories at once. Unequip something first.` };
@@ -119,6 +129,6 @@ export const cosmetics = {
   outfit(nation, over = null) { const s = this.set(nation); return { helmet: (over && over.helmet) || s.helmet, uniform: (over && over.uniform) || s.uniform, acc: (over && over.acc) || s.acc.slice() }; },
   // something for a few of the other side's and our own units to wear, so the looks are seen in action
   randomPaint(unitType) { const pool = ITEMS.filter((i) => i.kind === 'paint' && (!i.air || AIR.includes(unitType))); return pool[Math.floor(Math.random() * pool.length)].key; },
-  randomOutfit() { const hs = ITEMS.filter((i) => i.kind === 'helmet'), as = ITEMS.filter((i) => i.kind === 'accessory'), h = hs[Math.floor(Math.random() * hs.length)].key, acc = []; for (let k = 0; k < 2; k++) { const a = as[Math.floor(Math.random() * as.length)]; if (!acc.some((x) => ITEM['acc.' + x].slot === a.slot) && !clashes(h, a.key)) acc.push(a.key); } return { helmet: h, uniform: h, acc }; },
+  randomOutfit() { const hs = ITEMS.filter((i) => i.kind === 'helmet'), as = ITEMS.filter((i) => i.kind === 'accessory'), h = hs[Math.floor(Math.random() * hs.length)].key, acc = []; for (let k = 0; k < 2; k++) { const a = as[Math.floor(Math.random() * as.length)]; if (!acc.some((x) => ITEM['acc.' + x].slot === a.slot) && !clashes(h, a.key) && !uclashes(h, a.key)) acc.push(a.key); } return { helmet: h, uniform: h, acc }; },
   priceText(it) { return it.price ? fmtCredits(it.price) : 'Free'; },
 };
