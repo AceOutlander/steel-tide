@@ -120,6 +120,14 @@ saves quick Workbench views). Conventions:
   vertex (gear.js), per nation.
 - To look: `dev.person({ uniform, vest: false, ... }, name, 'cosmetics')`, and `dev.poses(opts, [{ state, t, phase,
   head: [yaw, pitch] }, ...], name, 'cosmetics')` for a deformation mosaic.
+- Always look in the game, not only at Blender renders: the first in-game check (29 Nov 2026) found the code-built hand
+  still drawn under every uniform's gloves, which no render could show. A uniform with `gloves` draws no hand at all.
+- A helmet file may hang parts on other bones: the Elite Diver's supply hose is skinned from the head to the chest along
+  its length (its top third stays with the head) and ends in a fitting on the chest bone; `backPush` in its `GEAR_ITEMS`
+  entry moves that fitting out over a vest or an armoured uniform's back plate (as `chestPush` does in front). Keep such
+  a hose long (20 cm here): a short one stretches to a thread when the head turns. Do not skin it through the neck bone.
+- `glass.thick` (the Elite Diver's faceplate): dark tint, reflections at full strength, nearly a mirror at grazing angles.
+  The glass's ground bevel is opaque and part of the shell, so the pane shows its thickness.
 
 ## Interiors (since Beta 0.6.0)
 

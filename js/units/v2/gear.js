@@ -30,7 +30,10 @@ import { kit } from './humankit.js';
 //   start-up waits for it (see loadGear).
 export const GEAR_ITEMS = {
   combat: { file: 'combat_helmet', kind: 'helmet', standard: true, nations: ['extro'], anchors: { crownBack: { p: [0, 1.806, 0.0712], n: [0, 0.832, 0.555] } } },
-  diver: { file: 'diver_helmet', kind: 'helmet', glass: { color: 0x0b1615, opacity: 0.66, env: 3.4, coat: 1 }, coat: 0.6, anchors: { crownBack: { p: [0, 1.80, 0.097], n: [0, 0.618, 0.786] } } },
+  // glass.thick: a thick tinted port: its reflections are not dimmed by the tint and it turns mirror-like toward grazing
+  // angles. backPush: the supply hose's fitting on the back (its chest-weighted vertices behind the body) moves this far back
+  // per vest type (or `armour`, a uniform with its own back plate), so it sits on the plate instead of inside it (human.js).
+  diver: { file: 'diver_helmet', kind: 'helmet', glass: { color: 0x07110e, opacity: 0.88, env: 4.8, coat: 1, thick: true }, coat: 0.6, backPush: { carrier: 0.056, flak: 0.03, float: 0.03, armour: 0.028 }, anchors: { crownBack: { p: [0, 1.80, 0.097], n: [0, 0.618, 0.786] } } },
   // glass.clear: a clear shield whose reflections are not dimmed by its low opacity; glass.scratch: fine scratches drawn
   // with the glass's own UVs (metres / 0.25). lift: the shield (glass + '_visor' part) turns up by `a` radians about the
   // hubs' axis (x, through o) while the figure holds one of these props, so the binoculars reach the eyes.
@@ -212,15 +215,16 @@ function makeMaterials(key, def, src, glassSrc, nat) {
   if (G.scratch) { // fine scratches and wipe marks: rougher (blurred reflections) and a little more opaque along each one
     const s = scratchTextures(G.opacity ?? 0.35); gm.roughnessMap = s.rough; gm.alphaMap = s.alpha; gm.roughness = 1; gm.opacity = 1;
   }
-  if (G.clear) { // reflections are added in full instead of being scaled by the low opacity (the scene is drawn linear: see renderer.js)
+  if (G.clear || G.thick) { // reflections are added in full instead of being scaled by the opacity (the scene is drawn linear: see renderer.js)
+    const graze = G.thick ? '0.97' : '0.62', pw = G.thick ? '2.5' : '3.0';
     gm.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader
         .replace('vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;', 'vec3 outgoingLight = totalDiffuse + ( totalSpecular + totalEmissiveRadiance ) / max( diffuseColor.a, 0.04 );')
         .replace('( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;', '( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat / max( diffuseColor.a, 0.04 );')
         // and like real polycarbonate it turns milky toward grazing angles, so the curve of the shield shows
-        .replace('#include <opaque_fragment>', 'diffuseColor.a = mix( diffuseColor.a, 0.62, pow( 1.0 - saturate( abs( dot( normalize( vViewPosition ), normal ) ) ), 3.0 ) );\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'diffuseColor.a = mix( diffuseColor.a, ' + graze + ', pow( 1.0 - saturate( abs( dot( normalize( vViewPosition ), normal ) ) ), ' + pw + ' ) );\n#include <opaque_fragment>'); // (thick glass: nearly a mirror there)
     };
-    gm.customProgramCacheKey = () => 'hk_clear_glass';
+    gm.customProgramCacheKey = () => (G.thick ? 'hk_thick_glass' : 'hk_clear_glass');
   }
   mats.set(key + ':glass:', gm);
   if (glassSrc && glassSrc.dispose) glassSrc.dispose();

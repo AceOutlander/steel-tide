@@ -1,15 +1,18 @@
 # Elite Diver drysuit (Elite; the set worn with diver_helmet.glb): a navy diver's trilaminate drysuit.
 #   Suit: one piece from the neck to the ankles, cut from the body's surface and loose as a real drysuit is (a telescopic
-#   torso that rolls over the weight belt, a full seat and knees, sleeves close at the wrists), taped seams (a groove,
-#   stitch rows and the tape's edge), a diagonal front entry zip with a slider and pull, an inflation valve on the chest,
+#   torso that rolls over the weight belt, a full seat and knees, sleeves close at the wrists), taped seams (25 mm glossy
+#   tape over each: a groove, stitch rows and the tape's edges), a heavy diagonal front entry zip (brass chain on a ribbed
+#   rubber tape, a big slider with a T-handle pull, end stops, a studded flap over its lower part), an inflation valve on the chest,
 #   a cuff dump valve on the left upper arm, rubberised abrasion pads on the knees, a flapped thigh pocket, nation-coloured
 #   arm bands with a reflective strip. Seals: a latex neck seal up the neck under a neoprene collar ring, latex wrist
 #   seals between neoprene wrist cuffs and the gloves. Neoprene five-finger gloves with a rubber grip palm. Neoprene dive
 #   boots with a rubber toe and heel, a lug sole and a side zip.
-#   Kit: a 50 mm weight belt (pulled tight round the suit) carrying six lead blocks threaded on it and a stainless
-#   quick-release buckle; a dive knife in a hard sheath strapped to the right calf; a pair of fins carried on the back
-#   (nation-coloured blades with black rubber rails and foot pockets, heel straps folded over), held by a chest strap
-#   with a side-release buckle. Salt and wear in the creases. Fictional: no real marks.
+#   Kit: a 50 mm weight belt (pulled tight round the suit) carrying six cast lead blocks threaded on it and a stainless
+#   quick-release buckle (frame, hinge pin, a cam lever standing off it); a dive knife in a hard sheath strapped to the
+#   right calf (guard, ribbed grip, butt cap, a buckle on each strap); a pair of swim fins carried on the back, heel ends
+#   up, blades crossed: open-heel rubber foot pockets, a rail down each side, two ribs along each blade with the nation's
+#   colour between them, vents, scalloped tips, heel straps on side buckles; held by two webbing straps with buckles.
+#   Salt and wear in the creases. Fictional: no real marks.
 # The fins and their strap are the optional part (material 'drysuit_opt'): the game leaves them off while a back
 # accessory (pack, parachute, tanks) is worn (gear.js GEAR_ITEMS['uniform.drysuit'].opt.drop).
 #   "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -b --python tools\cosmetics\drysuit.py [-- --preview <folder>] [--probe]
@@ -40,7 +43,7 @@ SX = {'R': 1.0, 'L': -1.0}
 DET, MID, HID = gm.TAG_DETAIL, gm.TAG_MID, gm.TAG_HIDDEN
 Y_WR, Y_ANK = 0.912, 0.255           # the sleeves' and legs' cut lines
 ZC = F.ZC
-OPT = ('fin', 'finpocket', 'finstrap', 'fweb', 'fbuckle')   # materials of the optional part (the fins and their strap)
+OPT = ('fin', 'finpocket', 'finhole', 'finstrap', 'fweb', 'fbuckle')   # materials of the optional part (the fins and their strap)
 STRIPE = (0x3a6ea8, 0x1f7a66)        # nation colours (humankit UNIFORMS.drysuit stripe)
 
 def g(v, s): return np.exp(-(np.asarray(v) / s) ** 2)
@@ -100,8 +103,8 @@ def suit_seams(M):
     take(~arm & (y > 1.40) & (np.abs(x) > 0.05) & (np.abs(x) < 0.168), z + 0.004, np.abs(x))      # shoulder seams
     leg = ~arm & (y < 0.95)
     take(leg & ((x - lx) * sx > 0.01), z + 0.004, y)                                               # outseams
-    take(leg & ((x - lx) * sx < -0.01) & (y < 0.84), z - 0.002, y)                                 # inseams
-    take(~arm & (np.abs(x) < 0.06) & (y > 0.78) & (y < 0.99), x, y)                               # the rise, front and back
+    take(leg & ((x - lx) * sx < -0.01) & (y < 0.82), z - 0.002, y)                                 # inseams (no rise seam: the
+    # tape down the middle of the front read as a stray strap, and where it met the inseams inside one face it baked as a squiggle)
     take(~arm & (y > 0.9) & (y < 1.12), y - 1.0, x + z)                                           # waist seam (top to bottom)
     M.A['seam'] = S; M.A['along'] = A
 
@@ -219,16 +222,32 @@ def tight_band(surf, centre, ys, seg, off, th, mat, tag=0, roll=0.0012):
 
 # ================================================================== the suit's parts
 def zip_front(ts):
-    """The diagonal entry zip, right shoulder to left hip: a brass-toothed chain on a rubber tape, a slider and pull."""
-    a, b = np.array([0.112, 1.452]), np.array([-0.128, 1.07]); pts = []
-    for t in np.linspace(0, 1, 16):
-        q = a + (b - a) * t; pts.append(front_hit(ts, q[0], q[1])[0])
-    z = gm.strap_path(ts, pts, 0.013, 0.0032, 'zip', MID, step=0.011); out = [z]
-    zs = gm.Surf(z); top = front_hit(zs, a[0] - 0.006, a[1] - 0.012); dv = unit(np.array([b[0] - a[0], b[1] - a[1], 0]))
-    sl = gm.panel(zs, top[0], unit(np.cross(dv, top[1])), dv * -1, 0.016, 0.026, 0.0042, r=0.004, D=-top[1], mat='steel', tag=DET, rigid=True, step=0.008, near=(0.0012,), edge=0.7)
-    out.append(sl); ps = gm.Surf(gm.merge([ts.M, z, sl])); p0 = top[0] - dv * 0.012
-    pull = gm.strap_path(ps, [p0, p0 + np.array([0, -0.016, 0]), p0 + np.array([0.001, -0.032, 0])], 0.009, 0.0024, 'valve', DET)
-    out.append(pull)
+    """The diagonal entry zip, right shoulder to left hip: a heavy brass-toothed chain on a wide ribbed rubber tape, a
+    big slider with its pull cord and T-handle near the top (closed), rubber end stops, and the protective flap closed
+    over the lower part (stitched edge, press studs)."""
+    a, b = np.array([0.112, 1.452]), np.array([-0.128, 1.07]); dv = unit(np.array([b[0] - a[0], b[1] - a[1], 0]))
+    line = lambda t0, t1, n, surf=ts: [front_hit(surf, *(a + (b - a) * t))[0] for t in np.linspace(t0, t1, n)]
+    tape = gm.strap_path(ts, line(-0.02, 1.02, 19), 0.038, 0.0032, 'ziptape', MID, step=0.011); out = [tape]
+    chain = gm.strap_path(ts, line(0.0, 1.0, 18), 0.0135, 0.0068, 'zip', MID, step=0.009); out.append(chain)
+    cs = gm.Surf(gm.merge([tape, chain])); at = lambda t: front_hit(cs, *(a + (b - a) * t))
+    top = at(0.09); side = unit(np.cross(dv, top[1]))
+    sl = gm.panel(cs, top[0], side, dv * -1, 0.026, 0.036, 0.0072, r=0.006, D=-top[1], mat='brass', tag=MID, rigid=True, step=0.008, near=(0.0015,), edge=0.7); out.append(sl)
+    ss_ = gm.Surf(sl); br = front_hit(ss_, top[0][0], top[0][1])
+    out.append(gm.panel(ss_, br[0], side, dv * -1, 0.012, 0.024, 0.0042, r=0.003, D=-top[1], mat='brass', tag=DET, rigid=True, step=0.008, near=(0.001,), edge=0.7))
+    for t in (-0.012, 1.012):   # the end stops: moulded rubber blocks
+        h = at(t); out.append(gm.panel(cs, h[0], side, dv * -1, 0.034, 0.022, 0.0058, r=0.006, D=-h[1], mat='valve', tag=MID, rigid=True, step=0.009, near=(0.0015,), edge=0.7))
+    # the pull: a webbing tab from the slider's bridge hanging down, a T-handle across its end
+    ps = gm.Surf(gm.merge([ts.M, tape, chain, sl])); p0 = br[0] + np.array([0, -0.004, 0])
+    pull = gm.strap_path(ps, [p0, p0 + np.array([0.002, -0.022, 0]), p0 + np.array([0.004, -0.05, 0])], 0.011, 0.0026, 'web', DET); out.append(pull)
+    e = ps.nearest(p0 + np.array([0.004, -0.056, 0])); c = e[0] + e[1] * 0.0062
+    out.append(capped_tube([c - np.array([0.017, 0, 0]), c + np.array([0.017, 0, 0])], 0.0056, 8, 'valve', e[2], DET))
+    # the flap over the lower part of the zip (from 56 % down): a strip of the suit's cloth lying over the chain
+    fs = gm.Surf(gm.merge([ts.M, tape, chain]))
+    flap = gm.strap_path(fs, line(0.56, 1.045, 10, fs), 0.056, 0.0036, 'flap', MID, step=0.011); out.append(flap)
+    fl = gm.Surf(flap)
+    for t in (0.60, 0.74, 0.88, 1.0):   # press studs along the flap's free edge
+        q = a + (b - a) * t; q = q + np.array([-dv[1], dv[0]]) * 0.018; h = front_hit(fl, q[0], q[1])
+        out.append(knob(h, [(0.0, 0.0022), (0.0042, 0.0022), (0.0056, 0.0012), (0.006, -0.0004)], 10, 'steel', DET))
     return out
 
 def valves(ts, sleeveL):
@@ -275,6 +294,7 @@ def wrists(S, B, s):
     seal = gm.band(gm.Surf(arm), ax, [0.874, 0.888, 0.902, 0.916], 20, 0.0026, 0.0015, 'latex', a0=0.3); out.append(seal)
     Gl, _cuff, _tab, _pad = F.glove(s)
     Gl.mat = ['grip' if m == 'palm' else 'nglove' for m in Gl.mat]; out.append(Gl)
+    Gl.co[:, 1] = np.minimum(Gl.co[:, 1], 0.871)   # the gauntlet's ragged top edge, flattened to a line under the cuff band below
     out.append(gm.band(gm.Surf(gm.merge([Gl, seal])), ax, [0.853, 0.866, 0.879], 20, 0.0016, 0.0028, 'neoprene', a0=0.3))
     return out
 
@@ -332,13 +352,17 @@ def weight_belt(ts):
         d = np.array([math.sin(a), 0, -math.cos(a)]); h = bs.hit(np.array([0, 1.02, -0.022]) + d * 0.5, -d); return h, d
     for a in (0.95, 1.55, 2.15, -0.95, -1.55, -2.15):   # lead blocks threaded on the belt (clear of the buckle and the fins)
         (p, n, w), d = at(a); U = np.array([math.cos(a), 0, math.sin(a)])
-        blk = gm.panel(bs, p, U, np.array([0, 1.0, 0]), 0.064, 0.056, 0.0165, r=0.008, step=0.011, bulge=0.0015, D=-d, mat='lead', tag=0, rigid=True, near=(0.0035,), edge=0.78)
+        blk = gm.panel(bs, p, U, np.array([0, 1.0, 0]), 0.060, 0.068, 0.027, r=0.013, step=0.011, bulge=0.002, D=-d, mat='lead', tag=0, rigid=True, near=(0.004, 0.011), edge=0.5)
         out.append(blk); kb = gm.Surf(blk); c = kb.hit(p + d * 0.2, -d)[0]
-        out.append(gm.strap_path(kb, [c - U * 0.0165, c, c + U * 0.0165], 0.046, 0.0028, 'web', MID))
+        out.append(gm.strap_path(kb, [c - U * 0.016, c, c + U * 0.016], 0.046, 0.0028, 'web', MID))
     (p, n, w), d = at(0.0)
-    bk = gm.panel(bs, p, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), 0.062, 0.056, 0.0058, r=0.006, D=np.array([0, 0, 1.0]), mat='steel', rigid=True, step=0.01, near=(0.0012, 0.004), edge=0.7)
+    bk = gm.panel(bs, p, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), 0.074, 0.058, 0.0062, r=0.006, D=np.array([0, 0, 1.0]), mat='steel', rigid=True, step=0.01, near=(0.0012, 0.004), edge=0.7)
     out.append(bk); ks = gm.Surf(bk)
-    out.append(gm.panel(ks, p + np.array([0, 0.004, 0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), 0.05, 0.022, 0.0034, r=0.005, D=np.array([0, 0, 1.0]), mat='steel', tag=DET, rigid=True, step=0.008, near=(0.001,)))
+    # the cam lever: hinged on a pin at the wearer's left, its free end standing off the frame
+    lever = lambda a_, b_: 0.0085 * float(sm((a_ + 0.018) / 0.04))
+    out.append(gm.panel(ks, p + np.array([-0.004, 0, 0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), 0.052, 0.044, 0.0036, r=0.007, D=np.array([0, 0, 1.0]), mat='steel', tag=MID, rigid=True, step=0.008, near=(0.001,), lift=lever, th=0.0036))
+    hp = ks.nearest(p + np.array([-0.032, 0, -0.02])); pin = hp[0] + hp[1] * 0.0036
+    out.append(capped_tube([pin - np.array([0, 0.027, 0]), pin + np.array([0, 0.027, 0])], 0.0042, 8, 'steel', bk.W[0], DET))
     tail = []
     for a in np.linspace(-0.2, -0.7, 7): (p2, _, _), _ = at(a); tail.append(p2)
     out.append(gm.strap_path(bs, tail, 0.044, 0.003, 'web', MID))
@@ -352,29 +376,48 @@ def knife(S, B):
     out = [sh]; ms = gm.Surf(gm.merge([gm.subset(S, lambda i: (S.co[S.faces[i]][:, 0] > 0.0).all() and (S.co[S.faces[i]][:, 1] < 0.6).all()), sh]))
     for y in (0.335, 0.405):
         cc = F.limb_axis(B, B.legw['R'], np.array([y]))[0]
-        st, _ = tight_band(ms, lambda yy, cc=cc: (cc[0], cc[1]), [y - 0.0105, y, y + 0.0105], 26, 0.0012, 0.003, 'rstrap', MID)
-        out.append(st)
+        st, _ = tight_band(ms, lambda yy, cc=cc: (cc[0], cc[1]), [y - 0.0115, y, y + 0.0115], 26, 0.0012, 0.0032, 'rstrap', MID)
+        out.append(st); sb = gm.Surf(st); hb = sb.hit(np.array([cc[0] + 0.4, y, cc[1] - 0.25]), np.array([-0.85, 0, 0.53]))
+        if hb is not None: out.append(gm.panel(sb, hb[0], unit(np.cross([0, 1.0, 0], hb[1])), np.array([0, 1.0, 0]), 0.026, 0.028, 0.0042, r=0.004, D=-hb[1], mat='steel', tag=DET, rigid=True, step=0.008, near=(0.001,), edge=0.7))
     W = sh.W[0]; top = sh.co[np.argmax(sh.co[:, 1])]; hs = gm.Surf(sh); p, n, _ = hs.nearest(top + np.array([0.01, -0.006, 0]))
     base = p + n * 0.0005 + np.array([0, 0.004, 0]); up = np.array([0, 1.0, 0])
-    out.append(capped_tube([base - up * 0.002, base + up * 0.005], 0.0158, 12, 'steel', W))          # guard
-    out.append(capped_tube([base + up * 0.005, base + up * 0.02, base + up * 0.045, base + up * 0.06], 0.0112, 12, 'kgrip', W))
-    out.append(capped_tube([base + up * 0.06, base + up * 0.068], 0.0118, 12, 'steel', W))           # butt cap
+    out.append(capped_tube([base - up * 0.002, base + up * 0.006], 0.0195, 12, 'steel', W))          # guard
+    out.append(capped_tube([base + up * 0.006, base + up * 0.025, base + up * 0.055, base + up * 0.078], 0.0122, 12, 'kgrip', W))
+    out.append(capped_tube([base + up * 0.078, base + up * 0.089], 0.0138, 12, 'steel', W))          # butt cap
     return out
 
 # ================================================================== fins carried on the back
-def fin_halfwidth(v, L, wp=0.108, wt=0.198, r0=0.024, r1=0.03):
-    hw = wp / 2 if v < 0.165 else wp / 2 + (wt / 2 - wp / 2) * ((v - 0.165) / (L - 0.165)) ** 0.85
+FIN_L = 0.52                         # a fin's length
+FIN_S = np.array([0.0, 0.1, 0.33, 0.365, 0.41, 0.45, 0.49, 0.535, 0.60, 0.67, 0.80, 0.835, 0.87, 0.96, 1.0])
+
+def fin_halfwidth(v, L, wp=0.108, wt=0.226, r0=0.022, r1=0.036):
+    hw = wp / 2 if v < 0.16 else wp / 2 + (wt / 2 - wp / 2) * ((v - 0.16) / (L - 0.16)) ** 0.85
     if v < r0: hw = hw - r0 + math.sqrt(max(0.0, r0 * r0 - (r0 - v) ** 2))
     if v > L - r1: dd = v - (L - r1); hw = hw - r1 + math.sqrt(max(0.0, r1 * r1 - dd * dd))
     return max(hw, 0.004)
 
 def fin_thick(s, v, L):
-    """Height of the fin's top over its flat back, s = across (-1..1), v = metres from the foot pocket's opening."""
-    bell = math.sqrt(max(0.0, 1 - abs(s) ** 3.2))
-    pocket = (0.033 * bell * (0.55 + 0.45 * float(sm(v / 0.035)))) * (1 - float(sm((v - 0.16) / 0.06)))
-    blade = 0.0042 + 0.0095 * float(sm((abs(s) - 0.82) / 0.08)) + 0.0018 * math.exp(-(s / 0.09) ** 2)
-    blade *= 1 - 0.35 * float(sm((v - (L - 0.06)) / 0.06))
-    return max(pocket, blade)
+    """Height of the fin's top over its flat back; s = across (-1..1), v = metres from the heel end. A rubber foot
+    pocket open at the heel (highest over the instep, fading into the blade), a rail down each side, two stiffening
+    ribs along the blade, the blade itself 5 mm thick and thinner toward the tip."""
+    a = abs(s); bell = math.sqrt(max(0.0, 1 - a ** 3.2))
+    pk = 0.040 * bell * (0.62 + 0.38 * float(sm(v / 0.05))) * (1 - float(sm((v - 0.15) / 0.07)))
+    hole = float(sm((0.62 - a) / 0.06)) * float(sm((0.060 - v) / 0.012))
+    pk = pk * (1 - hole) + 0.006 * hole
+    taper = 1 - 0.45 * float(sm((v - (L - 0.12)) / 0.12))
+    rail = 0.0165 * float(sm((a - 0.80) / 0.07)) * taper
+    rib = 0.0088 * math.exp(-((a - 0.45) / 0.045) ** 4) * float(sm((v - 0.17) / 0.05)) * taper
+    blade = 0.0048 * (1 - 0.3 * float(sm((v - (L - 0.06)) / 0.06)))
+    return max(pk, blade + max(rail, rib))
+
+def fin_mat(a, v):
+    """What a face of the fin's top is made of, by where its middle is: the dark inside of the foot opening and of the
+    two vents behind the pocket ('finhole'), black rubber for the pocket, rails and ribs ('finpocket'), the nation's
+    colour for the blade's channels between them ('fin')."""
+    if a < 0.60 and v < 0.058: return 'finhole'
+    if v < 0.205 or a > 0.80 or abs(a - 0.45) < 0.085: return 'finpocket'
+    if 0.215 < v < 0.262 and 0.1 < a < 0.33: return 'finhole'
+    return 'fin'
 
 def back_line(ts, y0, y1, n=40):
     """The fins' base line down the back: the highest of the back's surface across |x| < 0.11 at each height,
@@ -391,84 +434,94 @@ def back_line(ts, y0, y1, n=40):
     for _ in range(3): zr = np.convolve(np.pad(zr, 2, mode='edge'), [0.1, 0.2, 0.4, 0.2, 0.1], 'valid')
     return ys, np.maximum(zr, zb) + 0.003
 
-def fin(ts, ys, zl, x0, rot, lift, L, flip=False):
+def fin(ts, ys, zl, x0, rot, lift, L):
     """One fin, a heightfield slab over its outline laid along the back line (its own (u across, v down) plane turned
-    by rot): top and flat bottom, side walls; the blade's middle 'fin' (nation colour), the rails and the foot pocket
-    'finpocket'. Weights: the chest, blending toward the back's own weights at the blade tip (rubber flexes)."""
+    by rot about its middle): the top, the side walls and the flat back (two wide faces a row: it is flat). Weights: the chest, blending toward
+    the back's own weights at the blade tip (rubber flexes). Returns the fin, its heel strap and the strap's buckles."""
     P3 = np.stack([np.zeros_like(ys), ys, zl], 1); seg = np.linalg.norm(np.diff(P3, axis=0), axis=1); arc = np.concatenate([[0], np.cumsum(seg)])
     def frame(v):
         v = float(np.clip(v, 0, arc[-1])); p = np.array([np.interp(v, arc, P3[:, k]) for k in range(3)])
         i = min(len(arc) - 2, max(0, int(np.searchsorted(arc, v) - 1))); T = unit(P3[i + 1] - P3[i]); N = unit(np.cross(T, [1.0, 0, 0]))
         return p, T, N
-    S_ = np.array([-1, -0.985, -0.95, -0.9, -0.84, -0.75, -0.55, -0.3, 0, 0.3, 0.55, 0.75, 0.84, 0.9, 0.95, 0.985, 1])
-    V_ = np.concatenate([[0.0, 0.004, 0.01, 0.018, 0.028], np.linspace(0.04, L - 0.04, 22), [L - 0.028, L - 0.016, L - 0.007, L - 0.002, L]])
+    S_ = np.concatenate([-FIN_S[:0:-1], FIN_S])
+    V_ = np.concatenate([[0.0, 0.004, 0.012, 0.03, 0.046, 0.058, 0.07, 0.09, 0.12, 0.15, 0.17, 0.19, 0.205, 0.215, 0.24, 0.262, 0.28], np.linspace(0.31, L - 0.065, 5), [L - 0.035, L - 0.016, L - 0.006, L]])
     nu, nv = len(S_), len(V_); cr, srt = math.cos(rot), math.sin(rot)
+    def vv_of(s, v):  # a scalloped tip: the last 10 cm is shorter in the middle
+        return v if v < L - 0.1 else (L - 0.1) + (v - (L - 0.1)) * (1 - 0.3 * (1 - min(1.0, abs(s)) ** 2))
     def place(u, v, h):
         uu = u * cr - (v - L / 2) * srt; vv = L / 2 + u * srt + (v - L / 2) * cr
-        p, T, N = frame(vv); hb = lift(vv); return p + np.array([x0 + uu, 0, 0]) + N * (hb + h)
+        p, T, N = frame(vv); return p + np.array([x0 + uu, 0, 0]) + N * (lift(vv) + h)
     top, bot, S2, V2 = [], [], [], []
     for v in V_:
         hw = fin_halfwidth(v, L)
         for s in S_:
-            top.append(place(s * hw, v, fin_thick(s, v, L))); bot.append(place(s * hw, v, 0.0)); S2.append(s); V2.append(v)
+            va = vv_of(s, v); top.append(place(s * hw, va, fin_thick(s, v, L))); bot.append(place(s * hw, va, 0.0)); S2.append(s); V2.append(v)
     pts = np.array(top + bot); n0 = nu * nv; faces, mats = [], []
     ix = lambda j, i: j * nu + i
     for j in range(nv - 1):
         for i in range(nu - 1):
-            q = [ix(j, i), ix(j, i + 1), ix(j + 1, i + 1), ix(j + 1, i)]; vm = (V_[j] + V_[j + 1]) / 2; sm_ = abs((S_[i] + S_[i + 1]) / 2)
-            m = 'finpocket' if (vm < 0.19 or sm_ > 0.86) else 'fin'
-            faces.append(q); mats.append(m); faces.append([k + n0 for k in q[::-1]]); mats.append(m)
+            q = [ix(j, i), ix(j, i + 1), ix(j + 1, i + 1), ix(j + 1, i)]; m = fin_mat(abs((S_[i] + S_[i + 1]) / 2), (V_[j] + V_[j + 1]) / 2)
+            faces.append(q); mats.append(m)
+        for i0, i1 in ((0, nu // 2), (nu // 2, nu - 1)): faces.append([n0 + ix(j + 1, i0), n0 + ix(j + 1, i1), n0 + ix(j, i1), n0 + ix(j, i0)]); mats.append('finpocket')
     ring = [ix(0, i) for i in range(nu)] + [ix(j, nu - 1) for j in range(1, nv)] + [ix(nv - 1, i) for i in range(nu - 2, -1, -1)] + [ix(j, 0) for j in range(nv - 2, 0, -1)]
     for k in range(len(ring)):
         a, b = ring[k], ring[(k + 1) % len(ring)]; faces.append([a, b, b + n0, a + n0]); mats.append('finpocket')
     M = Mesh(pts, faces, None, 'fin', 0); M.mat = mats
     # winding: top faces out along N, bottom in, walls away from the fin's middle line
-    Tn, _ = gm.triangulate(M.faces)
     for fi, f in enumerate(M.faces):
         Q = M.co[f]; nn = np.cross(Q[1] - Q[0], Q[2] - Q[0]); c = Q.mean(0); vv = float(np.mean([V2[x % n0] for x in f]))
         p, T, N = frame(vv)
         if all(x < n0 for x in f): want = N
         elif all(x >= n0 for x in f): want = -N
-        else: want = c - (p + np.array([x0, 0, 0]) + N * (lift(vv) + 0.004))
+        else: want = c - (p + np.array([x0 - (vv - L / 2) * srt, 0, 0]) + N * (lift(vv) + 0.004))
         if nn @ want < 0: M.faces[fi] = f[::-1]
-    # seam: distance in from the outline (moulded edge line), along: down the fin
+    # seam: distance in from the outline (the moulded edge line), along: down the fin, fh: across
     Sa = np.array(S2 + S2); Va = np.array(V2 + V2); HW = np.array([fin_halfwidth(v, L) for v in Va])
     M.A['seam'] = np.minimum((1 - np.abs(Sa)) * HW, np.minimum(Va, L - Va)); M.A['along'] = Va; M.A['fh'] = np.abs(Sa)
     W = np.zeros((M.n, NB)); ch = row(chest=1.0)
     for i, p in enumerate(M.co):
         k = 0.5 * float(sm((Va[i] - 0.15) / 0.3)); W[i] = gm.limit2(((1 - k) * ch + k * ts.nearest(p)[2])[None])[0]
     M.W = W
-    # the heel strap, folded down over the foot pocket
-    hw = fin_halfwidth(0.1, L); sp = [place(-hw * 0.96, 0.03, 0.004), place(-hw * 0.9, 0.075, fin_thick(-0.9, 0.075, L) + 0.004), place(-hw * 0.5, 0.11, fin_thick(-0.5, 0.11, L) + 0.005),
-                                       place(0, 0.12, fin_thick(0, 0.12, L) + 0.005), place(hw * 0.5, 0.11, fin_thick(0.5, 0.11, L) + 0.005), place(hw * 0.9, 0.075, fin_thick(0.9, 0.075, L) + 0.004), place(hw * 0.96, 0.03, 0.004)]
-    st = gm.tube(F.kit_curve(sp, 3), 0.0062, 8, 'finstrap', MID); st.W[:] = gm.limit2(ch[None])
-    return M, st
-
-def fins_and_strap(ts, ytop):
-    L = 0.5; y1 = ytop - L - 0.06; ys, zl = back_line(ts, ytop, y1)
-    A, sa = fin(ts, ys, zl, -0.006, 0.05, lambda v: 0.0, L)
-    vmax = lambda v: max(fin_thick(s, v, L) for s in np.linspace(-0.95, 0.95, 21))
-    B_, sb = fin(ts, ys, zl, 0.008, -0.05, lambda v: vmax(v) + 0.0012, L)
-    out = [A, sa, B_, sb]
-    # the carrying strap round the chest, over the fins, a side-release buckle at the front left
-    ss = gm.Surf(gm.merge([gm.subset(ts.M, lambda i: True), A, B_]))
-    y = ytop - 0.2; strap, rows = tight_band(ss, lambda yy: (0.0, 0.0), [y - 0.0125, y, y + 0.0125], 60, 0.0012, 0.0028, 'fweb', MID)
-    out.append(strap); st = gm.Surf(strap); a = -0.55; d = np.array([math.sin(a), 0, -math.cos(a)]); h = st.hit(np.array([0, y, 0.0]) + d * 0.5, -d)
-    out.append(gm.panel(st, h[0], np.array([math.cos(a), 0, math.sin(a)]), np.array([0, 1.0, 0]), 0.046, 0.032, 0.0062, r=0.006, D=-d, mat='fbuckle', tag=MID, rigid=True, step=0.009, near=(0.0015,), edge=0.75))
+    # the heel strap: a rubber strap from a buckle on each side of the pocket, folded down over the foot opening
+    def on(s, v, up=0.0): return place(s * fin_halfwidth(v, L), v, fin_thick(s, v, L) + up)
+    sp = [on(-1.0, 0.03, 0.004), on(-0.93, 0.066, 0.006), on(-0.55, 0.098, 0.007), on(0, 0.108, 0.007), on(0.55, 0.098, 0.007), on(0.93, 0.066, 0.006), on(1.0, 0.03, 0.004)]
+    st = gm.tube(F.kit_curve(sp, 3), 0.0068, 8, 'finstrap', MID); st.W[:] = gm.limit2(ch[None])
+    out = [M, st]
+    for sgn in (-1, 1):  # the strap's buckles: a block on each side of the pocket, with the strap's free end
+        c = on(sgn * 1.0, 0.034, 0.002); p, T, N = frame(0.034); side = unit(np.array([sgn * cr, 0, 0]) + T * (sgn * srt))
+        bk = capped_tube([c - T * 0.016 + N * 0.004, c + T * 0.016 + N * 0.004], 0.0105, 8, 'fbuckle', ch, MID); out.append(bk)
+        out.append(capped_tube([c + T * 0.014 + N * 0.006, c + T * 0.04 + N * 0.003 + side * 0.004], 0.0058, 6, 'finstrap', ch, DET))
     return out
 
-def helmet_reach():
-    """The dive helmet's lowest point behind the neck (the fins must stay under it), from the file itself."""
-    if not os.path.exists(HELMET): return 1.46
-    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=HELMET); new = [o for o in bpy.data.objects if o not in before]
-    lo = 9.0
-    for o in new:
-        if o.type == 'MESH' and o.name.endswith('lod0'):
-            for v in o.data.vertices:
-                p = kit.G(o.matrix_world @ v.co)
-                if p[2] > 0.05: lo = min(lo, p[1])
-    for o in new: kit.remove(o)
-    log('dive helmet: lowest point behind the neck at y %.3f' % lo); return lo if lo < 9 else 1.46
+def fins_and_straps(ts, ytop):
+    """Two fins on the back side by side, heel ends up under the shoulder blades and 6 cm apart (the dive helmet's hose
+    comes down between them to its fitting on the spine), toed in so the blades overlap (the second
+    lies over the first where they overlap), held by two webbing straps round the body with a buckle each."""
+    L = FIN_L; y1 = ytop - L - 0.06; ys, zl = back_line(ts, ytop, y1); xp, xt = 0.085, -0.032
+    x0 = (xt - xp) / 2; rot = -math.asin((xp + xt) / L)            # fin A: heel at x -xp, tip at +xt
+    A = fin(ts, ys, zl, x0, rot, lambda v: 0.0, L)
+    # fin B is A mirrored; it rides over A where they overlap: A's height under B at each station, run-maxed and smoothed
+    vs = np.linspace(0, L, 47); lf = []
+    for v in vs:
+        ca = x0 - (v - L / 2) * math.sin(rot); hw = fin_halfwidth(v, L); lo, hi = abs(ca) - hw, hw - abs(ca); h = 0.0
+        if hi > lo:
+            for x in np.linspace(lo, hi, 9): h = max(h, fin_thick((x - ca) / hw, v, L) if abs(x - ca) <= hw else 0.0)
+            h += 0.0015
+        lf.append(h)
+    lf = np.array(lf); lf = np.array([lf[max(0, i - 3):i + 4].max() for i in range(len(lf))])
+    for _ in range(4): lf = np.maximum(lf, np.convolve(np.pad(lf, 2, mode='edge'), [0.1, 0.2, 0.4, 0.2, 0.1], 'valid'))
+    B_ = fin(ts, ys, zl, -x0, -rot, lambda v: float(np.interp(v, vs, lf)), L)
+    out = A + B_
+    ss = gm.Surf(gm.merge([gm.subset(ts.M, lambda i: True), A[0], B_[0]]))
+    for k, (y, a) in enumerate(((ytop - 0.14, -0.55), (ytop - 0.275, 0.5))):
+        strap, rows = tight_band(ss, lambda yy: (0.0, 0.0), [y - 0.0135, y, y + 0.0135], 60, 0.0012, 0.0028, 'fweb', MID if k else 0)
+        out.append(strap); st = gm.Surf(strap)
+        for ang, w in ((a, 0.046), (PI, 0.04)):   # a side-release buckle at the front, a slide on the back over the fins
+            d = np.array([math.sin(ang), 0, -math.cos(ang)]); h = st.hit(np.array([0, y, 0.0]) + d * 0.6, -d)
+            if h is None: continue
+            out.append(gm.panel(st, h[0], np.array([math.cos(ang), 0, math.sin(ang)]), np.array([0, 1.0, 0]), w, 0.034, 0.0062, r=0.006, D=-d, mat='fbuckle', tag=MID, rigid=True, step=0.009, near=(0.0015,), edge=0.75))
+    return out
+
 
 # ================================================================== materials
 def mulc(n, col, s): return n.mix(1.0, col, s, blend='MULTIPLY')
@@ -487,21 +540,21 @@ def suit_mat(n):
     gen = rid(n.noise(1.0, 3, 0.55, n.vmath('MULTIPLY', o, (13.0, 13.0, 22.0)), distortion=0.5))
     fold = n.math('ADD', n.math('ADD', n.math('MULTIPLY', fh, hz), n.math('MULTIPLY', fv, vt)), n.math('ADD', n.math('MULTIPLY', fd, dg), n.math('MULTIPLY', gen, 0.45)))
     ab = n.math('ABSOLUTE', seam)
-    tape = ss(n, ab, 0.0096, 0.0084); tedge = ss(n, n.math('ABSOLUTE', n.math('SUBTRACT', ab, 0.009)), 0.0008, 0.0002)
+    tape = ss(n, ab, 0.0128, 0.0116); tedge = ss(n, n.math('ABSOLUTE', n.math('SUBTRACT', ab, 0.0122)), 0.0009, 0.0002)
     groove = ss(n, ab, 0.0016, 0.0)
     dash = ss(n, n.math('SINE', n.math('MULTIPLY', al, 2 * PI / 0.0036)), -0.35, 0.45)
     stitch = n.math('MULTIPLY', ss(n, n.math('ABSOLUTE', n.math('SUBTRACT', ab, 0.0036)), 0.0008, 0.0003), dash)
     crinkle = n.noise(260, 3, 0.6)
-    h = n.math('ADD', fold, n.math('ADD', n.math('SUBTRACT', n.math('ADD', n.math('MULTIPLY', tape, 0.22), n.math('MULTIPLY', tedge, 0.3)), n.math('MULTIPLY', groove, 0.55)), n.math('SUBTRACT', n.math('MULTIPLY', crinkle, 0.12), n.math('MULTIPLY', stitch, 0.3))))
+    h = n.math('ADD', fold, n.math('ADD', n.math('SUBTRACT', n.math('ADD', n.math('MULTIPLY', tape, 0.42), n.math('MULTIPLY', tedge, 0.3)), n.math('MULTIPLY', groove, 0.55)), n.math('SUBTRACT', n.math('MULTIPLY', crinkle, 0.12), n.math('MULTIPLY', stitch, 0.3))))
     ao = n.ao(0.03, False, 16)
     shade = n.math('MULTIPLY', n.math('ADD', 0.5, n.math('MULTIPLY', ao, 0.5)), n.math('ADD', 0.86, n.math('MULTIPLY', fold, 0.22)))
     shade = n.math('MULTIPLY', shade, n.math('SUBTRACT', 1.0, n.math('ADD', n.math('MULTIPLY', groove, 0.35), n.math('MULTIPLY', stitch, 0.25))))
-    col = n.mix(n.math('MULTIPLY', tape, 0.6), kit.srgb(0x1f2124), kit.srgb(0x17181b)); col = mulc(n, col, shade)
+    col = n.mix(n.math('MULTIPLY', tape, 0.85), kit.srgb(0x1d1f22), kit.srgb(0x4c525a)); col = mulc(n, col, shade)
     worn = n.math('MULTIPLY', wear, n.ramp(n.noise(36, 4, 0.6), 0.0, 1.0, 0.4, 0.7)); col = n.mix(n.math('MULTIPLY', worn, 0.4), col, kit.srgb(0x3e4144))
     zz = n.sep(o)['Z']; crease = n.math('SUBTRACT', 1.0, ao)
     salt = n.math('MULTIPLY', n.ramp(n.noise(22, 5, 0.65), 0.0, 1.0, 0.6, 0.8), n.math('ADD', n.math('MULTIPLY', crease, 1.4), n.math('MULTIPLY', ss(n, zz, 0.55, 0.3), 0.5)))
     salt = n.math('MINIMUM', salt, 1.0); col = n.mix(n.math('MULTIPLY', salt, 0.2), col, kit.srgb(0x8d8b86))
-    rough = n.math('ADD', n.math('SUBTRACT', 0.6, n.math('MULTIPLY', tape, 0.14)), n.math('ADD', n.math('MULTIPLY', salt, 0.25), n.math('MULTIPLY', n.noise(30, 3), 0.08)))
+    rough = n.math('ADD', n.math('SUBTRACT', 0.62, n.math('MULTIPLY', tape, 0.34)), n.math('ADD', n.math('MULTIPLY', salt, 0.25), n.math('MULTIPLY', n.noise(30, 3), 0.08)))
     return dict(color=col, rough=rough, metal=0.0, normal=n.bump(h, 1.0, 0.003))
 
 def mats():
@@ -549,8 +602,8 @@ def mats():
     def lead(n):  # cast lead: dull blue-grey, dented, rubbed bright on the edges, white oxide in the low spots
         dent = n.voronoi(140, None, 'F1', 'Distance'); f = n.noise(60, 4, 0.6); edge = n.ramp(n.ao(0.004, True, 8), 1.0, 0.0, 0.3, 0.9); ao = n.ao(0.01, False, 8)
         oxide = n.math('MULTIPLY', n.ramp(n.noise(28, 4, 0.6), 0.0, 1.0, 0.55, 0.75), n.math('SUBTRACT', 1.3, ao))
-        col = n.mix(edge, n.mix(f, kit.srgb(0x55595e), kit.srgb(0x666a6f)), kit.srgb(0x9a9ea3)); col = n.mix(n.math('MINIMUM', oxide, 1.0), col, kit.srgb(0xa9aaa6))
-        return dict(color=col, rough=n.math('ADD', 0.5, n.math('MULTIPLY', oxide, 0.35)), metal=n.math('SUBTRACT', 0.75, n.math('MULTIPLY', n.math('MINIMUM', oxide, 1.0), 0.6)), normal=n.bump(n.math('ADD', n.math('MULTIPLY', dent, 0.5), n.math('MULTIPLY', f, 0.3)), 0.5, 0.001))
+        col = n.mix(edge, n.mix(f, kit.srgb(0x4b4f55), kit.srgb(0x5c6066)), kit.srgb(0x959aa0)); col = n.mix(n.math('MULTIPLY', n.math('MINIMUM', oxide, 1.0), 0.55), col, kit.srgb(0x9a9b97))
+        return dict(color=col, rough=n.math('ADD', 0.56, n.math('MULTIPLY', oxide, 0.3)), metal=n.math('SUBTRACT', 0.6, n.math('MULTIPLY', n.math('MINIMUM', oxide, 1.0), 0.5)), normal=n.bump(n.math('ADD', n.math('MULTIPLY', dent, 0.5), n.math('MULTIPLY', f, 0.3)), 0.5, 0.001))
     M['lead'] = kit.material('lead', lead)
     def steel(n):  # stainless: brushed, scratched, a little tea staining in the corners
         f = n.noise(400, 3); sc = n.ramp(n.noise(2200, 2, 0.4, n.vmath('MULTIPLY', n.coord('Object'), (1.0, 1.0, 9.0))), 0.0, 1.0, 0.6, 0.75); ao = n.ao(0.006, False, 8)
@@ -563,6 +616,23 @@ def mats():
         col = n.mix(mid, kit.srgb(0x18191b), n.mix(teeth, kit.srgb(0x4a3a1e), kit.srgb(0x9a7a3a)))
         return dict(color=col, rough=n.math('SUBTRACT', 0.7, n.math('MULTIPLY', mid, 0.38)), metal=n.math('MULTIPLY', mid, 0.9), normal=n.bump(n.math('ADD', n.math('MULTIPLY', teeth, 0.6), n.math('MULTIPLY', mid, 0.4)), 0.7, 0.0008))
     M['zip'] = kit.material('zip', zip_m)
+    def ziptape(n):  # the zip's rubber tape: black, ribbed across, a moulded edge bead
+        seam = gm.attr_node(n, 'seam'); al = gm.attr_node(n, 'along'); rib = ss(n, n.math('SINE', n.math('MULTIPLY', al, 2 * PI / 0.0052)), -0.2, 0.5); bead = ss(n, seam, 0.0032, 0.0012)
+        ao = n.ao(0.008, False, 8); col = mulc(n, n.mix(n.math('MULTIPLY', rib, 0.5), kit.srgb(0x26282b), kit.srgb(0x34373b)), n.math('ADD', 0.55, n.math('MULTIPLY', ao, 0.45)))
+        return dict(color=col, rough=n.math('SUBTRACT', 0.5, n.math('MULTIPLY', rib, 0.1)), metal=0.0, normal=n.bump(n.math('ADD', n.math('MULTIPLY', rib, 0.5), n.math('MULTIPLY', bead, 0.6)), 0.7, 0.0008))
+    M['ziptape'] = kit.material('ziptape', ziptape)
+    def flap(n):  # the zip's flap: the suit's cloth doubled, two stitch rows along each edge
+        seam = gm.attr_node(n, 'seam'); al = gm.attr_node(n, 'along'); dash = ss(n, n.math('SINE', n.math('MULTIPLY', al, 2 * PI / 0.0036)), -0.35, 0.45)
+        st = n.math('MULTIPLY', n.math('MAXIMUM', ss(n, n.math('ABSOLUTE', n.math('SUBTRACT', seam, 0.0035)), 0.0008, 0.0003), ss(n, n.math('ABSOLUTE', n.math('SUBTRACT', seam, 0.0075)), 0.0008, 0.0003)), dash)
+        ao = n.ao(0.012, False, 8); f = n.noise(260, 3, 0.6)
+        col = mulc(n, n.mix(f, kit.srgb(0x24262a), kit.srgb(0x2d3034)), n.math('ADD', 0.55, n.math('MULTIPLY', ao, 0.45))); col = n.mix(st, col, kit.srgb(0x0e0f11))
+        return dict(color=col, rough=0.58, metal=0.0, normal=n.bump(n.math('SUBTRACT', n.math('MULTIPLY', f, 0.15), n.math('MULTIPLY', st, 0.45)), 0.7, 0.0008))
+    M['flap'] = kit.material('flap', flap)
+    def brass(n):  # the zip's slider: cast brass, worn bright on the edges
+        f = n.noise(300, 3); edge = n.ramp(n.ao(0.003, True, 8), 1.0, 0.0, 0.3, 0.9); ao = n.ao(0.006, False, 8)
+        col = n.mix(n.math('MULTIPLY', edge, 0.6), n.mix(f, kit.srgb(0x8a6a2c), kit.srgb(0xa9843a)), kit.srgb(0xe2c479)); col = n.mix(n.math('MULTIPLY', n.math('SUBTRACT', 1.0, ao), 0.6), col, kit.srgb(0x3a2c14))
+        return dict(color=col, rough=n.math('ADD', 0.3, n.math('MULTIPLY', f, 0.12)), metal=1.0, normal=n.bump(f, 0.15, 0.0003))
+    M['brass'] = kit.material('brass', brass)
     def valve(n):  # black moulded plastic; knurled where the part is turned (along = metres round)
         seam = gm.attr_node(n, 'seam'); al = gm.attr_node(n, 'along'); kn = n.math('MULTIPLY', ss(n, seam, 0.0055, 0.007), ss(n, n.math('SINE', n.math('MULTIPLY', al, 2 * PI / 0.0024)), -0.3, 0.4))
         ao = n.ao(0.006, False, 8); col = mulc(n, n.mix(n.noise(200, 2), kit.srgb(0x141517), kit.srgb(0x1c1d20)), n.math('ADD', 0.55, n.math('MULTIPLY', ao, 0.45)))
@@ -621,9 +691,13 @@ def mats():
         col = n.mix(n.math('MULTIPLY', n.math('SUBTRACT', 1.0, ao), 0.5), col, kit.srgb(0x5a5856))
         return dict(color=col, rough=0.58, metal=0.0, normal=n.bump(n.math('ADD', n.math('MULTIPLY', f, 0.3), n.math('MULTIPLY', n.voronoi(700), 0.2)), 0.4, 0.0006))
     M['finpocket'] = kit.material('finpocket', finpocket)
+    def finhole(n):  # the dark inside of the foot opening and of the blade's vents
+        ao = n.ao(0.02, False, 8)
+        return dict(color=mulc(n, kit.srgb(0x060607), n.math('ADD', 0.4, n.math('MULTIPLY', ao, 0.6))), rough=0.9, metal=0.0, normal=None)
+    M['finhole'] = kit.material('finhole', finhole)
     return M
 
-VIEW = {'suit': (0.12, 0.12, 0.13), 'stripe': (0.2, 0.35, 0.7), 'latex': (0.6, 0.35, 0.1), 'lead': (0.4, 0.42, 0.45), 'steel': (0.7, 0.7, 0.72), 'chrome': (0.85, 0.85, 0.85),
+VIEW = {'finhole': (0.02, 0.02, 0.02), 'ziptape': (0.2, 0.2, 0.22), 'flap': (0.16, 0.17, 0.2), 'brass': (0.7, 0.55, 0.25), 'finpocket': (0.1, 0.1, 0.1), 'suit': (0.12, 0.12, 0.13), 'stripe': (0.2, 0.35, 0.7), 'latex': (0.6, 0.35, 0.1), 'lead': (0.4, 0.42, 0.45), 'steel': (0.7, 0.7, 0.72), 'chrome': (0.85, 0.85, 0.85),
         'fin': (0.2, 0.4, 0.75), 'zip': (0.55, 0.42, 0.2), 'kevlar': (0.25, 0.25, 0.26)}
 
 # ================================================================== build
@@ -637,18 +711,18 @@ def main():
     MT = mats()
     if PROBE:
         for k, m in MT.items(): m.diffuse_color = VIEW.get(k, (0.08, 0.08, 0.085)) + (1.0,)
-    ytop = min(1.44, helmet_reach() - 0.02)
+    ytop = 1.385   # the fins' heel ends: below the dive helmet's hose, whose bulkhead fitting sits between them (diver_helmet.py PAD_C)
     S, lp = base_suit(B)
     T = torso_only(S); ts = gm.Surf(T)
     parts = [S]
     parts += neck_parts(S, lp['neck'], B)
-    parts += zip_front(ts)
+    zp = zip_front(ts); parts += zp
     parts += valves(ts, gm.Surf(sleeve_of(S, 'L')))
     parts += pads_and_pocket(S)
     parts += arm_bands(S)
     belt = weight_belt(ts); parts += belt
-    bsurf = gm.Surf(gm.merge([T] + belt))
-    parts += fins_and_strap(bsurf, ytop)
+    bsurf = gm.Surf(gm.merge([T] + belt + zp))   # (the fins' straps pass over the zip and its flap)
+    parts += fins_and_straps(bsurf, ytop)
     parts += knife(S, B)
     for s in 'LR': parts += wrists(S, B, s) + boots(B, s)
     cnt = {}
@@ -675,7 +749,7 @@ def main():
                                                                               ('knife', (0.7, 0.45, -0.3), (0.13, 0.4, 0), 40), ('boot', (0.35, 0.25, -0.45), (0.092, 0.12, -0.05), 45)])
         return
     kit.unwrap(lo, angle=55, margin=0.0022, density={'suit': 0.85, 'kevlar': 1.2, 'neoprene': 1.0, 'latex': 1.2, 'stripe': 1.8, 'web': 1.2, 'fweb': 1.2, 'lead': 1.2, 'steel': 1.6, 'zip': 2.0, 'valve': 1.6,
-                                                         'chrome': 1.4, 'bootrub': 1.2, 'rubber': 0.8, 'nglove': 1.2, 'grip': 1.2, 'sheath': 1.3, 'kgrip': 1.4, 'fin': 1.0, 'finpocket': 0.9, 'finstrap': 0.8, 'rstrap': 1.0, 'fbuckle': 1.2})
+                                                         'chrome': 1.4, 'bootrub': 1.2, 'rubber': 0.8, 'nglove': 1.2, 'grip': 1.2, 'sheath': 1.3, 'kgrip': 1.4, 'fin': 1.2, 'finpocket': 0.9, 'finhole': 0.5, 'finstrap': 0.8, 'rstrap': 1.0, 'fbuckle': 1.2, 'ziptape': 1.5, 'flap': 1.3, 'brass': 1.6})
     os.makedirs(WORK, exist_ok=True)
     brig = kit.armature('rig_bake'); bp = gm.bake_pose(lo, brig)
     maps = kit.bake(lo, TEX, samples_ao=64, colorways={'extro': lambda: kit.set_nation('extro')})

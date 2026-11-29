@@ -145,18 +145,19 @@ function finish(A, skinned, oneGroup) {
 // slots carry its materials; the vertex colours are only used by baked crowds.
 // acc: the accessories worn, prop: the prop held (an item's optional part is left off under the accessories its GEAR_ITEMS
 // entry names in opt.drop, or while it holds a prop named in opt.props; opt.glass: the glass goes with it).
-// push: how far forward (m) the item's chest-weighted vertices move, by their chest weight (a hose's end over a vest).
+// push: how far forward (m) the item's chest-weighted vertices in front of the body move, by their chest weight (a hose's
+// end over a vest); pushB: the same backward for those behind the body (the dive helmet's hose fitting over a back plate).
 // lift: turn the item's hinged part (its '_visor' part and the glass) up about its GEAR_ITEMS lift axis (a raised shield).
 // tint: the dyed part's crowd tint flag (1 on baked crowd figures: the per-person colour dyes it).
-function addItem(A, it, L, nation, acc = [], push = 0, lift = false, tint = 0, prop = '') {
+function addItem(A, it, L, nation, acc = [], push = 0, lift = false, tint = 0, prop = '', pushB = 0) {
   const o = it.def.opt, lod = it.lods[clamp(L, 0, it.lods.length - 1)], drop = !!o && ((!!o.drop && o.drop.some((k) => acc.includes(k))) || (!!o.props && o.props.includes(prop))), lf = lift && it.def.lift;
   const ca = lf ? Math.cos(lf.a) : 1, sa = lf ? Math.sin(lf.a) : 0, oy = lf ? lf.o[1] : 0, oz = lf ? lf.o[2] : 0;
   ['shell', 'glass', 'opt', 'visor', 'tint'].forEach((part) => {
     const P = lod[part]; if (!P || (drop && (part === 'opt' || (part === 'glass' && o.glass)))) return; const S = A.s[part === 'glass' ? 'helglass' : part === 'tint' ? 'heltint' : 'hel'], base = S.p.length / 3, col = P.col[nation] || P.col[''];
     const turn = lf && (part === 'visor' || part === 'glass'), tf = part === 'tint' ? tint : 0;
     for (let i = 0; i < P.n; i++) {
-      const wc = push ? (P.si[i * 2] === CHEST ? 1 - P.sw[i] : 0) + (P.si[i * 2 + 1] === CHEST ? P.sw[i] : 0) : 0;
-      let y = P.pos[i * 3 + 1], z = P.pos[i * 3 + 2] - wc * push, ny = P.nrm[i * 3 + 1], nz = P.nrm[i * 3 + 2];
+      const wc = push || pushB ? (P.si[i * 2] === CHEST ? 1 - P.sw[i] : 0) + (P.si[i * 2 + 1] === CHEST ? P.sw[i] : 0) : 0;
+      let y = P.pos[i * 3 + 1], z = P.pos[i * 3 + 2] + wc * (P.pos[i * 3 + 2] > 0 ? pushB : -push), ny = P.nrm[i * 3 + 1], nz = P.nrm[i * 3 + 2];
       if (turn) { const dy = y - oy, dz = z - oz; y = oy + dy * ca - dz * sa; z = oz + dy * sa + dz * ca; const n1 = ny * ca - nz * sa; nz = ny * sa + nz * ca; ny = n1; }
       S.p.push(P.pos[i * 3], y, z); S.n.push(P.nrm[i * 3], ny, nz); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
       S.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); S.t.push(tf); S.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); S.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
@@ -523,7 +524,8 @@ function buildFigure(S) {
     { seg: lseg, c: top, tint: tintTop, us: 0.36 });
     // hand: skin or glove
     const gl = U.glove != null, hs = gl ? 'gear' : 'skin', hc = gl ? gearC(U.glove) : WHITE, ho = { c: hc, uv: gl ? undefined : SKINUV };
-    if (NEW && !UD.gloves) addPart(A, hs, s > 0 ? 'handR' : 'handL', PL, gl ? { c: hc, off: 0.0016, uvk: 6 } : {});
+    if (UD.gloves) { /* the uniform's file has the gloves: no hand is drawn (the code-built one used to show through them) */ }
+    else if (NEW) addPart(A, hs, s > 0 ? 'handR' : 'handL', PL, gl ? { c: hc, off: 0.0016, uvk: 6 } : {});
     else if (L >= 2) tube(A, hs, [R(0.9, 0.028, 0.032, LA, { x: ax }), R(0.84, 0.02, 0.04, HA, { x: ax }), R(0.74, 0.016, 0.04, HA, { x: ax }), R(0.7, 0.012, 0.03, HA, { x: ax })], { seg: 5, n: 2.6, ...ho, cap0: false });
     else {
       tube(A, hs, [R(0.905, 0.028, 0.032, LA, { x: ax }), R(0.868, 0.021, 0.029, [LA, HA, 0.6], { x: ax }), R(0.84, 0.018, 0.039, HA, { x: ax, z: -0.003 }), R(0.8, 0.0155, 0.0435, HA, { x: ax, z: -0.003 }), R(0.772, 0.0135, 0.042, HA, { x: ax, z: -0.002 })], { seg: fp ? 12 : 8, n: 2.8, ...ho, cap0: false });
@@ -635,7 +637,7 @@ function buildFigure(S) {
   const H = S.helmet, sideRim = (front, side, back) => (th) => { const a = Math.abs(th) / (PI / 2); return a < 1 ? lerp(front, side, sm(a)) : lerp(side, back, sm(a - 1)); };
   const hrows = L <= 0 ? 8 : L === 1 ? 5 : 3, hseg = L <= 0 ? 20 : L === 1 ? 12 : 8;
   const IT = itemFor(S);
-  if (IT) addItem(A, IT, PL, S.nation, S.acc, (IT.def.chestPush && IT.def.chestPush[V]) || 0, !!(IT.def.lift && IT.def.lift.props.includes(S.prop)), S.tintable ? 1 : 0, S.prop);
+  if (IT) addItem(A, IT, PL, S.nation, S.acc, (IT.def.chestPush && IT.def.chestPush[V]) || 0, !!(IT.def.lift && IT.def.lift.props.includes(S.prop)), S.tintable ? 1 : 0, S.prop, (IT.def.backPush && (UD.armour ? IT.def.backPush.armour : IT.def.backPush[V])) || 0);
   else if (NEW && H === 'combat') { const camo = U.cloth === 'camo'; combatHelmet(A, camo ? 'cloth' : 'gear', camo ? WHITE : C(helmetColor(S.nation, 'combat')), L); }
   else if (H === 'combat') {
     const camo = U.cloth === 'camo', hc = camo ? WHITE : C(helmetColor(S.nation, 'combat'));
