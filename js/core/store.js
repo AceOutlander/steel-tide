@@ -9,6 +9,7 @@
 import { STORE_CONFIG } from './storeconfig.js';
 import { save } from './save.js';
 import { devlock } from './devlock.js';
+import { rankOf } from './ranks.js';
 
 const SESSION_KEY = 'steelTide.session.v1';
 // Developer checks may point the game at a test backend (steelTide.devApi). Players cannot: it is read only on the local
@@ -35,9 +36,16 @@ export const store = {
     } catch { this.online = false; return { ok: false, error: 'offline', message: 'The server cannot be reached. Playing offline: your progress will sync later.' }; }
   },
   // battles finished but not yet confirmed by the server
-  pending() { return (save.data.econ.queue || []).filter((b) => !b.synced && b.played).reduce((s, b) => s + b.ships + b.aircraft + Math.min(b.infantry, 1000) + b.participation + b.win, 0); },
-  // take the server's word for the wallet
-  adopt(me) { if (!me) return; this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = me.owned.slice(); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email; save.write(); this.onChange && this.onChange(); },
+  // (with the rank's Credits bonus and any rank rewards those battles paid here: the server works both out again itself)
+  pending() { return (save.data.econ.queue || []).filter((b) => !b.synced && b.played).reduce((s, b) => s + b.ships + b.aircraft + Math.min(b.infantry, 1000) + b.participation + b.win + (b.bonus || 0) + (b.rankCredits || 0), 0); },
+  pendingXp() { return (save.data.econ.queue || []).filter((b) => !b.synced && b.played).reduce((s, b) => s + ((b.xp && b.xp.total) || 0), 0); },
+  // take the server's word for the wallet, and for rank XP once the server keeps it (me.xp). Rank rewards are then the
+  // server's to pay, so the local "paid up to" mark just follows the rank.
+  adopt(me) {
+    if (!me) return; this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = me.owned.slice(); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email;
+    if (Number.isFinite(me.xp)) { e.xp = Math.max(0, Math.floor(me.xp)) + this.pendingXp(); e.rankPaid = rankOf(e.xp); }
+    save.write(); this.onChange && this.onChange();
+  },
   forget() { try { if (site()) site().clear(); localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } this.me = null; delete save.data.econ.account; save.write(); this.onChange && this.onChange(); },
 
   requestCode(email) { return this.call('/auth/request', { email }); },

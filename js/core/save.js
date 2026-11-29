@@ -8,7 +8,8 @@ const defaults = () => ({
   last: { nation: 'aethia', unit: 'patrol' },
   stats: { kills: {}, sinkings: 0, aircraft: 0, battlesWon: 0, battlesLost: 0, deaths: 0 },
   // Credits and what they bought. Local until accounts exist; js/core/economy.js is the only code that changes it.
-  econ: { credits: 0, battles: 0, queue: [], owned: [], equip: { aethia: {}, extro: {} } },
+  // xp: total rank XP (the rank is worked out from it, js/core/ranks.js); rankPaid: the highest rank whose reward is paid.
+  econ: { credits: 0, battles: 0, queue: [], owned: [], equip: { aethia: {}, extro: {} }, xp: 0, rankPaid: 1 },
 });
 
 export const save = {
@@ -18,11 +19,14 @@ export const save = {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const d = JSON.parse(raw), def = defaults();
+        // a save from before ranks has no XP: its service record is counted once (econ.adoptServiceRecord)
+        if (d && d.v === 1) this.legacyXp = !(d.econ && typeof d.econ.xp === 'number');
         if (d && d.v === 1) this.data = { v: 1, settings: { ...def.settings, ...d.settings }, last: { ...def.last, ...d.last }, stats: { ...def.stats, ...d.stats }, econ: { ...def.econ, ...(d.econ || {}), equip: { aethia: {}, extro: {}, ...((d.econ || {}).equip || {}) } } };
       }
     } catch { /* private mode or corrupt save: start fresh */ }
     return this.data;
   },
+  legacyXp: false,
   frozen: false, // set just before the page reloads for a change of account: nothing more is written from this session
   write() { if (this.frozen) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ } },
   get settings() { return this.data.settings; },
