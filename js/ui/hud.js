@@ -8,6 +8,9 @@ import { NATIONS, WEAPONS, UNITS, MAP, otherNation } from '../core/config.js';
 import { V3, clamp, el, KTS } from '../core/util.js';
 import { audio } from '../audio/audio.js';
 import { econ, fmtCredits, PAY, CREDIT } from '../core/economy.js';
+import { ranks, progress, fmtXp, playerIdentity } from '../core/ranks.js';
+import { rankRewards } from '../core/cosmetics.js';
+import { rankBadgeUrl, nameTag } from './insignia.js';
 
 const _v = new V3();
 const PAL = { ally: '#5fe07a', foe: '#ff4a3d' }, PAL_CB = { ally: '#4da3ff', foe: '#ff9a2e' }, RANGES = [1000, 3000, 7000, 15000];
@@ -42,21 +45,27 @@ export const hud = {
       <div id="h-radar" class="hud-box"><canvas width="256" height="256"></canvas><div class="lbl" id="h-rlbl"></div><div class="legend" id="h-rleg" hidden></div></div>
       <div id="h-status" class="hud-box"><div class="cl" id="h-cl"></div><div class="nm" id="h-nm"></div><div class="bar"><i id="h-hp"></i></div><div class="grid2" id="h-grid"></div></div>
       <div class="thr" id="h-thr"><i></i><b></b></div>
-      <div id="h-weap" class="hud-box"></div><div id="h-econ" class="hud-box"></div><div id="h-pops"></div>
+      <div id="h-weap" class="hud-box"></div><div id="h-econ" class="hud-box"><div id="h-rank"><img id="h-rkb" class="badge" alt="" draggable="false"><div class="rk"><div class="rkn"><b id="h-rkn"></b><span id="h-rkx"></span></div><i><u id="h-rkf"></u></i></div></div><div id="h-wallet"></div></div><div id="h-pops"></div>
+      <div id="h-promo" hidden><img class="pb" alt="" draggable="false"><div class="pt"><b class="p1">PROMOTED!</b><b class="p2"></b><span class="p3"></span></div></div>
       <div id="h-cross" class="r"><i class="l t"></i><i class="l b"></i><i class="l lf"></i><i class="l rt"></i><i class="ring"></i><i class="dot"></i></div><div id="h-rinfo"></div><div id="h-hitx" hidden></div><div id="h-dmg" hidden></div><div id="h-dirs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div id="h-lead" class="mark" hidden><i></i><span></span></div><div id="h-fall0" class="mark fall" hidden><span></span></div><div id="h-fall1" class="mark fall" hidden><span></span></div><div id="h-fall2" class="mark fall" hidden><span></span></div>
       <div id="h-nose" class="mark" hidden><i></i></div><div id="h-fpm" class="mark" hidden><i></i></div><div id="h-lock" class="mark" hidden><i></i><span></span></div><div id="h-aimtg" class="mark" hidden><i></i><b><u></u></b><span></span></div><div id="h-bomb" class="mark" hidden><i></i></div><div id="h-rearm" class="mark" hidden><i></i><span></span></div>
       <div id="h-stick" hidden><i></i></div>
       <div id="h-warn"></div><div id="h-prompt" hidden></div><div id="h-msg" hidden></div><div id="h-hint"></div>
       <div id="h-map" hidden><div class="mapwrap"><canvas width="640" height="640"></canvas><div class="scoreboard" id="h-sb"></div></div></div>`;
-    for (const id of ['vig', 'black', 'scope', 'scopetxt', 'feed', 'score', 'radar', 'rlbl', 'rleg', 'status', 'cl', 'nm', 'hp', 'grid', 'thr', 'weap', 'econ', 'pops', 'cross', 'rinfo', 'hitx', 'dmg', 'dirs', 'lead', 'fall0', 'fall1', 'fall2', 'nose', 'fpm', 'lock', 'aimtg', 'bomb', 'rearm', 'stick', 'warn', 'prompt', 'msg', 'hint', 'map', 'sb']) E[id] = el('h-' + id);
+    for (const id of ['vig', 'black', 'scope', 'scopetxt', 'feed', 'score', 'radar', 'rlbl', 'rleg', 'status', 'cl', 'nm', 'hp', 'grid', 'thr', 'weap', 'econ', 'rank', 'rkb', 'rkn', 'rkx', 'rkf', 'wallet', 'promo', 'pops', 'cross', 'rinfo', 'hitx', 'dmg', 'dirs', 'lead', 'fall0', 'fall1', 'fall2', 'nose', 'fpm', 'lock', 'aimtg', 'bomb', 'rearm', 'stick', 'warn', 'prompt', 'msg', 'hint', 'map', 'sb']) E[id] = el('h-' + id);
     rctx = E.radar.querySelector('canvas').getContext('2d'); mctx = E.map.querySelector('canvas').getContext('2d');
     world.onFeed = (text, cls) => this.feed(text, cls);
   },
   on: false, // is the HUD on screen? Only js/main.js syncHud() decides
   show(on) { this.on = on; root.hidden = !on; if (root && E.cross) { this._unit = null; clearTimeout(this._mt); if (!on) E.msg.hidden = true; } },
+  // text: a string, or a list of parts: strings and names. A name is { name, rank, sub, rankName } (what playerIdentity()
+  // returns) and is drawn with its rank badge and name plate; everything else is plain text, never HTML.
   feed(text, cls) {
-    const d = document.createElement('div'); d.className = cls || ''; d.textContent = text; E.feed.appendChild(d);
+    const d = document.createElement('div'); d.className = cls || '';
+    if (Array.isArray(text)) for (const p of text) d.appendChild(p && typeof p === 'object' ? nameTag(p.name, p) : document.createTextNode(String(p)));
+    else d.textContent = text;
+    E.feed.appendChild(d);
     while (E.feed.children.length > 7) E.feed.removeChild(E.feed.firstChild);
     setTimeout(() => { d.style.transition = 'opacity .6s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 700); }, 7000);
   },
@@ -105,6 +114,7 @@ export const hud = {
     E.scope.hidden = !player.scopeView;
     u.hitFlash = Math.max(0, (u.hitFlash || 0) - dt * 1.5); E.vig.style.opacity = Math.min(0.8, u.hitFlash + (u.hp < u.maxHp * 0.25 ? 0.25 : 0));
     E.black.style.opacity = jet && u.alive ? clamp((u.gSmooth - 6.5) / 3, 0, 0.92) : 0;
+    this.rankBar(dt);
     E.prompt.hidden = !player.prompt; if (player.prompt && E.prompt._t !== player.prompt) { E.prompt.innerHTML = player.prompt; E.prompt._t = player.prompt; }
     if (input.tap('radarIn')) this.radarZoom(veh, -1); else if (input.tap('radarOut')) this.radarZoom(veh, 1);
     this.pal();
@@ -143,7 +153,11 @@ export const hud = {
     if (veh.mounts) { const auto = {}; for (const m of veh.mounts) if (!keys.includes(m.key)) auto[m.key] = (auto[m.key] || 0) + 1; for (const k in auto) { const left = veh.mounts.reduce((a, m) => a + (m.key === k ? m.rounds() : 0), 0); wh += `<div class="wp auto"><span>${auto[k]}× ${WEAPONS[k].name}</span><span class="am">${left <= 0 ? 'EMPTY' : left === Infinity ? 'crew' : 'crew · ' + left.toLocaleString('en-US')}${filling && filling.includes(k) ? '\u00A0▲' : ''}</span></div>`; } }
     if (u.gun) wh = `<div class="wp on"><span>${u.gun.def.name}</span><span class="am">manned</span></div>`;
     if (!wh) wh = '<div class="wp auto"><span>No weapons</span><span></span></div>';
-    if (E.weap._h !== wh) { E.weap.innerHTML = wh; E.weap._h = wh; }
+    if (E.weap._h !== wh) {
+      E.weap.innerHTML = wh; E.weap._h = wh;
+      // the Credits and rank box sits just above the weapons box, however many rows that has (never lower than 12.5em)
+      const fs = parseFloat(getComputedStyle(root).fontSize) || 16; E.econ.style.bottom = Math.max(12.5, (E.weap.offsetHeight / fs + 1.9) / 0.82).toFixed(2) + 'em';
+    }
     // warnings
     const w = [];
     if (veh.incoming > 0) w.push(['MISSILE', '']); else if (veh.lockedBy > world.t) w.push(['RADAR LOCK', 'amber']);
@@ -158,7 +172,7 @@ export const hud = {
     // Credits: the wallet, and how much of this battle's infantry pay is used (grey when the limit is reached)
     { const inf = econ.b ? econ.b.infantry : 0, full = inf >= PAY.infantryCap;
       const eh = `<div class="cr">${CREDIT} ${Math.round(econ.credits).toLocaleString('en-US')}</div><div class="inf${full ? ' full' : ''}"><span>Infantry pay: ${fmtCredits(inf)} / ${fmtCredits(PAY.infantryCap)}</span><i><u style="width:${Math.min(100, (inf / PAY.infantryCap) * 100)}%"></u></i></div>`;
-      if (E.econ._h !== eh) { E.econ.innerHTML = eh; E.econ._h = eh; } }
+      if (E.wallet._h !== eh) { E.wallet.innerHTML = eh; E.wallet._h = eh; } }
     if (E.hint._t !== player.hint) { E.hint.textContent = player.hint; E.hint._t = player.hint; }
     if (player.scopeView) E.scopetxt.textContent = `PERISCOPE  ${hdgOf(player.yaw)}°  x${(1 + player.zoom * 3).toFixed(1)}`;
     // score bar: your side on the left, the goal in the middle, the enemy on the right. Kills and carrier health are labelled.
@@ -176,9 +190,31 @@ export const hud = {
     racc += step; if (racc > 0.18) { racc = 0; this.radar(veh); if (!E.map.hidden) this.bigMap(veh); }
   },
 
-  // "+800" style popup beside the reticle when a kill pays
-  pop(text) {
-    const d = document.createElement('div'); d.textContent = text; E.pops.appendChild(d);
+  // The rank bar (in the Credits box): badge, rank name, a thin bar to the next rank. The number runs up to the real XP
+  // over about a second after each award, and the badge changes as the count passes a threshold.
+  rankBar(dt) {
+    const xp = ranks.xp; let s = this._xpShown;
+    if (s === undefined || s > xp || !(dt > 0)) s = xp; else if (s < xp) s = Math.min(xp, s + Math.max(1, (xp - s) * Math.min(1, dt * 5)));
+    this._xpShown = s; const n = Math.floor(s); if (n === this._xpDrawn) return; this._xpDrawn = n;
+    const p = progress(n);
+    if (E.rkb._n !== p.rank.n) { E.rkb._n = p.rank.n; E.rkb.src = rankBadgeUrl(p.rank.n, E.rkb.offsetWidth <= 28); E.rkb.alt = p.rank.name; E.rkn.textContent = p.rank.name; }
+    E.rkx.textContent = p.next ? `${fmtXp(n)} / ${fmtXp(p.next.xp)} XP` : `${fmtXp(n)} XP`;
+    E.rkf.style.width = (p.frac * 100).toFixed(1) + '%';
+  },
+  // "PROMOTED!": a banner for about three seconds, one rank at a time (two ranks reached at once are shown one after the
+  // other). It takes no input and stops nothing. The fanfare waits for the end-of-battle tune if the battle just ended.
+  promote(r) { (this._pq || (this._pq = [])).push(r); if (!this._pOn) this.promoNext(); },
+  promoNext() {
+    const r = this._pq && this._pq.shift(); if (!r) { this._pOn = false; E.promo.hidden = true; root.classList.remove('promo'); return; }
+    this._pOn = true; const img = E.promo.firstChild, t = E.promo.lastChild.children;
+    img.src = rankBadgeUrl(r.n, false); img.alt = r.name; t[1].textContent = r.name; t[2].textContent = rankRewards(r.n).join('  ·  ');
+    E.promo.hidden = false; E.promo.classList.remove('out'); root.classList.add('promo');
+    audio.play('promoted', { at: world.over ? 1.8 : 0 });
+    clearTimeout(this._pt); this._pt = setTimeout(() => { E.promo.classList.add('out'); this._pt = setTimeout(() => this.promoNext(), 320); }, 3000);
+  },
+  // "+800" style popup beside the reticle when a kill pays (cls 'xp': the rank XP that came with it)
+  pop(text, cls) {
+    const d = document.createElement('div'); d.textContent = text; if (cls) d.className = cls; E.pops.appendChild(d);
     while (E.pops.children.length > 4) E.pops.removeChild(E.pops.firstChild);
     setTimeout(() => d.remove(), 1900);
   },
@@ -313,7 +349,8 @@ export const hud = {
     c.fillStyle = '#fff'; c.font = '11px sans-serif'; for (const n of ['aethia', 'extro']) { const cv = world.carriers[n]; if (cv && cv.alive && (n === u.nation || cv.seen)) c.fillText(cv.name, tx(cv.pos.x) + 10, tx(cv.pos.z) + 4); }
     const st = save.stats, me = u.nation, en = otherNation(me), count = (n, f) => world.units.filter((x) => x.alive && x.nation === n && f(x)).length;
     const L = world.losses, lossRow = (label, key) => `<div class="stat"><span>${label}</span><span>${L[me][key]} / ${L[en][key]}</span></div>`;
-    E.sb.innerHTML = `<h3>Battle</h3>
+    const me_ = playerIdentity();
+    E.sb.innerHTML = `<div class="sbme">${nameTag(me_.name, me_).outerHTML}<span>${me_.rankName} · ${NATIONS[me].name}</span></div><h3>Battle</h3>
       <div class="stat"><span>Kills: ${NATIONS[me].name} / ${NATIONS[en].name}</span><span>${world.kills[me]} / ${world.kills[en]}</span></div>
       <h3 style="margin-top:1.2em">Losses: ours / theirs</h3>
       ${lossRow('Ships', 'ships')}${lossRow('Submarines', 'subs')}${lossRow('Aircraft', 'aircraft')}${lossRow('Marines', 'men')}

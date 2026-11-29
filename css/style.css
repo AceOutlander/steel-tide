@@ -220,3 +220,49 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .field input { padding: .6em .7em; font: inherit; font-size: 1.15em; letter-spacing: .04em; text-transform: none; color: #e8f1f7; background: #10273a; border: 1px solid var(--line); border-radius: .3em; }
 
 .lockic { vertical-align: -1px; opacity: .85; color: #ffcf4a; }
+
+/* ---- ranks: the bar in the Credits box, the XP popup, the PROMOTED banner ---- */
+#h-rank { display: flex; align-items: center; gap: .6em; margin-bottom: .45em; padding-bottom: .45em; border-bottom: 1px solid rgba(160, 200, 230, .14); }
+#h-rank .badge { width: 2.5em; height: 2.5em; vertical-align: 0; }
+#h-rank .rk { flex: 1; min-width: 0; }
+#h-rank .rkn { display: flex; justify-content: space-between; align-items: baseline; gap: .8em; white-space: nowrap; }
+#h-rank .rkn b { font-size: .9em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+#h-rank .rkn span { color: var(--dim); font-size: .8em; font-variant-numeric: tabular-nums; }
+#h-rank i { display: block; height: .3em; margin-top: .3em; background: rgba(255, 255, 255, .12); border-radius: .15em; overflow: hidden; }
+#h-rank u { display: block; height: 100%; background: #6fc3ff; }
+#h-pops .xp { color: #9fd6ff; font-size: .85em; }
+#h-promo { position: absolute; left: 50%; top: 5.4em; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4em; padding: .9em 2.4em .9em 1.5em; border: 1px solid #c9a94a; border-radius: .6em; background: linear-gradient(180deg, rgba(40, 32, 10, .93), rgba(8, 20, 31, .93)); box-shadow: 0 0 2.4em rgba(255, 207, 74, .3), 0 .6em 2em rgba(0, 0, 0, .55); white-space: nowrap; animation: promoin .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+#h-promo.out { animation: promoout .3s ease-in both; }
+#h-promo .pb { width: 7.5em; height: 7.5em; flex: none; filter: drop-shadow(0 .2em .6em rgba(0, 0, 0, .6)); }
+#h-promo .pt { display: flex; flex-direction: column; gap: .2em; }
+#h-promo .p1 { font-size: 2.3em; font-weight: 800; letter-spacing: .22em; color: #ffe07a; text-shadow: 0 .08em .4em rgba(0, 0, 0, .8), 0 0 .6em rgba(255, 207, 74, .5); }
+#h-promo .p2 { font-size: 1.45em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+#h-promo .p3 { color: #ffe9a8; letter-spacing: .06em; }
+@keyframes promoin { from { opacity: 0; transform: translateX(-50%) scale(.7); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes promoout { to { opacity: 0; transform: translateX(-50%) translateY(-1em); } }
+#hud.promo #h-warn { top: max(22%, 16em); } #hud.promo #h-msg { top: max(32%, 10em); } /* warnings and the big message move below the banner while it is up */
+@media (prefers-reduced-motion: reduce) { #h-promo { animation: none; } #h-promo.out { animation: none; opacity: 0; } }
+.sbme { display: flex; align-items: center; gap: .8em; margin: 0 0 1em; padding-bottom: .7em; border-bottom: 1px solid var(--line); font-size: 1.1em; } .sbme > span:last-child { color: var(--dim); font-size: .8em; letter-spacing: .08em; text-transform: uppercase; }
+
+/* ---- ranks in the menus: the title button, the rank page, the results screen, locked looks ---- */
+.rankchip { display: flex; align-items: center; gap: .7em; width: 100%; margin: .2em 0 .5em; padding: .45em .8em; border: 1px solid var(--line); border-radius: .35em; background: rgba(20, 44, 64, .7); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rankchip:hover { background: rgba(40, 80, 112, .9); border-color: #8fc4ee; }
+.rankchip > span { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .1em .8em; }
+.rankchip b { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; } .rankchip small { color: var(--dim); font-size: .78em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rankchip i, .rkhead i, .xpanim i { grid-column: 1 / -1; display: block; height: .32em; margin-top: .3em; background: rgba(255, 255, 255, .12); border-radius: .16em; overflow: hidden; }
+.rankchip u, .rkhead u, .xpanim u { display: block; height: 100%; background: #6fc3ff; }
+.rkhead { display: flex; align-items: center; gap: 1.2em; margin-bottom: 1em; } .rkhead > div { flex: 1; display: flex; flex-direction: column; gap: .25em; }
+.rkhead b { font-size: 1.5em; letter-spacing: .1em; text-transform: uppercase; } .rkhead span { color: var(--dim); font-variant-numeric: tabular-nums; } .rkhead i { height: .5em; margin-top: .35em; }
+.ladder { display: flex; flex-direction: column; gap: .25em; margin: .8em 0; }
+.lrow { display: grid; grid-template-columns: 2.4em 17em 1fr 9.5em; align-items: center; gap: 1em; padding: .18em .8em; border: 1px solid rgba(160, 200, 230, .14); border-radius: .35em; background: rgba(20, 44, 64, .45); }
+.lrow .ln { white-space: nowrap; } .lrow .ln b { letter-spacing: .06em; } .lrow .ln small { margin-left: .9em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.lrow .lr { color: #ffe9a8; font-size: .92em; line-height: 1.4; white-space: nowrap; } .lrow .ls { text-align: right; color: var(--dim); font-size: .8em; letter-spacing: .08em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.lrow.todo .badge { filter: grayscale(.9) brightness(.7); } .lrow.todo .ln b { color: var(--dim); } .lrow.todo .lr { color: #b9b08f; }
+.lrow.done .ls { color: var(--good); } .lrow.here { border-color: #ffcf4a; background: rgba(70, 56, 14, .45); } .lrow.here .ls { color: #ffe07a; font-weight: 700; }
+.xpanim { display: flex; align-items: center; gap: 1em; margin-top: .9em; padding: .6em .8em; border: 1px solid var(--line); border-radius: .4em; background: rgba(20, 44, 64, .5); cursor: pointer; }
+.xpanim > div { flex: 1; display: flex; flex-direction: column; gap: .2em; } .xpanim b { letter-spacing: .1em; text-transform: uppercase; } .xpanim span { color: var(--dim); font-size: .85em; font-variant-numeric: tabular-nums; } .xpanim i { height: .5em; margin-top: .1em; }
+.prows { display: flex; flex-direction: column; gap: .4em; margin-top: .5em; }
+.prow { display: flex; align-items: center; gap: 1em; padding: .5em .8em; border: 1px solid #c9a94a; border-radius: .4em; background: linear-gradient(90deg, rgba(70, 56, 14, .6), rgba(20, 44, 64, .4)); animation: prowin .35s ease-out both; }
+.prow > div { display: flex; flex-direction: column; gap: .15em; } .prow b { color: #ffe07a; letter-spacing: .1em; text-transform: uppercase; } .prow span { color: #ffe9a8; font-size: .9em; }
+@keyframes prowin { from { opacity: 0; transform: translateY(.5em); } }
+@media (prefers-reduced-motion: reduce) { .prow { animation: none; } }

@@ -18,7 +18,7 @@ const SOUND_SPEED = 343;             // m/s: a far gun is seen before it is hear
 // Two buses: everything that belongs to the battle goes through battleBus, which is faded to silence whenever a menu is
 // open; interface sounds and the showroom ambience go through uiBus and are never affected by it.
 let battleBus = null, uiBus = null, scene = 'menu', amb = null, ambTimer = 0;
-const UI_SOUNDS = new Set(['click', 'hover']);
+const UI_SOUNDS = new Set(['click', 'hover', 'promoted']);
 let white = null, brown = null;
 let sfxVol = 0.8, musicVol = 0.5;
 let underwater = false;
@@ -278,6 +278,17 @@ const SOUNDS = {
       tn(o, t + i * 0.16, { w: 'triangle', f0: mtof(n[i]) * p, g: 0.2, a: 0.01, d: i === 3 ? 0.9 : 0.3 });
       tn(o, t + i * 0.16, { w: 'sawtooth', f0: mtof(n[i] - 12) * p, g: 0.05, a: 0.01, d: i === 3 ? 0.9 : 0.3 });
     }
+  }],
+  // a rank is reached: a short brass call rising to a held chord
+  promoted: [1, 2.1, (o, t, p) => {
+    const call = [[67, 0, 0.13], [72, 0.14, 0.13], [76, 0.28, 0.13], [79, 0.42, 0.24], [76, 0.7, 0.11], [84, 0.84, 1.05]];
+    for (const [n, at, d] of call) {
+      tn(o, t + at, { w: 'sawtooth', f0: mtof(n) * p, g: 0.07, a: 0.012, d: d + 0.08 });
+      tn(o, t + at, { w: 'triangle', f0: mtof(n) * p, g: 0.2, a: 0.01, d: d + 0.1 });
+      tn(o, t + at, { w: 'triangle', f0: mtof(n - 12) * p, g: 0.09, a: 0.01, d: d + 0.1 });
+    }
+    for (const n of [72, 76, 79]) tn(o, t + 0.84, { w: 'triangle', f0: mtof(n) * p, g: 0.07, a: 0.02, d: 1.05 });
+    nz(o, t + 0.84, { ft: 'highpass', f0: 5200, g: 0.05, a: 0.004, d: 0.5 });
   }],
   lose: [1, 1.8, (o, t, p) => {
     const n = [67, 63, 60, 55];

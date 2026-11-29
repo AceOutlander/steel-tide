@@ -8,6 +8,7 @@ import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { UNITS, WEAPONS, NATIONS, MAP, REARM } from '../core/config.js';
 import { save } from '../core/save.js';
+import { playerIdentity } from '../core/ranks.js';
 import { V3, clamp, damp, rand, wrapPi, approach, yawToDir, T } from '../core/util.js';
 import { Mount, weapons } from './weapons.js';
 import { setAlert } from '../units/v2/sdinterior.js';
@@ -102,7 +103,13 @@ export class Unit {
     const verb = this.kind === 'ship' || this.kind === 'sub' ? 'sunk' : this.kind === 'soldier' ? (by ? 'killed' : 'lost') : by ? 'shot down' : 'crashed';
     const mine = by && by.isPlayer, cls = this.isPlayer ? 'bad' : mine ? 'mine' : this.nation === world.playerNation ? 'loss' : 'win';
     const pay = world.onPay ? world.onPay(this, by) : null; // Credits for the player's own kills and assists
-    world.say(pay && pay.mine ? `${this.label} ${verb}: ${pay.text}` : `${this.label} ${verb}${by ? ' by ' + by.label : ''}${pay ? `. Assist: ${pay.text}` : ''}`, pay ? 'mine' : cls);
+    // The player is the one named person in the feed (rank badge and name plate, js/core/ranks.js playerIdentity). Crews
+    // worked by the computer are named by their unit, with no badge: a ship or an aircraft holds no rank.
+    const me = playerIdentity(), my = this.isPlayer ? `${this.def.label}${this.name ? ' ' + this.name : ''}` : '';
+    world.say(pay && pay.mine ? [`${this.label} ${verb} by `, me, `: ${pay.text}`]
+      : this.isPlayer ? [me, ` (${my}) ${verb}${by ? ' by ' + by.label : ''}`]
+        : pay ? [`${this.label} ${verb}${by ? ' by ' + by.label : ''}. Assist, `, me, `: ${pay.text}`]
+          : `${this.label} ${verb}${by ? ' by ' + by.label : ''}`, pay ? 'mine' : cls);
     if (by) { by.kills++; world.score[by.nation] += this.def.score; if (mine) save.addKill(this.type, this.kind); }
     world.tally(this, by);
     world.onKill && world.onKill(this, by);

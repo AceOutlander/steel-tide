@@ -15,6 +15,7 @@ import { player } from './sim/player.js';
 import { crew } from './sim/crewpick.js';
 import { wrecks } from './sim/wreck.js';
 import { econ, fmtCredits, PAY } from './core/economy.js';
+import { ranks, fmtXp } from './core/ranks.js';
 import { applyPaint } from './gfx/paint.js';
 import { store } from './core/store.js';
 import { cosmetics } from './core/cosmetics.js';
@@ -61,6 +62,13 @@ export const app = {
           return null;
         };
         econ.onPop = (t) => hud.pop(t);
+        // rank XP: a small "+XP" beside the Credits popup, and the PROMOTED banner for each rank reached in a battle
+        econ.onXp = (n) => { if (hud.on) hud.pop(`+${fmtXp(n)} XP`, 'xp'); };
+        econ.onPromote = (r) => { if (hud.on) hud.promote(r); };
+        { // a save from before ranks: its service record is counted as XP, once
+          const old = econ.adoptServiceRecord();
+          if (old && old.xp > 0) setTimeout(() => menus.notice(`Ranks have arrived. Your service record counts for ${fmtXp(old.xp)} XP: you start as ${ranks.info.name}.`), 600);
+        }
         econ.onCap = () => { world.say(`Infantry pay limit reached (${fmtCredits(PAY.infantryCap)} this battle). Ships and aircraft still pay full. Go after bigger targets!`, 'info'); };
         world.onKill = (u, by) => { battle.onKill(u, by); if (by && by.isPlayer) world.playerKills = (world.playerKills || 0) + 1; if (u.isPlayer || (player.soldier === u && player.unit && player.unit.pilot === u)) {
             // lost the submarine while its ship is still afloat: back aboard the ship instead of the redeploy screen

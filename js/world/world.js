@@ -116,7 +116,8 @@ export const world = {
   remove(u) { const i = this.units.indexOf(u); if (i >= 0) this.units.splice(i, 1); if (u.root && u.root.parent === gfx.scene) gfx.scene.remove(u.root); u.gone = true; },
   clear() { for (const u of [...this.units]) { if (u.dispose) u.dispose(); this.remove(u); } this.units.length = 0; this.lost.length = 0; for (const n of ['aethia', 'extro']) { this.kills[n] = 0; const l = this.losses[n]; l.ships = l.subs = l.aircraft = l.men = 0; } this.hurts.length = 0; this.falls.length = 0; this.hits.t = -9; this.carriers = {}; this.over = null; this.score = { aethia: 0, extro: 0 }; this.feed.length = 0; this.player = null; },
 
-  say(text, cls = '') { this.feed.push({ text, cls, t: this.t }); if (this.feed.length > 40) this.feed.shift(); this.onFeed && this.onFeed(text, cls); },
+  // text: a string, or a list of parts where a name is an object ({ name, rank, sub }, see hud.feed). The log keeps plain words.
+  say(text, cls = '') { const plain = Array.isArray(text) ? text.map((p) => (p && typeof p === 'object' ? p.name : p)).join('') : text; this.feed.push({ text: plain, cls, t: this.t }); if (this.feed.length > 40) this.feed.shift(); this.onFeed && this.onFeed(text, cls); },
 
   // --- detection: enemy units a side currently holds on radar / sonar / in sight -------------------------------------
   _detT: 0,
