@@ -170,10 +170,10 @@ const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) 
 // (the camouflage cloth), with their camouflage coordinates (cu). armsOnly: the first-person arms (only triangles whose three
 // vertices hang mainly on an arm or hand bone: sleeves, cuffs, gloves).
 const uniformFor = (S) => (people.ready ? gear.get('uniform.' + S.ukey) : null);
-function addUniform(A, it, L, nation, armsOnly) {
-  const lod = it.lods[clamp(L, 0, it.lods.length - 1)];
-  for (const part of ['shell', 'camo']) {
-    const P = lod[part]; if (!P) continue; const S = A.s[part === 'camo' ? 'unicamo' : 'uni'], base = S.p.length / 3, col = P.col[nation] || P.col[''];
+function addUniform(A, it, L, nation, armsOnly, acc = []) {
+  const lod = it.lods[clamp(L, 0, it.lods.length - 1)], o = it.def.opt, drop = !!o && !!o.drop && o.drop.some((k) => acc.includes(k));
+  for (const part of ['shell', 'camo', 'opt']) { // opt: an optional part (the drysuit's fins), left off with the accessories in def.opt.drop
+    const P = lod[part]; if (!P || (part === 'opt' && drop)) continue; const S = A.s[part === 'camo' ? 'unicamo' : 'uni'], base = S.p.length / 3, col = P.col[nation] || P.col[''];
     if (!S.cu) S.cu = [];
     for (let i = 0; i < P.n; i++) {
       S.p.push(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]); S.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); S.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
@@ -479,7 +479,7 @@ function buildFigure(S) {
 
   if (NEW) {
     const sk = PL === 0 ? 0.74 : PL === 1 ? 0.85 : 0; // seam shading
-    if (UI) addUniform(A, UI, PL, S.nation, !body);
+    if (UI) addUniform(A, UI, PL, S.nation, !body, S.acc);
     else {
       if (body) addPart(A, 'cloth', 'trousers', PL, { c: bot, tint: tintBot, shape: clothShape('trousers', U, PL), seams: sk });
       addPart(A, 'cloth', 'shirt', PL, { c: top, tint: tintTop, shape: clothShape('shirt', U, PL), keep: body ? null : isArm, seams: sk });
@@ -724,9 +724,9 @@ function buildFigure(S) {
       rbox(A, 'gear', 0.045, 0.04, 0.012, TM(0, 1.022, -0.126), { b: HIPS, c: C(0xc9a23a), seg: 6, n: 5 });
     }
     if (U.sword) { rbox(A, 'gear', 0.018, 0.74, 0.036, TM(-0.205, 0.7, 0.03, 0.14, 0, 0.05), { b: HIPS, c: C(0x121214), seg: 6, n: 4 }); rbox(A, 'gear', 0.022, 0.13, 0.03, TM(-0.2, 1.125, -0.03, 0.14), { b: HIPS, c: C(0xc9a23a), seg: 6, n: 4 }); }
-    if (U.weights) for (let k = 0; k < 6; k++) { const a = (k / 6) * 2 * PI + 0.5, t = torsoAt(1.02); rbox(A, 'gear', 0.06, 0.05, 0.03, TM(Math.sin(a) * (t[0] + 0.02), 1.022, Math.cos(a) * ((Math.cos(a) < 0 ? t[1] : t[2]) + 0.02), 0, a, 0), { b: HIPS, c: C(0x6f747a), seg: 6, n: 5 }); }
-    if (U.fins) for (const s of [-1, 1]) rbox(A, 'gear', 0.13, 0.5, 0.02, TM(s * 0.075, 1.2, 0.14, 0.06, 0, s * 0.08), { b: CHEST, c: C(U.stripe), seg: 8, n: 3 });
-    if (U.stripe) for (const s of [-1, 1]) tube(A, 'gear', [R(1.33, 0.057, 0.061, armBase(s), { x: 0.204 * s }), R(1.3, 0.055, 0.059, armBase(s), { x: 0.204 * s })], { seg: lseg, c: C(U.stripe), cap0: false, cap1: false });
+    if (U.weights && !UI) for (let k = 0; k < 6; k++) { const a = (k / 6) * 2 * PI + 0.5, t = torsoAt(1.02); rbox(A, 'gear', 0.06, 0.05, 0.03, TM(Math.sin(a) * (t[0] + 0.02), 1.022, Math.cos(a) * ((Math.cos(a) < 0 ? t[1] : t[2]) + 0.02), 0, a, 0), { b: HIPS, c: C(0x6f747a), seg: 6, n: 5 }); }
+    if (U.fins && !UI) for (const s of [-1, 1]) rbox(A, 'gear', 0.13, 0.5, 0.02, TM(s * 0.075, 1.2, 0.14, 0.06, 0, s * 0.08), { b: CHEST, c: C(U.stripe), seg: 8, n: 3 });
+    if (U.stripe && !UI) for (const s of [-1, 1]) tube(A, 'gear', [R(1.33, 0.057, 0.061, armBase(s), { x: 0.204 * s }), R(1.3, 0.055, 0.059, armBase(s), { x: 0.204 * s })], { seg: lseg, c: C(U.stripe), cap0: false, cap1: false });
     if (U.plates && !UI) {
       tube(A, 'gear', [{ y: 1.5, rx: 0.102, rf: 0.092, rb: 0.102, b: CHEST }, { y: 1.575, rx: 0.094, rf: 0.088, rb: 0.1, b: [CHEST, NECK, 0.4] }], { seg: tseg, n: 2.6, c: C(U.vestCol, 0.85), cap0: false, cap1: false }); // neck guard
       rbox(A, 'gear', 0.2, 0.17, 0.03, TM(0, 0.9, -0.122, 0.12), { b: HIPS, c: C(U.vestCol), seg: 8, n: 5 }); // groin plate

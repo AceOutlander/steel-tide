@@ -62,6 +62,9 @@ export const GEAR_ITEMS = {
   'uniform.fatigues': { file: 'fatigues', kind: 'uniform', standard: true, nations: ['extro'], gloves: true, boots: true, belt: true },
   // armour: the file has its own body armour (no code-built vest or plates); zf / zb: how far in front of and behind the
   // body's axis the chest accessories (radio, grenades, binoculars...) and the back ones (packs, tanks) sit on it.
+  // the Elite Diver's drysuit: no camouflage cloth (every face is in its baked colours). Its '_opt' part, the fins carried
+  // on the back with their chest strap, is left off while a back accessory is worn (opt.drop), as tanks or a pack take that place.
+  'uniform.drysuit': { file: 'drysuit', kind: 'uniform', nations: ['extro'], gloves: true, boots: true, belt: true, opt: { drop: ['tacpack', 'parachute', 'oxygen', 'dualoxygen'] } },
   'uniform.heavy': { file: 'heavy_suit', kind: 'uniform', nations: ['extro'], gloves: true, boots: true, belt: true, armour: { zf: 0.18, zb: 0.146 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
