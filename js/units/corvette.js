@@ -162,7 +162,6 @@ export function buildCorvette(nation, lod = 0) {
       if (A) { ins.rotation.order = 'YXZ'; ins.rotation.x = -0.113; }
       g.add(ins);
     }
-    g.add(deckDecal(MAT.helipad, 9.4, 9.4, 0, fb, 36.5));
     // walkable areas, obstacles, crew stations
     model.decks.push({ x0: -5.9, x1: 5.9, z0: -38, z1: 47, y: fb }, { x0: -3.2, x1: 3.2, z0: -45.5, z1: -38, y: fb + 1.1 },
       { x0: -3.7, x1: 3.7, z0: 14.6, z1: 23.2, y: hangarY });
@@ -170,11 +169,10 @@ export function buildCorvette(nation, lod = 0) {
     const by = A ? roofY : fb + 6.0;
     model.posts.push({ x: 1.4, y: by, z: -12.4, yaw: 0, kind: 'bridge' }, { x: -1.4, y: by, z: -12.0, yaw: 0, kind: 'bridge' },
       { x: 5.4, y: fb, z: -20, yaw: -HP, kind: 'deck' }, { x: -5.4, y: fb, z: 2, yaw: HP, kind: 'deck' }, { x: 5.4, y: fb, z: 10, yaw: -HP, kind: 'deck' },
-      { x: 0.6, y: fb, z: 45.5, yaw: Math.PI, kind: 'deck' }, { x: 4.0, y: fb, z: 29, yaw: HP, kind: 'flight' },
+      { x: 0.6, y: fb, z: 45.5, yaw: Math.PI, kind: 'deck' }, { x: 4.0, y: fb, z: 29, yaw: HP, kind: 'deck' },
       { x: 0, y: dY(-40), z: -39.5, yaw: 0, kind: 'lookout' }, A ? { x: -5.3, y: fb, z: -30, yaw: HP, kind: 'deck' } : { x: 5.3, y: fb + 6.17, z: -7.2, yaw: -HP, kind: 'lookout' });
     model.smoke.push(new THREE.Vector3(0, A ? fb + 8.3 : fb + 10.3, A ? 7.6 : 7.5));
     model.view = { bridge: new THREE.Vector3(0, A ? fb + 5.3 : fb + 7.5, A ? -12.6 : -14.6), chase: 110, chaseH: 28 };
-    model.helipad = { pos: new THREE.Vector3(0, fb, 36.5), r: 5 };
   }
   g.userData.model = model;
   return g;

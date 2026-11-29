@@ -1,9 +1,10 @@
 // Corvette (v2): medium escort. Twin deck gun forward, vertical-launch cells ahead of the bridge, anti-ship canisters
-// amidships, boats and rafts, hangar with a crew-served machine gun on its roof, helicopter deck with safety nets aft.
+// amidships, boats and rafts, hangar with a crew-served machine gun on its roof, open after deck with safety nets (boundary lines only: it is not a
+// helipad, so it carries no landing circle or H and no helicopter is ever sent there to rearm).
 // Aethia: knuckled hull with tumblehome, faceted deckhouse, enclosed pyramid mast with flat arrays, faceted funnel.
 // Extro: smooth flared hull with a rubbing strake, upright two-level bridge with open wings, lattice mast, raked oval funnel.
 // userData.model: the standard contract (dims, turrets [deckgun, mg], spinners [air search, navigation], decks, blocks,
-// posts, smoke, view) plus helipad { pos, r }. Decks: main deck, steps up the sheer of the bow, hangar roof.
+// posts, smoke, view). Decks: main deck, steps up the sheer of the bow, hangar roof.
 import * as THREE from 'three';
 import { startShip, finishShip, spin, bowDecks, strake, house, rail, net, breakwater, lattice4, radar, hullDecal, sstep, cached, fineDetail, C,
   door, ladder, hatch, liferaft, lifering, firebox, bitts, chock, capstan, windlass, anchor, whip, dome, searchlight, navlight, locker, reel, staff, rhib, davit, vls, canisters, decoys, screw, vent, flood,
@@ -89,8 +90,7 @@ function make(nation, lod, fine) {
   k.cyl(M.SD, 1.0, 1.1, 0.16, 0, hangarY + 0.08, 21, 'y', 14);
   rail(k, [[-4.1, hangarY, 14.5], [-4.1, hangarY, 23.4], [4.1, hangarY, 23.4], [4.1, hangarY, 14.5]], { mc: M.rail, post: 1.8 });
   k.at(-2.6, hangarY, 16.2, 0, (q) => dome(q, M, 0.7, 0.5)); k.at(2.6, hangarY, 16.4, 0, (q) => whip(q, 5.5, -0.08)); k.at(2.4, hangarY, 18.6, 0, (q) => locker(q, M, 1.2, 0.6, 0.7));
-  // ---- flight deck: markings, nets, tie-down gear
-  dk.add(MAT.helipad, new THREE.PlaneGeometry(9.4, 9.4), 0, fb + 0.03, 36.5, [-HP, 0, 0]);
+  // ---- after deck: boundary lines and nets (no landing circle or H: this is not a helipad)
   for (const s of [-1, 1]) dk.box(MAT.deckLine, 0.22, 0.02, 20, s * 4.4, fb + 0.02, 35.6);
   dk.box(MAT.deckLine, 9.0, 0.02, 0.22, 0, fb + 0.02, 25.6);
   for (const s of [-1, 1]) {
@@ -128,10 +128,9 @@ function make(nation, lod, fine) {
   if (H3) model.blocks.push(H3.block());
   model.posts.push({ x: 1.4, y: by, z: -12.4, yaw: 0, kind: 'bridge' }, { x: -1.4, y: by, z: -12.0, yaw: 0, kind: 'bridge' },
     { x: 5.3, y: fb, z: -20, yaw: -HP, kind: 'deck' }, { x: -5.3, y: fb, z: 2, yaw: HP, kind: 'deck' }, { x: 5.3, y: fb, z: 10, yaw: -HP, kind: 'deck' },
-    { x: 0.8, y: fb, z: 45.5, yaw: Math.PI, kind: 'deck' }, { x: 4.0, y: fb, z: 29, yaw: HP, kind: 'flight' },
+    { x: 0.8, y: fb, z: 45.5, yaw: Math.PI, kind: 'deck' }, { x: 4.0, y: fb, z: 29, yaw: HP, kind: 'deck' },
     { x: 0, y: dY(-37.6), z: -37.6, yaw: 0, kind: 'lookout' }, A ? { x: -4.6, y: dY(-30), z: -30, yaw: HP, kind: 'deck' } : { x: 5.6, y: fb + 6.08, z: -7.2, yaw: -HP, kind: 'lookout' });
   model.smoke.push(new THREE.Vector3(0, A ? fb + 9.1 : fb + 10.4, A ? 7.3 : 7.5));
   model.view = { bridge: new THREE.Vector3(0, A ? fb + 5.3 : fb + 7.5, A ? -12.6 : -13.4), chase: 110, chaseH: 28 };
-  model.helipad = { pos: new THREE.Vector3(0, fb, 36.5), r: 5 };
   return finishShip(S);
 }
