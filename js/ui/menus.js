@@ -9,9 +9,12 @@ import { el, KTS, clamp } from '../core/util.js';
 import { world } from '../world/world.js';
 import { BUILDERS } from '../sim/factory.js';
 import { econ, fmtCredits, PAY, PAY_TABLE, CREDIT } from '../core/economy.js';
-import { cosmetics, ITEMS, ITEM, TIERS, SLOTS, PAINT_UNITS, MAX_ACCESSORIES } from '../core/cosmetics.js';
+import { cosmetics, ITEMS, ITEM, TIERS, SLOTS, PAINT_UNITS, MAX_ACCESSORIES, ready, rankRewards } from '../core/cosmetics.js';
 import { applyPaint } from '../gfx/paint.js';
 import { store } from '../core/store.js';
+import { RANKS, FAST_TRACK, XP_RATE, ranks, progress, rankInfo, fmtXp, fmtCad, xpBonusPct } from '../core/ranks.js';
+import { rankBadgeUrl } from './insignia.js';
+import { applyEmblem } from '../gfx/emblem.js';
 import { battle } from '../world/battle.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
 
@@ -28,10 +31,24 @@ const fastRow = () => `<div class="fastrow"><button class="switch" role="switch"
 const keyName = (c) => (c || '').replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ControlLeft', 'Ctrl').replace('ControlRight', 'Ctrl').replace('ShiftRight', 'Shift').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('Escape', 'Esc').replace('Equal', '+').replace('Minus', '-').replace('NumpadAdd', 'Num +').replace('NumpadSubtract', 'Num -');
 
 const wallet = () => `<div class="wallet" title="Credits">${CREDIT} ${Math.round(econ.credits).toLocaleString('en-US')}</div>`;
+// ---- ranks ----
+const badge = (n, em, cls = '') => `<img class="badge ${cls}" src="${rankBadgeUrl(n, false)}" alt="${rankInfo(n).name}" draggable="false" style="width:${em}em;height:${em}em">`;
+const xpLine = (p, xp) => (p.next ? `${fmtXp(xp)} / ${fmtXp(p.next.xp)} XP` : `${fmtXp(xp)} XP · top rank`);
+// the rank button on the title screen: badge, rank, XP; opens the rank page
+const rankChip = () => { const p = ranks.progress; return `<button class="rankchip" data-go="ranks" title="Your rank">${badge(p.rank.n, 2.4)}<span><b>${p.rank.name}</b><small>${xpLine(p, ranks.xp)}</small><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></span></button>`; };
+// "Rank Up Now": prices only, and only while the Credit store's own switch is on. Nothing here takes a payment.
+const rankUpArea = () => {
+  const p = ranks.progress; if (!store.enabled || !p.next) return '';
+  return `<h3>Rank Up Now</h3><p style="color:var(--dim);line-height:1.5">Skip ahead instead of earning the XP. A bought rank is the same as an earned one: same badge, same rewards.</p>
+    <div class="stat"><span>Next rank: ${p.next.name}</span><span>${fmtCad(p.next.cad)}</span></div>
+    ${p.rank.n < FAST_TRACK.rank ? `<div class="stat"><span>${FAST_TRACK.name} (rank ${FAST_TRACK.rank})</span><span>${fmtCad(FAST_TRACK.cad)}</span></div>` : ''}
+    <p style="color:var(--dim);font-size:.85em;line-height:1.5">Prices are in Canadian dollars (CAD). Purchases may need a parent's or guardian's permission.</p>`;
+};
 const SCREENS = {
   title: () => `<div class="screen dim"><div class="title-col">
       <div class="logo">STEEL<br>TIDE<small>MODERN NAVAL WARFARE</small></div>
       <div class="menu"><button class="btn primary" data-go="nation">Play</button><button class="btn" data-go="hangar">Hangar</button><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="howto">How to Play</button></div>
+      ${rankChip()}
       ${wallet()}
       ${store.enabled ? `<div class="storerow"><button class="btn small" data-go="store">Get Credits</button><button class="btn small" data-go="account">${store.signedIn ? 'Account' : 'Sign in'}</button></div>` : '<div class="soon">Store coming soon</div>'}
       ${fastRow()}
@@ -89,6 +106,7 @@ const SCREENS = {
       <p style="color:var(--dim);line-height:1.5">Credits (${CREDIT}) are earned in battle and spent on looks in the Hangar. Only your own kills pay; an assist pays half.</p>
       <table class="paytable"><tr><th>Destroyed</th><th>Pays</th></tr>${PAY_TABLE.map((r) => `<tr><td>${r[0]}</td><td>${fmtCredits(r[1])}</td></tr>`).join('')}
         <tr><td>Assist</td><td>half the value</td></tr><tr><td>Taking part in a battle</td><td>${fmtCredits(PAY.participation)}</td></tr><tr><td>Winning the battle</td><td>${fmtCredits(PAY.win)} more</td></tr></table>
+      <p style="line-height:1.5">The same things earn rank XP: ${fmtXp(PAY.participation * XP_RATE.participation)} XP for taking part, and one XP for every Credit of the rest.</p>
       <p style="line-height:1.5">Soldiers pay ${fmtCredits(PAY.soldier)} each, up to ${fmtCredits(PAY.infantryCap)} per battle, so going down with a ship doesn't flood your wallet.</p>
       <p style="color:var(--dim);line-height:1.5">That limit counts everyone: marines you shoot, and the crews lost with the ships and aircraft you destroy. Ships and aircraft themselves always pay in full. The meter beside your Credits in battle shows how much infantry pay is left.</p>
       <div class="actions"><button class="btn primary" data-back>Back</button></div></div></div>`,
@@ -115,25 +133,46 @@ const SCREENS = {
         <div class="actions">${st.sent ? '<button class="btn primary" data-verify>Sign in</button><button class="btn" data-sendcode>Send a new code</button>' : '<button class="btn primary" data-sendcode>Email me a code</button>'}<button class="btn" data-back>Back</button></div>`}
       <p style="font-size:.85em;margin-top:1em"><a href="store.html" target="_blank" rel="noopener" style="color:#9fd0ff">How accounts work, and privacy</a></p></div></div>`;
   },
+  // The ladder: every rank with its badge, what it takes and what it gives, and where the player stands.
+  ranks: () => {
+    const xp = ranks.xp, p = progress(xp), boost = xpBonusPct();
+    const row = (r) => { const st = r.n < p.rank.n ? 'done' : r.n === p.rank.n ? 'here' : 'todo';
+      return `<div class="lrow ${st}">${badge(r.n, 2.4)}<div class="ln"><b>${r.n} · ${r.name}</b><small>${fmtXp(r.xp)} XP</small></div><div class="lr">${rankRewards(r.n).join(' · ')}</div><span class="ls">${st === 'done' ? 'Reached' : st === 'here' ? 'Your rank' : fmtXp(r.xp - xp) + ' XP to go'}</span></div>`; };
+    return `<div class="screen center"><div class="panel" style="width:54em"><h2>Ranks</h2>
+      <div class="rkhead">${badge(p.rank.n, 5)}<div><b>${p.rank.name}</b><span>${xpLine(p, xp)}${p.next ? ` · ${fmtXp(p.left)} XP to ${p.next.name}` : ''}</span><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></div></div>
+      <p style="color:var(--dim);line-height:1.5">Rank XP comes from what pays Credits: every Credit of pay for kills, assists and the win bonus is ${XP_RATE.kills === 1 ? 'one' : XP_RATE.kills} XP, and taking part in a battle is worth ${fmtXp(PAY.participation * XP_RATE.participation)} XP${boost ? ` (plus ${boost}% from your subscription)` : ''}. A rank is kept for good; its reward is paid once.</p>
+      <div class="ladder">${RANKS.map(row).join('')}</div>
+      ${rankUpArea()}
+      <div class="actions"><button class="btn primary" data-back>Back</button></div></div></div>`;
+  },
   // Hangar: try on, buy and equip looks. Left: tabs and the list; middle: the 3D preview; right: the selected item.
   hangar: () => {
-    const tabs = [['paint', 'Paint'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']], N = NATIONS[hg.nation];
-    const list = ITEMS.filter((i) => i.kind === hg.tab);
+    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']], N = NATIONS[hg.nation];
+    const list = ITEMS.filter((i) => i.kind === hg.tab && ready(i.id));
     const row = (i) => { const own = cosmetics.owns(i.id), eq = cosmetics.isEquipped(hg.nation, i.id, hg.unit), na = !cosmetics.fits(i.id, hg.unit); return `<button class="hitem${i.id === hg.sel ? ' on' : ''}${na ? ' na' : ''}" data-item="${i.id}" style="--tier:${TIERS[i.tier].color}"><b>${i.name}</b><small>${i.kind === 'accessory' ? SLOTS[i.slot] + ' · ' : ''}${TIERS[i.tier].label}</small>${na ? `<em class="only">${ONLY_AIR}</em>` : ''}<span class="st">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<i class="lock"></i>' + cosmetics.priceText(i)}</span></button>`; };
     return `<div class="screen"><div class="topbar"><h1>Hangar</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
       <div class="unitsel"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-htab="${t[0]}" class="${hg.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
-        ${hg.tab === 'paint' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>` : hg.tab === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}
+        ${hg.tab === 'paint' || hg.tab === 'emblem' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>` : hg.tab === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}
         ${list.map(row).join('')}</div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
   },
   // after every battle: what it paid, line by line
   results: () => {
     const r = econ.last || {}, row = (a, b, note = '') => `<div class="stat"><span>${a}${note ? ` <em>${note}</em>` : ''}</span><span>${fmtCredits(b || 0)}</span></div>`;
+    const x = r.xp || { kills: 0, participation: 0, win: 0, total: 0, from: ranks.xp, to: ranks.xp, mult: 1 }, xrow = (a, b) => `<div class="stat"><span>${a}</span><span>${fmtXp(b || 0)} XP</span></div>`, p0 = progress(x.from);
+    const ups = (r.ranksUp || []).map((n) => `<div class="prow" data-rank="${n}" hidden>${badge(n, 3.4)}<div><b>Promoted: ${rankInfo(n).name}</b><span>${rankRewards(n).join(' · ')}</span></div></div>`).join('');
     return `<div class="screen center"><div class="panel" style="width:30em"><h2 style="color:${r.won ? 'var(--good)' : 'var(--bad)'}">${r.won ? 'Victory' : 'Defeat'}</h2>
       <p style="color:var(--dim)">${r.won ? 'The enemy carrier is sunk.' : 'Our carrier is lost.'} Your kills: ${r.kills || 0}${r.assists ? `, assists: ${r.assists}` : ''}.</p>
       ${row('Ships and submarines', r.ships)}${row('Aircraft', r.aircraft)}${row(`Infantry (${fmtCredits(PAY.infantryCap)} max)`, r.infantry, r.capped ? 'limit reached' : '')}${row('Participation', r.participation)}${row('Win bonus', r.win)}
-      <div class="stat total"><span>This battle</span><span>${fmtCredits(r.total || 0)}</span></div>
+      ${r.bonus ? row(`Rank bonus (+${r.bonusPct}%)`, r.bonus) : ''}
+      <div class="stat total"><span>This battle</span><span>${fmtCredits((r.total || 0) + (r.bonus || 0))}</span></div>
+      ${r.rankCredits ? row('Rank rewards', r.rankCredits) : ''}
       <div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>
+      <h3>Rank XP</h3>
+      ${xrow('Kills and assists', x.kills)}${xrow('Participation', x.participation)}${xrow('Win bonus', x.win)}
+      <div class="stat total"><span>This battle${x.mult > 1 ? ` <em>includes +${Math.round((x.mult - 1) * 100)}% XP</em>` : ''}</span><span>+${fmtXp(x.total)} XP</span></div>
+      <div class="xpanim" id="xpanim" title="Click to skip">${badge(p0.rank.n, 3.6)}<div><b id="xa-name">${p0.rank.name}</b><i><u id="xa-fill" style="width:${(p0.frac * 100).toFixed(1)}%"></u></i><span id="xa-text">${xpLine(p0, x.from)}</span></div></div>
+      <div class="prows">${ups}</div>
       <div class="actions"><button class="btn primary" data-continue>Next battle</button></div></div></div>`;
   },
   pause: () => `<div class="screen center"><div class="panel" style="width:26em;text-align:center"><h2>Paused</h2>
@@ -143,14 +182,32 @@ const SCREENS = {
 
 // ---- store and account screens ----
 const st = { msg: '', email: '', sent: false, del: false, fresh: false };
+// ---- results: the XP bar fills from where it was to where it is, one rank at a time; a click anywhere finishes it ----
+const xa = { raf: 0, from: 0, to: 0, t0: 0, dur: 0, on: false };
+function xpAnimDraw(xp) {
+  const box = el('xpanim'); if (!box) return; const p = progress(Math.round(xp)), img = box.firstChild;
+  if (img._n !== p.rank.n) { img._n = p.rank.n; img.src = rankBadgeUrl(p.rank.n, false); img.alt = p.rank.name; el('xa-name').textContent = p.rank.name; }
+  el('xa-fill').style.width = (p.frac * 100).toFixed(1) + '%'; el('xa-text').textContent = xpLine(p, Math.round(xp));
+  root.querySelectorAll('.prow').forEach((d) => { if (d.hidden && Number(d.dataset.rank) <= p.rank.n) d.hidden = false; });
+}
+function xpAnimStop(finish) { cancelAnimationFrame(xa.raf); if (xa.on && finish) xpAnimDraw(xa.to); xa.on = false; }
+function xpAnimStart() {
+  const x = (econ.last || {}).xp; xpAnimStop(false); if (!x) return;
+  xa.from = x.from; xa.to = x.to; xa.on = true; xa.t0 = performance.now(); xa.dur = clamp(700 + (x.to - x.from) * 0.5, 1100, 2600) + 800 * ((econ.last.ranksUp || []).length);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || x.to <= x.from) return xpAnimStop(true); // no motion wanted: the result at once
+  const tick = (now) => { if (!xa.on) return; const k = clamp((now - xa.t0 - 350) / xa.dur, 0, 1), e = 1 - (1 - k) ** 3; xpAnimDraw(xa.from + (xa.to - xa.from) * e); if (k < 1) xa.raf = requestAnimationFrame(tick); else xa.on = false; };
+  xa.raf = requestAnimationFrame(tick);
+}
 // ---- Hangar ----
 const hg = { tab: 'paint', sel: '', unit: 'fighter', nation: 'aethia', confirm: '', msg: '', spin: 0.6, zoom: 1, drag: false };
+const lockedWhy = (it) => { const r = rankInfo(it.rankOnly), left = r.xp - ranks.xp; return `Reach ${r.name} to unlock it${left > 0 ? `: ${fmtXp(left)} XP to go` : ''}. It cannot be bought.`; };
 const ONLY_AIR = 'Jets and helicopters only';
 // The unit on show is the player's choice ("Show on"): selecting an item never changes it. A paint that unit cannot
 // wear is not drawn on it; the unit stays as it is equipped now.
 function hangarPreview() {
   const it = ITEM[hg.sel]; if (!it) return;
   if (it.kind === 'paint') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.fits(it.id, hg.unit) ? it.key : cosmetics.paintFor(hg.nation, hg.unit) });
+  else if (it.kind === 'emblem') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit), emblem: it.key });
   else { const o = cosmetics.outfit(hg.nation); if (it.kind === 'helmet') o.helmet = it.key; else if (it.kind === 'uniform') o.uniform = it.key; else { o.acc = o.acc.filter((k) => ITEM['acc.' + k].slot !== it.slot); if (o.acc.length >= MAX_ACCESSORIES) o.acc.pop(); o.acc.push(it.key); } showroomSet({ nation: hg.nation, unit: 'marine', outfit: o }); }
 }
 function hangarInfo() {
@@ -159,14 +216,16 @@ function hangarInfo() {
   const na = !cosmetics.fits(it.id, hg.unit), allLabel = it.air ? 'Apply to every aircraft' : 'Apply to all units';
   const tryAir = na ? '<button class="btn" data-hair>Preview on an aircraft</button>' : '';
   let act;
-  if (!own) act = (short > 0 ? `<p class="need">Need ${fmtCredits(short)} more</p><button class="btn" data-store>${store.enabled ? 'Get Credits' : 'Get Credits (store coming soon)'}</button>`
+  if (!own && it.rankOnly) act = `<p class="need">${lockedWhy(it)}</p><button class="btn" data-go="ranks">See the ranks</button>`;
+  else if (it.kind === 'emblem') act = it.key ? `<button class="btn primary" data-equip="${it.id}">${eq ? 'Take it off' : 'Wear on every unit'}</button>` : eq ? '' : `<button class="btn primary" data-equip="${it.id}">Wear the nation insignia</button>`;
+  else if (!own) act = (short > 0 ? `<p class="need">Need ${fmtCredits(short)} more</p><button class="btn" data-store>${store.enabled ? 'Get Credits' : 'Get Credits (store coming soon)'}</button>`
     : `<button class="btn primary" data-buy="${it.id}">${hg.confirm === it.id ? `Confirm: pay ${fmtCredits(it.price)}` : `Buy for ${fmtCredits(it.price)}`}</button>`) + tryAir;
   else if (it.kind === 'paint') act = (na ? tryAir : `<button class="btn primary" data-equip="${it.id}">${eq ? 'Remove from' : 'Paint'} the ${UNITS[hg.unit].label}</button>`) + `<button class="btn" data-equip="${it.id}" data-all="1">${allLabel}</button>`;
   else act = `<button class="btn primary" data-equip="${it.id}">${eq ? 'Unequip' : 'Equip'}</button>`;
   box.innerHTML = `<h2 style="color:${T.color}">${it.name}</h2><div class="cls" style="color:${T.color}">${T.label}${it.kind === 'accessory' ? ' · ' + SLOTS[it.slot] : ''}</div><p>${it.desc}</p>
     ${it.pair && !own ? `<p>Comes with: ${ITEM[it.pair].name} (${ITEM[it.pair].kind}).</p>` : ''}
     <div class="stat"><span>Price</span><span>${cosmetics.priceText(it)}</span></div><div class="stat"><span>Status</span><span>${eq ? 'Equipped' : own ? 'Owned' : na ? 'Not owned' : 'Preview only'}</span></div><div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>
-    <p class="hmsg">${hg.msg || (na ? `${ONLY_AIR}: the ${UNITS[hg.unit].label} cannot wear it, so it is shown as it is.` : own ? '' : 'You are trying it on. Looks only: nothing here changes how a unit performs.')}</p>
+    <p class="hmsg">${hg.msg || (it.kind === 'emblem' ? (own ? 'Worn where the nation insignia is painted: hull, turrets, wings and fin. Only your own units wear it.' : 'You are looking at it on your unit. Looks only.') : na ? `${ONLY_AIR}: the ${UNITS[hg.unit].label} cannot wear it, so it is shown as it is.` : own ? '' : 'You are trying it on. Looks only: nothing here changes how a unit performs.')}</p>
     <div class="hact">${act}</div><p class="hnote">Drag to turn, wheel to zoom. Equipped looks are saved for ${NATIONS[hg.nation].name}.</p>`;
 }
 
@@ -202,12 +261,13 @@ function showroomSet(custom = null) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1, 96), new THREE.MeshBasicMaterial({ color: 0x5aa9ff, transparent: true, opacity: 0.5 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; show.scene.add(ring); show.ring = ring;
     show.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 4000); show.pivot = new THREE.Group(); show.scene.add(show.pivot);
   }
-  const key = nation_ + ':' + unit_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') : '');
+  const emblem_ = custom && custom.emblem !== undefined ? custom.emblem : cosmetics.emblemFor(nation_);
+  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') : '');
   show.unit = unit_; show.paint = custom ? custom.paint || '' : cosmetics.paintFor(nation_, unit_);
   if (!show.cache[key]) {
     const nation = nation_, unit = unit_; // the build below uses these names
     let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)) }); g.userData.size = 2.6; g.userData.lift = 0; }
-    else { g = BUILDERS[unit](nation, 0); applyPaint(g, nation, custom ? custom.paint : cosmetics.paintFor(nation, unit)); const m = g.userData.model, d = m.dims; g.userData.size = Math.max(d.length, d.span || 0, d.beam || 0); g.userData.lift = UNITS[unit].kind === 'jet' || UNITS[unit].kind === 'heli' ? m.gearHeight : UNITS[unit].kind === 'sub' ? d.draft + 1 : d.draft + 0.5; if (m.gear) for (const gr of m.gear) gr.visible = true; if (m.burners) for (const b of m.burners) b.visible = false; }
+    else { g = BUILDERS[unit](nation, 0); applyPaint(g, nation, custom ? custom.paint : cosmetics.paintFor(nation, unit)); applyEmblem(g, nation, emblem_); const m = g.userData.model, d = m.dims; g.userData.size = Math.max(d.length, d.span || 0, d.beam || 0); g.userData.lift = UNITS[unit].kind === 'jet' || UNITS[unit].kind === 'heli' ? m.gearHeight : UNITS[unit].kind === 'sub' ? d.draft + 1 : d.draft + 0.5; if (m.gear) for (const gr of m.gear) gr.visible = true; if (m.burners) for (const b of m.burners) b.visible = false; }
     show.cache[key] = g; show.keys = show.keys || []; show.keys.push(key); if (show.keys.length > 14) delete show.cache[show.keys.shift()]; // keep the cache small
   }
   if (show.model) show.pivot.remove(show.model);
@@ -221,8 +281,8 @@ export const menus = {
   init(a) {
     app = a; root = el('screens');
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
-    store.onChange = () => { if (cur === 'title' || cur === 'units' || cur === 'hangar') this.refresh(); };
-    root.addEventListener('click', (e) => this.click(e));
+    store.onChange = () => { if (cur === 'title' || cur === 'units' || cur === 'hangar' || cur === 'ranks') this.refresh(); };
+    root.addEventListener('click', (e) => { if (cur === 'results' && xa.on) xpAnimStop(true); this.click(e); }); // any click finishes the XP bar
     root.addEventListener('pointerdown', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') { hg.drag = true; hg.px = e.clientX; e.target.setPointerCapture(e.pointerId); } });
     root.addEventListener('pointermove', (e) => { if (hg.drag && show.pivot) { show.pivot.rotation.y += (e.clientX - hg.px) * 0.01; hg.px = e.clientX; } });
     root.addEventListener('pointerup', () => { hg.drag = false; }); root.addEventListener('pointercancel', () => { hg.drag = false; });
@@ -233,11 +293,13 @@ export const menus = {
     nation = save.data.last.nation; unit = save.data.last.unit;
   },
   show(name, o = {}) {
-    if (cur && name !== cur && (name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
+    if (cur && name !== cur && (name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
     if (name === 'hangar' && !hg.sel) { hg.nation = world.playerNation || nation; hg.sel = ITEMS.find((i) => i.kind === hg.tab).id; }
-    cur = name; root.innerHTML = SCREENS[name](); this.showroomActive = name === 'units' || name === 'hangar';
+    xpAnimStop(false);
+    cur = name; root.innerHTML = SCREENS[name]();
+    if (name === 'results') xpAnimStart(); this.showroomActive = name === 'units' || name === 'hangar';
     if (app) app.syncHud(); // a menu is open: the battle HUD goes
     if (name === 'hangar') { hangarPreview(); hangarInfo(); }
     if (name === 'store' && store.signedIn && !store.packs) store.loadPacks().then(() => { if (cur === 'store') this.refresh(); });
@@ -248,6 +310,8 @@ export const menus = {
   refresh() { const st = stack; this.show(cur, opts); stack = st; },
   get open() { return cur !== null; },
   // what the showroom is showing now (checks): the unit, the paint scheme given to it, and whether the scheme added parts (the jaws)
+  // the XP bar on the results screen (checks): finish it now, or draw it part-way (0 to 1)
+  xpAnim: { skip: () => xpAnimStop(true), at: (k) => { xpAnimStop(false); xpAnimDraw(xa.from + (xa.to - xa.from) * k); }, get on() { return xa.on; } },
   get showing() { return { unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')) }; },
   hide() { cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
   // (the list is copied before show(): show() adds the screen being left to it, which would make Back go forward again)
@@ -279,7 +343,7 @@ export const menus = {
     if (d.verify !== undefined) { const code = ((el('acct-code') || {}).value || '').trim(); st.msg = 'Checking…'; store.verify(st.email, code).then((r) => { st.msg = r.ok ? 'Signed in. Your account keeps your Credits and items on any computer.' : r.message || 'That code is not right.'; if (r.ok) { st.sent = false; st.fresh = true; } if (cur === 'account') this.refresh(); }); return; }
     if (d.signout !== undefined) { store.signOut().then(() => { st.msg = 'Signed out. Playing as a guest.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     if (d.delacct !== undefined) { if (!st.del) { st.del = true; st.msg = 'This removes your account, Credits and cosmetics from the server for good.'; return this.refresh(); } st.del = false; store.deleteAccount().then((r) => { st.msg = r.ok ? 'Account deleted.' : r.message || 'Could not delete the account.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
-    if (d.htab) { hg.tab = d.htab; hg.sel = ITEMS.find((i) => i.kind === hg.tab).id; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
+    if (d.htab) { hg.tab = d.htab; hg.sel = ITEMS.find((i) => i.kind === hg.tab && ready(i.id)).id; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; return this.refresh(); }
     if (d.item) { hg.sel = d.item; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.buy) { if (hg.confirm !== d.buy) { hg.confirm = d.buy; hangarInfo(); return; } hg.confirm = '';
