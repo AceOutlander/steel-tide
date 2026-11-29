@@ -75,7 +75,7 @@ for (const n of ['aethia', 'extro']) {
   const im = new Image(); im.src = new URL(`../../assets/badges/emblem_chief_${n}.svg`, import.meta.url).href; im.width = im.height = 128; $('emblem').append(cell(im, 'svg tile'));
 }
 
-/* ---- report pictures: drawn on canvases and posted to the local test server's /__save (C:\dev\steel-tide-covers\phase2) ---- */
+/* ---- report pictures: drawn on canvases and posted to the local test server's /__save (folder phase2) ---- */
 const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('no image ' + src)); im.src = src; });
 const post = (cv, name) => new Promise((ok) => cv.toBlob(async (b) => { const r = await fetch(`/__save?dir=phase2&name=${name}`, { method: 'POST', body: b }); ok(await r.text()); }, 'image/jpeg', 0.93));
 const sheet = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.fillStyle = '#0b1a26'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; return [cv, c]; };
