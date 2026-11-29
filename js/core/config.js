@@ -83,6 +83,16 @@ export const WEAPONS = {
   torpedo: { key: 'torpedo', name: 'Heavy torpedo', type: 'torpedo', speed: 27, dmg: 1700, pen: 3, splash: 25, range: 7000, reload: 14, tubes: 4, stock: 12, life: 260, sound: 'torpedo' },
 };
 
+// Rearming numbers that do not belong to one weapon (the rules are in js/sim/rearm.js, the crews' side in js/sim/ai.js).
+export const REARM = {
+  // A submarine under its own crew going to a dock to restock stays under water: `transit` metres down for the run home
+  // (below where a mast or its wake can be seen, and under torpedoes running at ships), `near` metres (periscope depth)
+  // inside `nearAt` metres of the dock so the last rise is short, and up to the surface only inside `surfaceAt` metres of
+  // a dock that is at the surface, once lined up astern of it and the dock is free. A dock under the waterline (the Super
+  // Destroyer's) is entered at `near` metres: no surfacing at all.
+  sub: { transit: 30, near: 13, nearAt: 250, surfaceAt: 75 },
+};
+
 export const QUALITY = {
   fast: { label: 'Fast', shadows: 0, post: false, tex: 256, aniso: 4, prCap: 0.8, ocean: 44, view: 7500, fog: 2.0, particles: 0.35, crew: 0.3, lod: 0.45, wakes: 4, water: 0, simpleWater: true, clouds: false },
   low: { label: 'Low', shadows: 0, post: false, tex: 512, aniso: 8, prCap: 1, ocean: 80, view: 13000, fog: 1.25, particles: 0.6, crew: 0.5, lod: 0.75, wakes: 8, water: 1, simpleWater: false, clouds: true },

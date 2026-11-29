@@ -6,7 +6,7 @@ import { MAT } from '../gfx/materials.js';
 import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
-import { UNITS, WEAPONS, NATIONS, MAP } from '../core/config.js';
+import { UNITS, WEAPONS, NATIONS, MAP, REARM } from '../core/config.js';
 import { save } from '../core/save.js';
 import { V3, clamp, damp, rand, wrapPi, approach, yawToDir, T } from '../core/util.js';
 import { Mount, weapons } from './weapons.js';
@@ -282,6 +282,7 @@ export class Ship extends Unit {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 export const DEPTHS = { surface: 0, periscope: 13, deep: 60 };
+const pathLen = (pts) => { let l = 0; for (let i = 1; i < pts.length; i++) l += pts[i - 1].distanceTo(pts[i]); return l; };
 export class Sub extends Ship {
   constructor(type, nation, name, build) {
     super(type, nation, name, build);
@@ -356,15 +357,23 @@ export class Sub extends Ship {
   dock(ship) {
     const dk = ship.model.dock; this.ctl.throttle = 0; this.ctl.rudder = 0; this.returnTo = null; if (this.ai) this.ai.returnTo = null;
     if (dk.under) {
-      const from = ship.toLocal(this.pos, new V3()), pts = [from, dk.exit.clone(), dk.pos.clone()], len = from.distanceTo(pts[1]) + pts[1].distanceTo(pts[2]);
+      const pts = this.hullPath(ship, [ship.toLocal(this.pos, new V3()), dk.exit.clone(), dk.pos.clone()], 1), len = pathLen(pts);
       this.transit = { ship, pts, len, t: 0, dur: Math.max(12, len / 6.5), dock: true }; ship.dockBusy = this; return;
     }
     this.dockedTo = ship; ship.docked = this; this.depthT = 0;
   }
   undock() {
     const s = this.dockedTo; if (!s) return; const dk = s.model.dock; s.docked = null; this.dockedTo = null; this.service = null;   // casting off early throws the restocking away
-    if (dk.under) { this.transit = { ship: s, pts: [dk.pos.clone(), dk.exit.clone()], len: dk.pos.distanceTo(dk.exit), t: 0, dur: 24, dock: false }; s.dockBusy = this; return; }
-    this.speed = s.speed - 3; this.throttle = -0.3; this.ctl.throttle = -0.35; this.undockT = world.t + 9;
+    if (dk.under) { const pts = this.hullPath(s, [dk.pos.clone(), dk.exit.clone()], 1); this.transit = { ship: s, pts, len: pathLen(pts), t: 0, dur: 24, dock: false }; s.dockBusy = this; return; }
+    this.speed = s.speed - 3; this.throttle = -0.3; this.ctl.throttle = -0.35; this.undockT = world.t + 9; this.leftShip = s;   // leftShip: its own crew back out until clear of the dock arms (ai.js)
+  }
+  // The guided run through hull doors under the waterline (pts in the ship's frame; pts[outer] is the point astern of the
+  // doors). The doors leave the sail top barely a metre of water, so a boat under its own crew does not stay at that depth
+  // outside the hull: level through the doors, then down to (or up from) periscope depth at the outer point, sail under water.
+  hullPath(ship, pts, outer) {
+    const dk = ship.model.dock, y = -Math.max(dk.depth, REARM.sub.near), o = pts[outer]; if (!this.ai || o.y <= y) return pts;
+    o.y = y; pts.splice(pts[outer + 1] ? outer + 1 : outer, 0, new V3(dk.pos.x, dk.pos.y, ship.dims.length / 2 + this.dims.length * 0.3));
+    return pts;
   }
   // close enough, deep enough and pointing the right way to dock with this ship
   canDock(ship) {

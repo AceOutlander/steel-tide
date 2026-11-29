@@ -5,7 +5,7 @@ import { V3, clamp, rand, wrapPi, angDiff, pick } from '../core/util.js';
 import { weapons } from './weapons.js';
 import { spot, makeWay } from './rearm.js';
 import { flyToward, seekLock } from './jet.js';
-import { WEAPONS } from '../core/config.js';
+import { WEAPONS, REARM } from '../core/config.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3();
 const sgn = (nation) => (nation === 'aethia' ? 1 : -1);
@@ -28,6 +28,8 @@ class ShipAI {
     const err = angDiff(u.yaw, this.heading);
     u.ctl.rudder = clamp(err * 2.2, -1, 1); u.ctl.throttle = this.thr * (Math.abs(err) > 1.2 ? 0.7 : 1);
     if (u.slowFor > world.t) u.ctl.throttle = Math.min(u.ctl.throttle, 0.2);   // one of our submarines is coming to the dock (rearm.js)
+    // ...and on its run in astern: hold the course steady so it can line up (unless land or the edge of the area is close ahead)
+    if (u.steadyFor > world.t && world.terrain(u.pos.x - Math.sin(u.yaw) * 350, u.pos.z - Math.cos(u.yaw) * 350) < -30 && Math.max(Math.abs(u.pos.x), Math.abs(u.pos.z)) < MAP.half - 900) u.ctl.rudder = 0;
   }
   plan() {
     const u = this.u, def = u.def, type = u.type, home = ownCarrier(u), foe = enemyCarrier(u);
@@ -90,13 +92,32 @@ class SubAI extends ShipAI {
     if (u.transit) return;
     if (u.dockedTo) { if (u.service) return; if (u.makeWay) { u.makeWay = false; u.undock(); return; }   // another of ours needs the dock
       this.launchT -= dt; if (this.launchT <= 0 && !u.dockedTo.isPlayer) u.undock(); return; }   // restocking: wait for it
+    // just cast off from a dock at the surface: straight astern until the bow is well clear of the dock arms, and under again
+    // as soon as the boat has backed half its length (bow: metres from the dock point to the bow)
+    const left = u.leftShip;
+    if (left) {
+      const bow = left.alive ? left.toWorld(left.model.dock.pos, _d).sub(u.pos).setY(0).length() - u.dims.length / 2 : 1e9;
+      if (bow < 25 && world.t < u.undockT + 12) { u.ctl.throttle = -0.35; u.ctl.rudder = 0; u.depthT = bow > 0 ? REARM.sub.near : 0; return; }
+      u.leftShip = null; u.undockT = 0;
+    }
     if (u.undockT > world.t) { u.ctl.throttle = -0.35; u.ctl.rudder = 0; return; }
     // sent home by the player: make for the ship's dock unless there is a fight close by, and dock when in position
     let home = this.returnTo;
     if (home && (!home.alive || !home.model.dock || (home.docked && home.docked !== u && !(u.tubes && u.tubes.ready <= 0 && u.tubes.stock <= 0)))) { home = this.returnTo = null; u.returnTo = null; }
     if (home && u.canDock(home)) { u.dock(home); this.homing = false; return; }
     super.update(dt);
-    if (home && this.homing) { const dk = home.model.dock; u.scope = false; u.depthT = dk.under ? dk.depth : 0; return; }
+    if (home && this.homing) {
+      // Going to a dock: under water all the way. Deep for the run home, periscope depth close in, and up to the surface only
+      // in the last stretch astern of a dock that is at the surface, once it is lined up with the ship and the dock is free.
+      // A dock under the waterline is entered submerged.
+      const dk = home.model.dock, R = REARM.sub, d = home.toWorld(dk.under ? dk.exit : dk.pos, _a).sub(u.pos).setY(0).length();
+      const up = !dk.under && this.final && d <= R.surfaceAt && !home.docked && !home.dockBusy && (u.depth < 3 || Math.abs(angDiff(u.yaw, home.yaw)) < 0.5);
+      u.scope = false; u.depthT = d > R.nearAt ? R.transit : up ? 0 : R.near;
+      // on the run in: steer for the ship's centreline 60 m ahead of the boat, re-aimed every step, so it comes up the wake
+      // straight and the dock takes it at the first pass (aiming at the dock itself made it weave when close)
+      if (this.final) { home.toWorld(_c.set(0, 0, home.toLocal(u.pos, _d).z - 60), _b); u.ctl.rudder = clamp(angDiff(u.yaw, Math.atan2(-(_b.x - u.pos.x), -(_b.z - u.pos.z))) * 2.2, -1, 1); }
+      return;
+    }
     this.fireT -= dt; this.evade -= dt;
     if (u.lastHitT && world.t - u.lastHitT < 1) this.evade = 30;
     const tg = this.target;
@@ -117,13 +138,26 @@ class SubAI extends ShipAI {
     let gx, gz, thr = 0.6;
     // nothing left to fire: go to the nearest friendly dock and restock
     if (u.tubes && u.tubes.ready <= 0 && u.tubes.stock <= 0) { const sp = spot(u); if (sp) { if (!this.returnTo) { this.returnTo = sp.ship; u.returnTo = sp.ship; } makeWay(sp, u); } }
-    const home = this.returnTo; this.homing = false;
+    const home = this.returnTo; this.homing = false; this.final = false;
     if (home && home.alive && !(tg && u.tubes && u.tubes.ready > 0 && tg.pos.distanceTo(u.pos) < 2200)) {
       // come up astern of the ship, then run in along its wake to the dock
       const dk = home.model.dock, zc = dk.under ? dk.exit.z + 20 : dk.pos.z + 20; home.toWorld(_c.set(0, 0, zc + 230), _a); home.toWorld(_c.set(0, 0, zc), _b);
-      const lx = home.toLocal(u.pos, _d).x, lz = _d.z, onFinal = lz > zc - 10 && Math.abs(lx) < 60 + (lz - zc) * 0.5;
-      if (onFinal) { gx = _b.x; gz = _b.z; thr = lz - zc > 150 ? 1 : 0.7; } else { gx = _a.x; gz = _a.z; thr = 1; }
-      this.homing = true; this.heading = Math.atan2(-(gx - u.pos.x), -(gz - u.pos.z)); if (!onFinal && Math.hypot(home.pos.x - u.pos.x, home.pos.z - u.pos.z) > home.dims.length) this.heading = this.avoid(this.heading); this.thr = thr; return;
+      // on final: in the wake astern of the dock and heading roughly the ship's way (a boat that arrives pointing the other
+      // way goes round by the gate first)
+      const lx = home.toLocal(u.pos, _d).x, lz = _d.z, onFinal = lz > zc - 10 && Math.abs(lx) < 60 + (lz - zc) * 0.5 && Math.abs(angDiff(u.yaw, home.yaw)) < 1.2;
+      if (onFinal) {
+        gx = _b.x; gz = _b.z; thr = lz - zc > 150 ? 1 : 0.7;
+        if (lz - zc < 300 && home.slowFor > world.t) home.steadyFor = world.t + 3;   // a ship that has slowed down for the boat (rearm.js makeWay) also stops turning while it lines up
+        // The last 100 m: no more than 6 m/s faster than the ship (the dock does not take a boat coming in faster). While
+        // another boat is in the dock it keeps station astern, and while it is still coming up it only creeps closer,
+        // instead of running in under the ship.
+        if (lz - zc < 100) {
+          const busy = home.docked || home.dockBusy, closing = busy ? 0 : !dk.under && u.depth > 1.5 && lz - zc < 30 ? 1.5 : 6;
+          thr = Math.min(thr, clamp((home.speed + closing) / u.def.speed, busy ? 0 : 0.1, 1));
+        }
+      } else { gx = _a.x; gz = _a.z; thr = 1; }
+      // (off final the way to the gate goes round every ship, the one it is going home to as well: never under its keel)
+      this.homing = true; this.final = onFinal; this.heading = Math.atan2(-(gx - u.pos.x), -(gz - u.pos.z)); if (!onFinal) this.heading = this.avoid(this.heading); this.thr = thr; return;
     }
     if (this.evade > 0 && tg) { gx = u.pos.x * 2 - tg.pos.x; gz = u.pos.z * 2 - tg.pos.z; thr = 1; }
     else if (tg) { const d = tg.pos.distanceTo(u.pos); if (u.tubes || d > 2600) { gx = tg.pos.x + tg.vel.x * 20; gz = tg.pos.z + tg.vel.z * 20; } else { gx = u.pos.x; gz = u.pos.z + sgn(u.nation) * 100; thr = 0.2; } thr = d > 2000 ? 0.9 : 0.4; }
