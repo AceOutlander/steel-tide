@@ -1,9 +1,14 @@
-// Developer checks. Loaded only when the address has ?devtest; players never see any of this.
+// Developer checks. Loaded only when the address has ?devtest or ?debugtest; players never see any of this.
+// Two kinds of helper live here. Pictures, spawning, benches, surveys and sound measurements work on any ?devtest page
+// (unattended checks need them). Anything that changes what a player owns (Credits today; unlocks, the store switch or
+// edits to the save if they are ever added) works only once the passcode lock is open (js/core/devlock.js): put every
+// such helper behind `devlock.open`, and its button in buildPanel(), which is only built after the right code.
 import * as THREE from 'three';
 import { gfx } from './gfx/renderer.js';
 import { ocean, waveHeight } from './gfx/ocean.js';
 import { econ, fmtCredits } from './core/economy.js';
 import { store } from './core/store.js';
+import { devlock, codeHash } from './core/devlock.js';
 import { save } from './core/save.js';
 import { fx } from './gfx/effects.js';
 import { world } from './world/world.js';
@@ -78,9 +83,18 @@ export const dev = {
     }
     return { back, near: near > 1e8 ? null : +near.toFixed(2), what, camNear: cam.near, fov: +cam.fov.toFixed(0), y: +o.y.toFixed(1), under };
   },
-  // Developer Credits. LOCAL SAVE ONLY: with an account the server holds the Credits and nothing in the game can add to
-  // them. A save that has used this is marked (econ.dev) and is not moved into an account at sign-in.
+  // ---- the passcode lock (js/core/devlock.js) ---------------------------------------------------------------------------------
+  // unlock(code): 'ok' | 'wrong' | 'wait'. Open for this page load only. lockState() says where it stands.
+  // lockHash(hash): LOCAL TEST SERVER ONLY (false anywhere else): compare against another hash, so a check can open the
+  // lock with a throwaway code: dev.lockHash(dev.codeHash('<any throwaway text>')), then dev.unlock('<the same text>').
+  unlock(code) { const r = devlock.submit(code); if (r === 'ok') openPanel(); return r; },
+  lockState() { return { open: devlock.open, wait: devlock.wait, fails: devlock.fails, local: devlock.local }; },
+  lockHash(hash) { return devlock.useHash(hash); },
+  codeHash(code) { return codeHash(code); },
+  // Developer Credits: needs the passcode. LOCAL SAVE ONLY: with an account the server holds the Credits and nothing in the
+  // game can add to them. A save that has used this is marked (econ.dev) and is not moved into an account at sign-in.
   grant(n = 500000) {
+    if (!devlock.open) return false;
     n = Math.floor(Number(n)); if (store.signedIn || !(n > 0)) return false;
     econ.add(n); save.data.econ.dev = true; save.write();
     if (document.querySelector('.screen')) menus.refresh();
@@ -419,12 +433,33 @@ export const dev = {
   },
 };
 
-// ---- the debug panel: only when the address has ?debugtest. Developer helpers that want a button. ---------------------------------
+// ---- the debug panel: only when the address has ?debugtest AND the passcode has been typed. Developer helpers that want a
+// button. Until then the page holds only the passcode prompt: no grant button exists to be found or clicked.
+const BOX = 'position:fixed;left:10px;bottom:10px;z-index:100000;background:rgba(8,14,20,.94);border:1px solid #ffcf4a;border-radius:6px;padding:8px 10px;font:12px/1.4 system-ui,sans-serif;color:#e8eef2;max-width:270px';
+const BTN = 'font:inherit;padding:4px 8px;background:#1d2a35;color:#fff;border:1px solid #47607a;border-radius:4px;cursor:pointer';
+const PANEL = /[?&]debugtest/.test(location.search);
+function openPanel() { document.getElementById('dev-lock')?.remove(); if (PANEL && devlock.open && !document.getElementById('dev-panel')) buildPanel(); }
+function buildPrompt() {
+  const box = document.createElement('form'); box.id = 'dev-lock'; box.autocomplete = 'off'; box.style.cssText = BOX;
+  box.innerHTML = '<b style="color:#ffcf4a;letter-spacing:.08em">DEBUG</b> <span style="color:#9fb0bb">locked</span><div style="margin-top:6px;display:flex;gap:6px"><input type="password" maxlength="64" placeholder="Passcode" aria-label="Passcode" autocomplete="off" spellcheck="false" style="font:inherit;width:130px;padding:4px 6px;background:#0c141b;color:#fff;border:1px solid #47607a;border-radius:4px"><button type="submit">Unlock</button></div><div id="dev-lock-note" style="margin-top:6px;color:#ff8f80;min-height:1.4em"></div>';
+  const inp = box.querySelector('input'), btn = box.querySelector('button'), note = box.querySelector('#dev-lock-note'); btn.style.cssText = BTN;
+  let said = '', timer = 0;
+  const sync = () => { const w = devlock.wait; inp.disabled = btn.disabled = w > 0; btn.style.opacity = w > 0 ? '.4' : '1'; note.textContent = w > 0 ? `Wrong code. Wait ${w} s.` : said; if (w <= 0) { clearInterval(timer); timer = 0; } };
+  // typing here must not steer the game (its key handlers listen on the window)
+  for (const ev of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click']) box.addEventListener(ev, (e) => e.stopPropagation());
+  box.addEventListener('submit', (e) => {
+    e.preventDefault(); if (devlock.wait > 0) return;
+    const r = devlock.submit(inp.value); inp.value = '';
+    if (r === 'ok') { openPanel(); return; }
+    said = 'Wrong code.'; sync(); if (devlock.wait > 0 && !timer) timer = setInterval(sync, 500);
+  });
+  document.body.appendChild(box);
+}
 function buildPanel() {
-  const box = document.createElement('div'); box.id = 'dev-panel';
-  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:100000;background:rgba(8,14,20,.94);border:1px solid #ffcf4a;border-radius:6px;padding:8px 10px;font:12px/1.4 system-ui,sans-serif;color:#e8eef2;max-width:270px';
+  if (!devlock.open) return;
+  const box = document.createElement('div'); box.id = 'dev-panel'; box.style.cssText = BOX;
   box.innerHTML = '<b style="color:#ffcf4a;letter-spacing:.08em">DEBUG</b> <span id="dev-credits"></span><div style="margin-top:6px;display:flex;gap:6px"><button data-grant="50000">Grant 50,000</button><button data-grant="500000">Grant 500,000</button></div><div id="dev-note" style="margin-top:6px;color:#9fb0bb"></div>';
-  for (const b of box.querySelectorAll('button')) b.style.cssText = 'font:inherit;padding:4px 8px;background:#1d2a35;color:#fff;border:1px solid #47607a;border-radius:4px;cursor:pointer';
+  for (const b of box.querySelectorAll('button')) b.style.cssText = BTN;
   const sync = () => {
     const local = !store.signedIn;
     box.querySelector('#dev-credits').textContent = 'Credits: ' + fmtCredits(econ.credits);
@@ -434,4 +469,4 @@ function buildPanel() {
   box.addEventListener('click', (e) => { const n = Number(e.target.dataset && e.target.dataset.grant); if (!n) return; e.stopPropagation(); dev.grant(n); sync(); });
   document.body.appendChild(box); sync(); setInterval(sync, 1000);
 }
-if (/[?&]debugtest/.test(location.search)) buildPanel();
+if (PANEL) buildPrompt();

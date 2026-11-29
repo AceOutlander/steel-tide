@@ -18,6 +18,7 @@ import { econ, fmtCredits, PAY } from './core/economy.js';
 import { applyPaint } from './gfx/paint.js';
 import { store } from './core/store.js';
 import { cosmetics } from './core/cosmetics.js';
+import { devlock } from './core/devlock.js';
 import { BUILDERS } from './sim/factory.js';
 import { hud } from './ui/hud.js';
 import { menus } from './ui/menus.js';
@@ -87,7 +88,9 @@ export const app = {
 
   // ---- flow ------------------------------------------------------------------------------------------------------------------
   play(nation, type, opts = {}) {
-    if (!cosmetics.unlocked(type) && !window.__steelTide.dev) { menus.show('units'); return; } // a locked unit cannot be started from the address bar either
+    // a locked unit cannot be started from the address bar either. Developer checks may: on the local test server with
+    // ?devtest, or anywhere once the passcode lock is open (js/core/devlock.js). Never by a flag alone on the live site.
+    if (!cosmetics.unlocked(type) && !(devlock.flag && devlock.trusted)) { menus.show('units'); return; }
     audio.init(); audio.resume(); audio.setScene('battle');
     if (world.playerNation !== nation || world.over || !battle.active) { battle.start(nation); world.playerKills = 0; hud.clearFeed(); }
     if (player.unit && player.unit.alive && player.unit.isPlayer) battle.releasePlayer(player.unit);

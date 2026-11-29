@@ -8,13 +8,15 @@
 // cannot be reached the game still plays: battle results wait in a queue and are sent (and checked) later.
 import { STORE_CONFIG } from './storeconfig.js';
 import { save } from './save.js';
+import { devlock } from './devlock.js';
 
 const SESSION_KEY = 'steelTide.session.v1';
-const dev = /[?&](devtest|debugtest)/.test(location.search);
-// developer checks may point the game at a local test server; players cannot (the flag is needed)
+// Developer checks may point the game at a test backend (steelTide.devApi). Players cannot: it is read only on the local
+// test server with a developer flag in the address, or once the passcode lock is open (js/core/devlock.js). A backend
+// that says what it likes about Credits must never be one a player can name.
 // the site account (when its script is loaded and switched on) names the backend and holds the sign-in for every game
 const site = () => (window.HACE && window.HACE.enabled ? window.HACE : null);
-const api = () => { try { return (site() && site().api) || (dev && localStorage.getItem('steelTide.devApi')) || (STORE_CONFIG.enabled ? STORE_CONFIG.api : ''); } catch { return ''; } };
+const api = () => { try { return (site() && site().api) || (devlock.flag && devlock.trusted && localStorage.getItem('steelTide.devApi')) || (STORE_CONFIG.enabled ? STORE_CONFIG.api : ''); } catch { return ''; } };
 
 export const store = {
   me: null, online: true, packs: null, onChange: null,

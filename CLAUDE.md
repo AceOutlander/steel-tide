@@ -36,6 +36,27 @@ battlecruiser, carrier, superdestroyer (only once it is unlocked), reconsub, att
 transport, attackheli, marine; add `&dock=1` to start a submarine in the battlecruiser dock), and `?nolock=1` plays without pointer lock for automated checks.
 `window.__steelTide.app.advance(seconds)` runs the simulation forward synchronously.
 
+## Developer checks and the DEBUG panel (passcode)
+
+- `?devtest=1` loads `js/debug.js` as `window.__steelTide.dev` and mutes the game. Its picture, spawn, bench, survey and
+  sound-measuring helpers need no passcode: unattended checks depend on them.
+- `?debugtest` also shows a small **DEBUG locked** box (bottom left) asking for the owner's passcode. Only the right code
+  builds the DEBUG panel (Grant 50,000 / Grant 500,000: local-save Credits), for that page load only: nothing is stored,
+  a reload locks it again. A wrong code says "Wrong code."; from the third wrong try there is a wait that doubles
+  (5 s, 10 s, 20 s ... up to 10 minutes). Until the lock is open the panel is not in the page and `dev.grant()` does nothing.
+- The lock is `js/core/devlock.js`. It holds only a salted SHA-256 of the passcode (the same salt and hash as the Tin Hats
+  admin panel, so one passcode opens both). The passcode itself is never written in a file, a commit, a test or a chat.
+- The rule for new helpers: anything that grants Credits, unlocks a unit or a look, switches or points the store, or
+  edits the save goes behind `devlock.open` (and its button inside `buildPanel()`). Today that is `dev.grant`, playing a
+  locked unit (`app.play` in `js/main.js`) and the test backend address `steelTide.devApi` (`js/core/store.js`); the last
+  two are also allowed on the local test server with a developer flag (`devlock.trusted`), never by a flag on the live site.
+- Checks that need the open lock: on `localhost` / `127.0.0.1` only, `dev.lockHash(dev.codeHash('<throwaway text>'))` makes
+  the lock compare against that throwaway code, then `dev.unlock('<the same text>')` opens it. On any other address
+  `lockHash` returns false and changes nothing. `dev.lockState()` shows `{ open, wait, fails, local }`.
+- What this is not: the game runs in the player's browser with a local save, so someone who edits the JavaScript or their
+  own saved data can still change local Credits. Credits held by an account live on the server (`steel-tide-server`):
+  the game has no request that adds to them except a checked battle result, and `dev.grant` refuses when signed in.
+
 ## Push to live
 
 1. Preview locally: title screen, a battle in at least one ship, one aircraft and the marine, Fast Graphics on and off,
