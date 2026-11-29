@@ -1,5 +1,45 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.8.0 (the Big Build, phase 1: quick fixes and safety; all eight helmets and three uniforms rebuilt)
+
+Fixes and safety:
+
+- **The developer panel is locked behind a passcode.** Adding `?debugtest` to the address now shows a small passcode
+  box instead of the panel; the code is checked against a salted hash (`js/core/devlock.js`), nothing is stored, and
+  a reload locks it again. Granting Credits, starting locked units and pointing the game at a test backend all need
+  the open lock. The silent test mode (`devtest=1`) keeps its picture and benchmark helpers.
+- **Submarine crews go home to restock under water:** 30 m down for the run, periscope depth close in, and up only in
+  the last 75 m astern of a Battlecruiser's dock. For the Super Destroyer's underwater dock they never surface. They
+  come up the wake straight, and the ship holds her course while they line up.
+- **Helicopter crews now get down to rearm on a moving ship.** They chased where the pad had been, hung just astern
+  of a Carrier or Super Destroyer that was under way or turning, and never touched down. They now keep up with the
+  pad itself. The marine shuttle waits for the deck crew before it leaves, and a rotor left spinning on deck no
+  longer keeps the deck crew away. `dev.rearmLog()` records every touchdown.
+- **Ships are slowly resupplied near their own Carrier or Super Destroyer:** within 1.5 km, about 7 minutes from
+  empty for guns and 10 for the heavy turrets; a mount that has fired in the last 10 seconds gets nothing. The HUD
+  shows "Resupplying", a bar, and which magazines are filling; when a group runs dry out of range it says where to go.
+  Numbers are in `REARM.ship` in `js/core/config.js`.
+- **The Corvette no longer has a helipad marking** on its after deck. It never worked as one.
+
+Helmets and uniforms (built in Blender by the scripts in `tools/cosmetics/`, loaded by `js/units/v2/gear.js`):
+
+- **All eight helmets are real models now:** Standard Issue combat helmet, Deck Crew cranial, Arctic Ops (snow cover,
+  knitted balaclava, mirrored goggles), Flight (visor, oxygen mask and hose), Tac-Ops (rails, night-vision mount,
+  headset), Bridge Officer cap, Elite Diver, and Heavy Ballistic, which is now riot gear: an open-face shell with a
+  clear curved shield on pivot hubs and a padded neck protector.
+- **Three uniforms are real skinned garments:** the Standard fleet fatigues (pockets, collar, belt, laced boots), the
+  Heavy armoured suit (riot armour with articulated guards) and the Elite Diver drysuit. The other five follow.
+- **Elite Diver polish:** thick tinted faceplate glass with a ground edge and reflections, a gas inlet block with a
+  non-return valve at the back feeding a hose that bends with the head, taped seams, a heavy cross-chest zip, latex
+  seals, cast lead weights on a quick-release belt, a leg knife, and a pair of real swim fins strapped on the back.
+- The Gas Mask cannot be worn with helmets that already cover the face (Flight, Diver, Heavy, Arctic).
+- Fixed: torn-looking glove wrists on the new uniforms.
+
+Also in this build, not yet used by the game: rank and subscription badge art (`assets/badges/`, `js/ui/insignia.js`).
+
+Known issues: the computer-flown marine shuttle still never leaves the carrier (an older fault); bombers sometimes
+fly into the sea on the way home; bloom can wash over the Diver's faceplate in direct sun.
+
 ## Beta 0.7.1 (marines no longer walk through turrets, walls and bunkers)
 
 - Marines can no longer walk, run or jump through gun turrets, machine-gun mounts, launchers, deckhouse walls,
