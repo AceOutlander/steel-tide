@@ -9,7 +9,7 @@ import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
 import { surfaceBelow } from './surface.js';
 import { wrecks } from './wreck.js';
-import { begin, tick } from './rearm.js';
+import { begin, tick, heliBlock, LOG, logTouchdown, logLanded, logEvent } from './rearm.js';
 
 const _a = new V3(), _b = new V3(), _f = new V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const surf = { y: 0, ship: null, type: 'water', localY: 0 };
@@ -43,13 +43,14 @@ export class Heli extends Unit {
     const want = this.engine && (this.state === 'fly' || c.collective > 0.05 || this.spool) ? 1 : 0;
     this.rpm = approach(this.rpm, want, dt * 0.35);
     if (this.state === 'landed') {
-      if (this.on && !this.on.alive) { this.on = null; this.kill(null); return; }
+      if (this.on && !this.on.alive) { if (this._land) logEvent(this, 'left'); this.on = null; this.kill(null); return; }
       this.stick();
       // down on a friendly ship with a helipad (the carrier's deck, a Super Destroyer): the deck crew rearm and repair it
-      const host = this.on && this.on.nation === this.nation && this.on.model.helipads && this.on.model.helipads.length ? this.on : null;
-      if (host && !this.service && this.rpm < 0.6) begin(this, host, 'Deck crew rearming');
-      if (this.service && tick(this, dt) && (this.isPlayer || this.pilot)) world.say('Rearmed and repaired. Clear to lift off.', 'good');
-      if (this.rpm > 0.92 && c.collective > 0.15) { this.state = 'fly'; this.service = null; this.vel.y += 1.5; if (this.on) { this.onYaw = 0; this.on = null; } }   // lifting off early throws the work away
+      // (the rules are heliBlock in rearm.js; _land is this landing's entry in the developer's landing log, when that is on)
+      if (this._land) logLanded(this);
+      if (!this.service && !heliBlock(this) && begin(this, this.on, 'Deck crew rearming') && this._land) logEvent(this, 'start');
+      if (this.service && tick(this, dt)) { if (this._land) logEvent(this, 'end'); if (this.isPlayer || this.pilot) world.say('Rearmed and repaired. Clear to lift off.', 'good'); }
+      if (this.rpm > 0.92 && c.collective > 0.15) { if (this._land) logEvent(this, 'left'); this.state = 'fly'; this.service = null; this.vel.y += 1.5; if (this.on) { this.onYaw = 0; this.on = null; } }   // lifting off early throws the work away
     } else {
       this.pitchA = damp(this.pitchA, clamp(c.pitch, -1, 1) * TILT, 3.2, dt); this.rollA = damp(this.rollA, clamp(c.roll, -1, 1) * TILT, 3.6, dt);
       this.yaw = wrapPi(this.yaw + clamp(c.yaw, -1, 1) * 1.1 * dt - Math.tan(this.rollA) * 0.25 * dt * clamp(this.speed / 40, 0, 1));
@@ -75,6 +76,7 @@ export class Heli extends Unit {
     if (p.y - gh <= surf.y) {
       const hard = this.vel.y < -8.5 || Math.abs(this.pitchA) > 0.45 || Math.abs(this.rollA) > 0.45 || this.speed > 22;
       if (surf.type === 'water') { this.crashInto = 'water'; this.kill(this.lastHitBy || null); return; }
+      if (LOG.on) logTouchdown(this, surf, !hard ? '' : this.vel.y < -8.5 ? 'coming down too fast' : this.speed > 22 ? 'moving too fast' : 'tilted too far');
       if (hard) { this.crashInto = surf.type === 'deck' ? 'deck' : 'ground'; this.crashShip = surf.ship || null; this.kill(this.lastHitBy || null); return; }
       if (surf.type === 'deck') { const s = surf.ship; s.toLocal(p, _a); _a.y = surf.localY; this.place(s, _a, wrapPi(this.yaw - s.yaw)); }
       else { _a.set(p.x, surf.y, p.z); this.place(null, _a, this.yaw); }

@@ -186,7 +186,7 @@ export class Ship extends Unit {
     this.speed = damp(this.speed, this.throttle * top, 2.2 / def.accelT, dt);
     this.speed *= 1 - 0.1 * Math.abs(this.rudderA) * dt;
     const yawRate = this.rudderA * def.turn * clamp(Math.abs(this.speed) / (def.speed * 0.4), 0, 1) * Math.sign(this.speed || 1);
-    this.yaw = wrapPi(this.yaw + yawRate * dt);
+    this.yaw = wrapPi(this.yaw + yawRate * dt); this.yawRate = yawRate;
     const fx_ = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     let nx = this.pos.x + fx_ * this.speed * dt, nz = this.pos.z + fz * this.speed * dt;
     // running aground

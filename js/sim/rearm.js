@@ -77,6 +77,56 @@ export function makeWay(sp, u) {
   if (sp.busy && sp.d < 1500 && sp.ship.docked) sp.ship.docked.makeWay = true;
 }
 
+/** Why the deck crew are not starting work on a landed helicopter: '' (they may start), or the first rule that is not met.
+ *  The one test of "may rearming start" (js/sim/heli.js asks it every step a helicopter is down; the landing log quotes it). */
+export function heliBlock(u) {
+  const s = u.on;
+  if (!s) return 'not on a ship';
+  if (s.nation !== u.nation) return 'not a friendly ship';
+  if (!s.model.helipads || !s.model.helipads.length) return 'this ship has no helipad';
+  if (u.ctl.collective > 0.05) return 'the pilot is pulling up to lift off';   // (not "the rotor is still turning": a rotor left spinning on the deck used to keep the deck crew away for good)
+  if (missing(u) < 0.01) return 'nothing to rearm or repair';
+  return '';
+}
+
+// ---- landing log (a developer check: dev.rearmLog() in js/debug.js) --------------------------------------------------------
+// One entry per helicopter touchdown, the newest LOG.max kept: who flew it, where it came down relative to the nearest pad,
+// how fast, what the "may rearming start" test said, and when the work started and ended. It is off until dev.rearmLog()
+// is first called, so in normal play it costs one test of LOG.on per touchdown and nothing while a helicopter sits on a deck.
+export const LOG = { on: false, max: 80, n: 0, list: [] };
+const r1 = (v) => Math.round(v * 10) / 10;
+/** a helicopter has just come down (call before it is put on the deck: its speeds are still the ones it arrived with).
+ *  surf: what surfaceBelow found; crash: why it broke up instead of landing, if it did */
+export function logTouchdown(u, surf, crash = '') {
+  if (!LOG.on) return;
+  const ship = surf.type === 'deck' ? surf.ship : null, t = Math.round(world.t * 100) / 100;
+  const e = { n: ++LOG.n, id: u.id, t, unit: `${u.nation} ${u.type} ${u.name}`, by: u.isPlayer ? (u.pilot ? 'player (marine pilot)' : 'player') : u.ai ? 'crew' : 'nobody',
+    where: ship ? `${ship.nation} ${ship.type} ${ship.name}` : surf.type, pad: -1, dx: null, dz: null, dist: null, r: null, onPad: false,
+    speed: r1(Math.hypot(u.vel.x, u.vel.z)), rel: null, vy: r1(u.vel.y), dy: null, sink: r1(surf.y - (u.pos.y - u.model.gearHeight)),
+    rpm: r1(u.rpm), missing: Math.round(missing(u) * 100) / 100, block: '', start: null, wait: null, end: null, left: null, result: crash ? 'crashed: ' + crash : '' };
+  if (ship) {
+    // speed over the deck: the deck under it moves with the ship and swings round her centre as she turns
+    const w = ship.yawRate || 0, rx = u.pos.x - ship.pos.x, rz = u.pos.z - ship.pos.z;
+    e.rel = r1(Math.hypot(u.vel.x - ship.vel.x - w * rz, u.vel.z - ship.vel.z + w * rx)); ship.toLocal(u.pos, _l);
+    (ship.model.helipads || []).forEach((h, i) => { const d = Math.hypot(_l.x - h.pos.x, _l.z - h.pos.z); if (e.dist === null || d < e.dist) { e.pad = i; e.dx = r1(_l.x - h.pos.x); e.dz = r1(_l.z - h.pos.z); e.dist = r1(d); e.r = h.r; e.onPad = d <= h.r; e.dy = r1(surf.localY - h.pos.y); } });
+  }
+  LOG.list.push(e); if (LOG.list.length > LOG.max) LOG.list.shift();
+  if (!crash) u._land = e;
+}
+/** while it is down and the work has not started: what is holding the deck crew back right now */
+export function logLanded(u) { const e = u._land; if (e.start === null) { e.block = heliBlock(u); e.rpm = r1(u.rpm); } }
+/** what: 'start' (the deck crew begin), 'end' (rearmed), 'left' (it lifted off, or the ship under it was lost) */
+export function logEvent(u, what) {
+  const e = u._land, t = Math.round(world.t * 100) / 100;
+  if (what === 'start') { if (e.start !== null) { e.again = (e.again || 0) + 1; return; } e.start = t; e.wait = r1(t - e.t); e.block = ''; }   // again: more work begun later in the same stay (hit on the deck, say)
+  else if (what === 'end') { if (e.end === null) { e.end = t; e.result = 'rearmed'; } }
+  else {
+    e.left = t; u._land = null;
+    if (!e.result) e.result = e.start !== null ? 'lifted off during the work: thrown away' : 'left without rearming: ' + (e.block || 'lifted off at once');
+    else if (u.service) e.result += ', then lifted off during further work';
+  }
+}
+
 const NOUN = { missile: 'missiles', bomb: 'bombs', gun: 'cannon rounds', torpedo: 'torpedoes' };
 /** what to tell the player when something has run out (sp: the result of spot) */
 export function outText(u, key, sp, defs) {

@@ -257,18 +257,22 @@ class JetAI {
 
 // ---- helicopter crews ------------------------------------------------------------------------------------------------------
 class HeliAI {
-  constructor(u) { this.u = u; this.think = rand(0, 1); this.goal = new V3(); this.alt = 110; this.target = null; this.state = u.type === 'transport' ? 'load' : 'patrol'; this.wait = rand(8, 16); this.face = null; this.cruise = 1; this.goal.copy(u.pos); }
+  constructor(u) { this.u = u; this.think = rand(0, 1); this.goal = new V3(); this.alt = 110; this.target = null; this.state = u.type === 'transport' ? 'load' : 'patrol'; this.wait = rand(8, 16); this.face = null; this.cruise = 1; this.goal.copy(u.pos); this.padShip = null; this.padLocal = new V3(); this.padPrev = new V3(); this.padSeen = null; }
   update(dt) {
     const u = this.u, c = u.ctl; this.think -= dt;
     if (this.think <= 0) { this.think = 0.5; if (u.type === 'transport') this.planTransport(); else this.planAttack(); }
     if (u.incoming > 0 && u.flareCd <= 0 && Math.random() < 0.04) weapons.dropFlares(u);
-    if (this.state === 'load' || this.state === 'unload' || this.state === 'idle' || this.state === 'service') { c.collective = -1; c.pitch = c.roll = c.yaw = 0; u.spool = false; this.wait -= dt; return; }
+    if (this.state === 'load' || this.state === 'unload' || this.state === 'idle' || this.state === 'service') { c.collective = -1; c.pitch = c.roll = c.yaw = 0; u.spool = false; this.wait -= dt; this.padSeen = null; return; }
     u.spool = true;
-    if (u.state === 'landed') { c.collective = 1; c.pitch = c.roll = 0; return; }
+    if (u.state === 'landed') { c.collective = 1; c.pitch = c.roll = 0; this.padSeen = null; return; }
+    // Going to a pad on a ship (padShip, padLocal: set by the plan): aim at where the pad is now, every step, and keep up
+    // with the pad itself. A pad far from the ship's pivot moves sideways as she turns, which the ship's own velocity does
+    // not show; a helicopter that only chased the pad's place hung astern of it and never came down.
+    let gv = null; const ps = this.padShip;
+    if (ps && ps.alive) { ps.toWorld(this.padLocal, _a); gv = this.padSeen === ps ? _b.subVectors(_a, this.padPrev).divideScalar(dt) : ps.vel; this.padPrev.copy(_a); this.padSeen = ps; this.goal.copy(_a); } else this.padSeen = null;
     // fly to the goal: lean toward it, hold height, point the nose
     const dx = this.goal.x - u.pos.x, dz = this.goal.z - u.pos.z, d = Math.hypot(dx, dz);
     const wantSp = Math.min(u.def.speed * this.cruise, d * 0.22 + (this.landing ? 0 : 2));
-    const gv = this.padShip && this.padShip.alive ? this.padShip.vel : null;   // landing on a ship under way: keep up with it
     const vx = (dx / (d || 1)) * wantSp + (gv ? gv.x : 0) - u.vel.x, vz = (dz / (d || 1)) * wantSp + (gv ? gv.z : 0) - u.vel.z;
     const s = Math.sin(u.yaw), co = Math.cos(u.yaw), af = -s * vx - co * vz, ar = co * vx - s * vz;
     c.pitch = clamp(af * 0.09, -1, 1); c.roll = clamp(ar * 0.09, -1, 1);
@@ -287,7 +291,7 @@ class HeliAI {
     const pad = (u.fw.agm && u.fw.agm.ammo <= 0) || u.hp < u.maxHp * 0.4 ? spot(u) : null;
     if (pad) {
       this.target = null; u.aiTarget = null; this.face = null; this.cruise = 0.9; this.alt = 120;
-      this.goal.copy(pad.pos); this.padShip = pad.ship; this.landing = pad.d < 300;
+      this.goal.copy(pad.pos); this.padShip = pad.ship; pad.ship.toLocal(pad.pos, this.padLocal); this.landing = pad.d < 300;
       if (u.state === 'landed' && u.on === pad.ship) this.state = 'service';
       return;
     }
@@ -306,12 +310,12 @@ class HeliAI {
   // the marine shuttle: carrier helipad -> island landing zone -> back
   planTransport() {
     const u = this.u, home = ownCarrier(u), pad = world.pads[u.nation === 'aethia' ? 0 : 1];
-    this.face = null; this.cruise = 0.85;
+    this.face = null; this.cruise = 0.85; this.padShip = null;
     if (this.state === 'load') {
       if (u.state !== 'landed') { this.state = 'return'; return; }
       // marines waiting on the deck climb in
       if (u.on) for (const m of world.units) { if (m.kind === 'soldier' && m.alive && m.nation === u.nation && !m.isPlayer && !m.aboard && !m.gun && m.on === u.on && u.passengers.length < u.def.seats && m.pos.distanceTo(u.pos) < 40) { m.board(u, false); } }
-      if (this.wait <= 0) { this.state = 'outbound'; this.alt = 140; this.landing = false; this.goal.set(pad.x, pad.y, pad.z); world.onHeliDepart && world.onHeliDepart(u); }
+      if (this.wait <= 0 && !u.service) { this.state = 'outbound'; this.alt = 140; this.landing = false; this.goal.set(pad.x, pad.y, pad.z); world.onHeliDepart && world.onHeliDepart(u); }
     } else if (this.state === 'outbound') {
       const d = Math.hypot(pad.x - u.pos.x, pad.z - u.pos.z); this.goal.set(pad.x, pad.y, pad.z); this.landing = d < 260;
       if (u.state === 'landed' && u.pos.y > 2) { this.state = 'unload'; this.wait = 7; for (const m of [...u.passengers]) { if (!m.isPlayer) { m.alight(u); m.pos.x += rand(-4, 4); m.pos.z += rand(-4, 4); } } }
@@ -319,8 +323,8 @@ class HeliAI {
       if (this.wait <= 0) { this.state = 'return'; this.landing = false; this.alt = 140; }
     } else if (this.state === 'return') {
       if (!home || !home.alive) { this.goal.set(pad.x + 60, pad.y, pad.z); this.landing = true; if (u.state === 'landed') this.state = 'idle'; return; }
-      const hp = home.model.helipads[0]; home.toWorld(hp.pos, _a); _a.addScaledVector(home.vel, 1.5); const d = Math.hypot(_a.x - u.pos.x, _a.z - u.pos.z); this.goal.copy(_a); this.landing = d < 300;
-      if (u.state === 'landed' && u.on === home) { this.state = 'load'; this.wait = rand(14, 22); }   // the deck crew rearm it while it loads (heli.js)
+      const hp = home.model.helipads[0]; home.toWorld(hp.pos, _a); const d = Math.hypot(_a.x - u.pos.x, _a.z - u.pos.z); this.goal.copy(_a); this.padShip = home; this.padLocal.copy(hp.pos); this.landing = d < 300;
+      if (u.state === 'landed' && u.on === home) { this.state = 'load'; this.wait = rand(14, 22); }   // the deck crew rearm it while it loads (heli.js), and it does not leave before they have finished
       else if (u.state === 'landed') { this.state = 'outbound2'; }
     } else if (this.state === 'outbound2') { this.state = 'return'; }
   }

@@ -13,6 +13,7 @@ import { save } from './core/save.js';
 import { fx } from './gfx/effects.js';
 import { world } from './world/world.js';
 import { menus } from './ui/menus.js';
+import { LOG as LANDINGS } from './sim/rearm.js';
 
 const S = () => window.__steelTide;
 const _look = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3(), _m3 = new THREE.Matrix3();
@@ -293,6 +294,11 @@ export const dev = {
     const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.9)); await fetch(`/__save?dir=${dir}&name=${name || type + '-' + nation}.jpg`, { method: 'POST', body: blob });
     return { type, rooms: inn.rooms, door: d, size: [+(W).toFixed(1), +(L).toFixed(1)], on: u.interiorOn, visible: inn.group.visible };
   },
+  // Helicopter landings (js/sim/rearm.js keeps the log): one entry per touchdown with where it came down relative to the
+  // nearest pad (dx, dz, dist against the pad radius r, dy = deck height against the pad's), speed over the sea and over
+  // the deck (rel), vertical speed, what held the deck crew back (block), and when the work started, ended, or was left.
+  // The first call switches the log on (it is off in normal play). rearmLog(n): the last n; rearmLog('clear'): empty it.
+  rearmLog(n = 40) { LANDINGS.on = true; if (n === 'clear') { LANDINGS.list.length = 0; return 0; } return LANDINGS.list.slice(-n); },
   tapKey(code, hold = 0.12) { const s = S(); s.input._press(code); s.app.advance(hold); s.input._release(code); },
   spawn(type, nation = 'aethia', opts = {}) { const s = S(); s.app.play(nation, type, opts); s.app.advance(0.5); return s.player.unit; },
   // put a freshly spawned jet in the air: taxi, launch, climb away for `secs`
