@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steel Tide badges: preview (dev only)</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../css/insignia.css">
+<style>
+  body { margin: 0; padding: 20px 24px 60px; background: #0b1a26; color: #e8f1f7; font: 15px/1.4 'Segoe UI', Roboto, Arial, sans-serif; }
+  h1 { font-size: 22px; letter-spacing: .1em; margin: 0 0 4px; } h2 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: #9fb4c4; margin: 26px 0 8px; }
+  p { margin: 0 0 8px; color: #9fb4c4; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .bg { padding: 14px; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+  .dark { background: radial-gradient(ellipse at 50% 0, #18294a, #0b1422 70%); } .light { background: linear-gradient(#e9f1f8, #b9cbdb); color: #14202c; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; letter-spacing: .06em; }
+  .sizes { display: flex; align-items: flex-end; gap: 8px; }
+  .sky { background: linear-gradient(#bfe3ff, #7fb8e8 60%, #e9f4fb); } .sea { background: linear-gradient(#0d2a3f, #061521); } .panel { background: rgba(8, 20, 31, .9); }
+  .feedbox { box-sizing: border-box; padding: 16px; border-radius: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13.8px; width: 100%; }
+  .feedbox > div { padding: .25em .6em; background: rgba(8, 20, 31, .6); border-left: 3px solid #9fb4c4; border-radius: .2em; text-shadow: 0 1px 2px #000; color: #e8f1f7; width: max-content; max-width: 100%; }
+  .feedbox > div.mine { border-color: #5fe07a; color: #fff; font-weight: 600; } .feedbox > div.bad { border-color: #ff4a3d; color: #ffd9d4; }
+  .feedbox > div.bare { background: none; border: 0; }
+  .board { background: rgba(8, 20, 31, .72); border: 1px solid rgba(160, 200, 230, .28); border-radius: 6px; padding: 10px 14px; width: 30em; font-size: 14px; }
+  .board .row { display: flex; justify-content: space-between; align-items: center; padding: .28em 0; border-bottom: 1px solid rgba(160, 200, 230, .14); }
+  canvas.em { border-radius: 8px; background: repeating-conic-gradient(#3a4652 0 25%, #2c3640 0 50%) 0 0 / 24px 24px; }
+  button { font: inherit; padding: 6px 14px; }
+</style>
+</head>
+<body>
+<h1>STEEL TIDE BADGES</h1>
+<p>Dev preview of assets/badges, css/insignia.css and js/ui/insignia.js. Not linked from the game. <button id="save">Save report pictures</button> <span id="log"></span></p>
+<h2>Subscription badges, 256 px</h2><div class="pair"><div class="bg dark" id="sub-d"></div><div class="bg light" id="sub-l"></div></div>
+<h2>Rank badges, 96 px</h2><div class="pair"><div class="bg dark" id="rank-d"></div><div class="bg light" id="rank-l"></div></div>
+<h2>Every badge: small variant at 20 and 24 px, then the full art at 20, 32 and 64 px</h2><div class="pair"><div class="bg dark" id="small-d"></div><div class="bg light" id="small-l"></div></div>
+<h2>Name styles in the kill feed and scoreboard</h2><div id="tags"><div class="pair"><div class="feedbox sky" id="feed-sky"></div><div class="feedbox sea" id="feed-sea"></div></div>
+<div class="pair" style="margin-top:12px"><div class="feedbox sky" id="bare-sky"></div><div class="board" id="board"></div></div></div>
+<h2>Chief's emblem (rank 4), painted by drawRankEmblem at 512 px, and cut at 50% alpha as a unit decal</h2><div class="bg dark" id="emblem"></div>
+
+<script type="module">
+import { rankBadgeUrl, subBadgeUrl, badgeImg, nameTagClass, nameTag } from '../../js/ui/insignia.js';
+import { drawRankEmblem } from '../../js/gfx/rankemblem.js';
+const $ = (id) => document.getElementById(id);
+const SUBS = ['hunter', 'heroic', 'warlord', 'legend', 'champion'];
+const RANKS = ['Seaman Recruit', 'Seaman', 'Petty Officer', 'Chief Petty Officer', 'Ensign', 'Lieutenant', 'Lt. Commander', 'Commander', 'Captain', 'Commodore', 'Rear Admiral', 'Admiral']; // labels for this page only
+const cell = (node, label) => { const c = document.createElement('div'); c.className = 'cell'; c.append(node, label); return c; };
+
+for (const s of ['d', 'l']) {
+  for (const t of SUBS) $('sub-' + s).append(cell(badgeImg('sub', t, 256), t.toUpperCase()));
+  RANKS.forEach((nm, i) => $('rank-' + s).append(cell(badgeImg('rank', i + 1, 96, nm), `${i + 1} ${nm}`)));
+  RANKS.forEach((nm, i) => { const g = document.createElement('div'); g.className = 'sizes'; for (const px of [20, 24]) g.append(badgeImg('rank', i + 1, px, nm)); for (const px of [20, 32, 64]) { const im = badgeImg('rank', i + 1, px, nm); im.src = rankBadgeUrl(i + 1); g.append(im); } $('small-' + s).append(cell(g, i + 1)); });
+  for (const t of SUBS) {
+    const g = document.createElement('div'); g.className = 'sizes';
+    for (const px of [20, 24]) g.append(badgeImg('sub', t, px));
+    for (const px of [20, 32, 64]) { const im = badgeImg('sub', t, px); im.src = subBadgeUrl(t); g.append(im); }
+    $('small-' + s).append(cell(g, t));
+  }
+}
+
+// sample kill-feed lines with every name style, alone and worn with a rank plate
+const WHO = [
+  ['Mallory', { rank: 2 }], ['Okafor', { rank: 5, sub: 'hunter' }], ['Vasquez', { rank: 6, sub: 'heroic' }], ['Ironside', { rank: 8, sub: 'warlord' }],
+  ['Halcyon', { rank: 9, sub: 'legend' }], ['Stormcrow', { rank: 10, sub: 'champion' }], ['Rear Adm. Petrel', { rank: 11 }], ['Adm. Kestrel', { rank: 12 }],
+  ['Adm. Wren', { rank: 12, sub: 'heroic' }], ['Rear Adm. Shrike', { rank: 11, sub: 'warlord' }], ['Rear Adm. Osprey', { rank: 11, sub: 'legend' }], ['Adm. Albatross', { rank: 12, sub: 'champion' }],
+];
+const VERBS = ['sank', 'shot down', 'torpedoed', 'sank'], FOES = ['an Extro corvette', 'an Extro fighter', 'an Extro attack submarine', 'the Extro battlecruiser'];
+const line = (box, who, o, i, cls = '') => { const d = document.createElement('div'); d.className = cls; d.append(nameTag(who, { ...o, rankName: RANKS[(o.rank || 1) - 1] }), ` ${VERBS[i % 4]} ${FOES[i % 4]}`); box.append(d); };
+WHO.forEach(([w, o], i) => { line($('feed-sky'), w, o, i, i === 4 ? 'mine' : i === 7 ? 'bad' : ''); line($('feed-sea'), w, o, i, i === 4 ? 'mine' : i === 7 ? 'bad' : ''); });
+WHO.slice(2, 8).forEach(([w, o], i) => line($('bare-sky'), w, o, i, 'bare'));
+WHO.slice(1, 9).forEach(([w, o], i) => { const r = document.createElement('div'); r.className = 'row'; const k = document.createElement('span'); k.textContent = `${12 - i} kills`; r.append(nameTag(w, o), k); $('board').append(r); });
+
+// the emblem: the canvas painter at 512 px, then as the game shows it (alpha cut at 50%) on hull paint
+const cut = (cv) => { const c = cv.getContext('2d'), d = c.getImageData(0, 0, cv.width, cv.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] >= 128 ? 255 : 0; c.putImageData(d, 0, 0); };
+for (const n of ['aethia', 'extro']) {
+  const big = document.createElement('canvas'); big.width = big.height = 512; big.className = 'em'; big.dataset.em = n; drawRankEmblem(big.getContext('2d'), 512, 512, n); $('emblem').append(cell(big, `${n}, 512 px`));
+  for (const px of [128, 64]) { const cv = document.createElement('canvas'); cv.width = cv.height = px; drawRankEmblem(cv.getContext('2d'), px, px, n); cut(cv); cv.style.cssText = `padding:${px / 4}px;border-radius:6px;background:${n === 'aethia' ? '#8f9aa3' : '#4a5a4c'}`; $('emblem').append(cell(cv, `decal, ${px} px`)); }
+  const im = new Image(); im.src = new URL(`../../assets/badges/emblem_chief_${n}.svg`, import.meta.url).href; im.width = im.height = 128; $('emblem').append(cell(im, 'svg tile'));
+}
+
+/* ---- report pictures: drawn on canvases and posted to the local test server's /__save (C:\dev\steel-tide-covers\phase2) ---- */
+const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('no image ' + src)); im.src = src; });
+const post = (cv, name) => new Promise((ok) => cv.toBlob(async (b) => { const r = await fetch(`/__save?dir=phase2&name=${name}`, { method: 'POST', body: b }); ok(await r.text()); }, 'image/jpeg', 0.93));
+const sheet = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.fillStyle = '#0b1a26'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; return [cv, c]; };
+const back = (c, x, y, w, h, lightBg) => { const g = c.createLinearGradient(0, y, 0, y + h); if (lightBg) { g.addColorStop(0, '#e9f1f8'); g.addColorStop(1, '#b9cbdb'); } else { g.addColorStop(0, '#18294a'); g.addColorStop(1, '#0b1422'); } c.fillStyle = g; c.fillRect(x, y, w, h); };
+const text = (c, s, x, y, lightBg, px = 15, bold = true) => { c.font = `${bold ? 600 : 400} ${px}px 'Segoe UI', Arial, sans-serif`; c.fillStyle = lightBg ? '#14202c' : '#e8f1f7'; c.fillText(s, x, y); };
+async function saveAll() {
+  const out = [], subs = await Promise.all(SUBS.map((t) => load(subBadgeUrl(t)))), subsS = await Promise.all(SUBS.map((t) => load(subBadgeUrl(t, true)))), ranks = await Promise.all(RANKS.map((_, i) => load(rankBadgeUrl(i + 1)))), ranksS = await Promise.all(RANKS.map((_, i) => load(rankBadgeUrl(i + 1, true))));
+  { // subscriptions at 256 on dark and light
+    const [cv, c] = sheet(1500, 660);
+    [0, 1].forEach((l) => { back(c, 0, l * 330, 1500, 330, l); subs.forEach((im, i) => { c.drawImage(im, 22 + i * 296, l * 330 + 16, 256, 256); text(c, SUBS[i].toUpperCase(), 150 + i * 296, l * 330 + 298, l, 20); }); });
+    out.push(await post(cv, 'badges-subscriptions.jpg'));
+  }
+  { // ranks at 128 on dark and light
+    const [cv, c] = sheet(1500, 780);
+    [0, 1].forEach((l) => { back(c, 0, l * 390, 1500, 390, l); ranks.forEach((im, i) => { const x = 60 + (i % 6) * 240, y = l * 390 + 14 + Math.floor(i / 6) * 188; c.drawImage(im, x + 36, y, 140, 140); text(c, `${i + 1}  ${RANKS[i]}`, x + 106, y + 160, l, 16); }); });
+    out.push(await post(cv, 'badges-ranks.jpg'));
+  }
+  { // every badge: the small variant at 20 and 24, the full art at 20, 32 and 64
+    const [cv, c] = sheet(1500, 920), all = [...ranks.map((im, i) => [ranksS[i], im, `${i + 1} ${RANKS[i]}`]), ...subs.map((im, i) => [subsS[i], im, SUBS[i]])];
+    [0, 1].forEach((l) => { back(c, 0, l * 460, 1500, 460, l); all.forEach(([sm, im, lab], i) => { const x = 24 + (i % 7) * 210, y = l * 460 + 14 + Math.floor(i / 7) * 148; c.drawImage(sm, x, y + 44, 20, 20); c.drawImage(sm, x + 26, y + 40, 24, 24); c.drawImage(im, x + 62, y + 44, 20, 20); c.drawImage(im, x + 88, y + 32, 32, 32); c.drawImage(im, x + 126, y, 64, 64); text(c, lab, x + 95, y + 86, l, 13, false); text(c, 'small 20, 24   |   full 20, 32, 64', x + 95, y + 104, l, 10, false); }); });
+    out.push(await post(cv, 'badges-small-sizes.jpg'));
+  }
+  { // the emblem
+    const [cv, c] = sheet(1500, 600); back(c, 0, 0, 1500, 600, 0);
+    ['aethia', 'extro'].forEach((n, k) => {
+      const x = 30 + k * 750; c.drawImage(document.querySelector(`canvas[data-em=${n}]`), x, 20, 512, 512); text(c, `Chief's emblem, ${n}: 512 px`, x + 256, 560, 0, 18);
+      c.fillStyle = n === 'aethia' ? '#8f9aa3' : '#4a5a4c'; c.fillRect(x + 532, 20, 180, 512);
+      [128, 64, 32].forEach((px, j) => { const t = document.createElement('canvas'); t.width = t.height = px; drawRankEmblem(t.getContext('2d'), px, px, n); cut(t); c.drawImage(t, x + 622 - px / 2, 50 + j * 170 + (128 - px) / 2); });
+      text(c, 'as a hull decal', x + 622, 560, 0, 14, false);
+    });
+    out.push(await post(cv, 'rank-emblem.jpg'));
+  }
+  { // name styles: the real markup and stylesheet, rendered through an SVG foreignObject with the badge pictures inlined
+    const el = $('tags'), w = Math.ceil(el.getBoundingClientRect().width), h = Math.ceil(el.getBoundingClientRect().height), copy = el.cloneNode(true);
+    const css = await (await fetch('../../css/insignia.css')).text(), page = document.querySelector('style').textContent, cache = new Map();
+    for (const im of copy.querySelectorAll('img')) { if (!cache.has(im.src)) cache.set(im.src, 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(await (await fetch(im.src)).text())))); im.setAttribute('src', cache.get(im.src)); }
+    const xml = new XMLSerializer().serializeToString(copy);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w + 40}" height="${h + 40}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="padding:20px;background:#0b1a26;color:#e8f1f7;font:15px/1.4 'Segoe UI',Arial,sans-serif"><style>${(page + css).replace(/</g, '&lt;').replace(/&(?!lt;)/g, '&amp;')}</style>${xml}</div></foreignObject></svg>`;
+    const im = await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)), [cv, c] = sheet(w + 40, h + 40); c.drawImage(im, 0, 0);
+    out.push(await post(cv, 'nametags.jpg'));
+  }
+  return out;
+}
+window.saveAll = saveAll;
+$('save').onclick = async () => { $('log').textContent = 'saving...'; try { $('log').textContent = (await saveAll()).join(', '); } catch (e) { $('log').textContent = 'failed: ' + e.message; } };
+</script>
+</body>
+</html>
