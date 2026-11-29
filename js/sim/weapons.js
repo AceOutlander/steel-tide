@@ -76,6 +76,7 @@ export class Mount {
   }
   // one round (or salvo) gone. An empty magazine is refilled from the store, which takes the crew a while.
   spend() {
+    this.firedT = world.t;   // resupply at sea waits for a mount that is firing (rearm.js)
     if (--this.ammo > 0 || this.store <= 0) return;
     const n = Math.min(this.def.mag, this.store); this.store -= n; this.ammo = n; this.cd = Math.max(this.cd, this.def.magReload); this.loading = world.t + this.def.magReload;
   }

@@ -65,7 +65,7 @@ export const UNIT_ORDER = ['patrol', 'corvette', 'battlecruiser', 'carrier', 'su
 
 // pen: armour class the round defeats at full damage; below that damage falls off sharply.
 // Ammunition. Aircraft: `ammo` is the whole load, gone until the aircraft rearms (js/sim/rearm.js). Ship and helicopter
-// mounts: `ammo` is all the mount has; or `mag` rounds ready to fire, `magReload` seconds to bring up the next lot, and
+// mounts (a ship's are slowly topped up beside its Carrier or Super Destroyer: REARM.ship below): `ammo` is all the mount has; or `mag` rounds ready to fire, `magReload` seconds to bring up the next lot, and
 // `store` more below (a heavy turret counts salvos). Torpedoes: `tubes` loaded, `reload` seconds a tube, `stock` reloads.
 export const WEAPONS = {
   mg: { key: 'mg', name: '12.7 mm machine gun', type: 'gun', rof: 10, speed: 880, dmg: 7, pen: 0, range: 2000, spread: 0.005, sound: 'mg', tracer: 1, life: 2.6, heat: true, mag: 100, magReload: 6, store: 1900 },
@@ -91,6 +91,13 @@ export const REARM = {
   // a dock that is at the surface, once lined up astern of it and the dock is free. A dock under the waterline (the Super
   // Destroyer's) is entered at `near` metres: no surfacing at all.
   sub: { transit: 30, near: 13, nearAt: 250, surfaceAt: 75 },
+  // A surface ship within `range` metres of its own side's Carrier or Super Destroyer (afloat) is slowly resupplied: every
+  // mount gets `rate` rounds a second (per mount; a heavy turret counts salvos, a SAM launcher missiles), up to what it
+  // started with. From empty that is about 7 minutes for machine guns, close-in AA guns and deck guns, 8 for a SAM
+  // launcher and 10 for a heavy turret. A mount that has fired in the last `pause` seconds gets nothing, so a ship
+  // cannot fire at full rate for ever beside its carrier. Not resupplied this way: the Carrier and the Super Destroyer
+  // themselves (they are the supply ships), submarines (they restock in a dock) and aircraft (they land).
+  ship: { range: 1500, pause: 10, rate: { mg: 5, ciws: 15, deckgun: 3, heavy: 0.25, sam: 0.2 } },
 };
 
 export const QUALITY = {

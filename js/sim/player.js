@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { gfx } from '../gfx/renderer.js';
 import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
-import { emptyKey, spot, outText, serviceText, makeWay } from './rearm.js';
+import { emptyKey, spot, outText, serviceText, makeWay, supplyText } from './rearm.js';
 import { input } from '../core/input.js';
 import { save } from '../core/save.js';
 import { world } from '../world/world.js';
-import { WEAPONS } from '../core/config.js';
+import { WEAPONS, REARM } from '../core/config.js';
 import { V3, clamp, damp, wrapPi, approach } from '../core/util.js';
 import { flyToward, seekLock } from './jet.js';
 import { weapons } from './weapons.js';
@@ -73,6 +73,7 @@ export const player = {
     this.helm(u, dt);
     if (u.docked) { this.prompt = `<kbd>U</kbd> Board the docked ${u.docked.def.label} and launch`; if (input.tap('launchSub')) { const sub = u.docked, under = u.model.dock.under; battle.releasePlayer(u); sub.ai = null; sub.homeShip = u; this.setUnit(sub); sub.undock(); world.say(under ? `Hull doors open. ${sub.label} is leaving the dock.` : `${sub.label} away from the dock`, 'info'); return; } }
     else if (u.dockBusy) this.prompt = u.dockBusy.transit && u.dockBusy.transit.dock ? `${u.dockBusy.name} is coming in through the hull doors` : `${u.dockBusy.name} is leaving through the hull doors`;
+    const sup = supplyText(u); if (sup) this.prompt = sup + (this.prompt ? '  ' + this.prompt : '');   // being resupplied beside the Carrier or the Super Destroyer
     this.hint = 'W/S throttle  A/D rudder  Mouse aim  LMB fire  RMB zoom  1-3 weapons  V camera' + (u.docked ? '  U submarine' : '');
   },
   // Back to the ship the submarine came from: its own crew takes the submarine, brings it home and docks it (or fights on
@@ -117,11 +118,11 @@ export const player = {
   // Out of something that can only be had elsewhere: say so once, and keep a waypoint on the nearest place to get it.
   rearmNote(u) {
     this.rearmAt = null;
-    if (!u.alive || (u.kind !== 'jet' && u.kind !== 'heli' && u.kind !== 'sub')) return;
+    if (!u.alive || (u.kind !== 'jet' && u.kind !== 'heli' && u.kind !== 'sub' && !u.canSupply)) return;
     const k = emptyKey(u); if (!k) { this._outKey = null; return; }
     const sp = spot(u);
     if (k !== this._outKey || u !== this._outUnit) { this._outKey = k; this._outUnit = u; world.say(outText(u, k, sp, WEAPONS), 'bad'); }
-    if (sp && !u.service && !u.dockedTo) { this.rearmAt = sp; makeWay(sp, u); }
+    if (sp && !u.service && !u.dockedTo && !(u.kind === 'ship' && sp.d <= REARM.ship.range)) { this.rearmAt = sp; makeWay(sp, u); }   // (a ship already in resupply range needs no marker)
   },
 
   // ---- jets ------------------------------------------------------------------------------------------------------------------

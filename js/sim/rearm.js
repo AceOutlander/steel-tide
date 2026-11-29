@@ -4,9 +4,12 @@
 //   submarines  reload their tubes from the torpedoes they carry; when those are gone they dock with a friendly ship
 // The work takes time. While it runs the unit has `service = { t, total, host, label }` and stays where it is; when it
 // ends the unit is fully loaded, and an aircraft is repaired too. Leaving early (lifting off, casting off) throws the
-// work away. Ships do not rearm: their mounts have big magazines of their own (see Mount in weapons.js).
+// work away.
+//   surface ships have big magazines of their own (see Mount in weapons.js). They are not serviced like the others: within
+//               1.5 km of their own side's Carrier or Super Destroyer the magazines are slowly topped up (resupply, below)
 // Crews of both sides follow the same rules (js/sim/ai.js).
 import { world } from '../world/world.js';
+import { REARM } from '../core/config.js';
 import { V3, clamp } from '../core/util.js';
 import { crew } from './crew.js';
 
@@ -44,8 +47,10 @@ export function tick(u, dt) {
 }
 export const left = (u) => (u.service ? Math.max(0, u.service.total - u.service.t) : 0);
 
-/** the first thing this unit has run out of (a weapon key, or 'flares'), or null. For a submarine: tubes and store both empty. */
+/** the first thing this unit has run out of (a weapon key, or 'flares'), or null. For a submarine: tubes and store both empty.
+ *  For a surface ship that can be resupplied: a weapon group with no rounds left in any of its mounts. */
 export function emptyKey(u) {
+  if (u.canSupply) { for (const m of u.mounts) if (m.full !== Infinity && m.rounds() <= 0 && !u.mounts.some((o) => o.key === m.key && o.rounds() > 0)) return m.key; return null; }
   if (u.tubes) return u.tubes.ready <= 0 && u.tubes.stock <= 0 ? 'torpedo' : null;
   if (u.fw) for (const k in u.fw) if (u.fw[k].def.ammo && u.fw[k].ammo <= 0) return k;
   if (u.isAir && u.mounts) for (const m of u.mounts) if (m.full !== Infinity && m.rounds() <= 0) return m.key;
@@ -57,6 +62,10 @@ export function emptyKey(u) {
  *  busy: a dock that holds another submarine which will cast off to make way (see makeWay). A free dock always wins. */
 export function spot(u) {
   let best = null, bd = Infinity;
+  if (u.kind === 'ship') {   // a surface ship: the nearest supply ship of its side that is afloat
+    for (const s of world.units) { if (!s.alive || s.nation !== u.nation || !SUPPLY[s.type] || s === u) continue; const d = Math.hypot(s.pos.x - u.pos.x, s.pos.z - u.pos.z); if (d < bd) { bd = d; best = s; } }
+    return best ? { ship: best, pos: new V3(best.pos.x, 25, best.pos.z), d: bd, busy: false } : null;
+  }
   const take = (ship, local, busy = false) => { const p = ship.toWorld(local, new V3()), d = Math.hypot(p.x - u.pos.x, p.z - u.pos.z) + (busy ? 1e6 : 0); if (d < bd) { bd = d; best = { ship, pos: p, d: d - (busy ? 1e6 : 0), busy }; } };
   if (u.kind === 'jet') { const cv = world.carriers[u.nation]; if (cv && cv.alive) take(cv, cv.model.landing.touch); return best; }
   for (const s of world.units) {
@@ -127,9 +136,55 @@ export function logEvent(u, what) {
   }
 }
 
+// ---- surface ships: slow resupply beside the Carrier or the Super Destroyer ------------------------------------------------
+// The numbers are REARM.ship in js/core/config.js. Every half second each mount of a ship in range that is short of rounds
+// and has not fired for REARM.ship.pause seconds gets rate x time more (a heavy turret: salvos), up to what it started the
+// battle with. unit.supply = { from: the supply ship or null, d, keys: groups being filled, held: groups kept waiting
+// because they are firing, pct: 0..1 of all magazines, on } is what the HUD shows (supplyText).
+const SUPPLY = { carrier: 1, superdestroyer: 1 };
+const SUPPLY_NOUN = { mg: 'machine-gun rounds', ciws: 'AA rounds', deckgun: 'deck-gun shells', heavy: 'heavy shells', sam: 'SAMs' };
+/** can this unit be resupplied at sea? Surface ships only, and not the two supply ships themselves. */
+export const takesSupply = (u) => u.kind === 'ship' && !SUPPLY[u.type];
+/** call every step for a ship that takesSupply */
+export function resupply(u, dt) {
+  u.supT = (u.supT || 0) + dt; if (u.supT < 0.5) return; const step = u.supT; u.supT = 0;
+  const R = REARM.ship, S = u.supply || (u.supply = { from: null, d: 0, keys: [], held: [], pct: 1, on: false, sayT: -99 });
+  let from = null, bd = R.range;
+  for (const s of world.units) { if (!s.alive || s.nation !== u.nation || !SUPPLY[s.type]) continue; const d = Math.hypot(s.pos.x - u.pos.x, s.pos.z - u.pos.z); if (d <= bd) { bd = d; from = s; } }
+  S.from = from; S.d = bd; S.keys.length = 0; S.held.length = 0;
+  let have = 0, n = 0;
+  for (const m of u.mounts) {
+    if (m.full === Infinity) continue;
+    const short = m.full - m.rounds(); n++; have += 1 - short / m.full;
+    if (!from || short <= 0) continue;
+    if (world.t - (m.firedT ?? -1e9) < R.pause) { if (!S.held.includes(m.key)) S.held.push(m.key); continue; }   // its crew are busy firing
+    if (!S.keys.includes(m.key)) S.keys.push(m.key);
+    m.sup = (m.sup || 0) + (R.rate[m.key] || 0) * step; const add = Math.min(Math.floor(m.sup), short); m.sup -= Math.floor(m.sup); if (add <= 0) continue;
+    if (!m.def.mag) { m.ammo += add; continue; }   // no magazine below (a heavy turret): straight to the gun
+    m.store += add;
+    // a mount that had run dry goes back to work once a quarter of a magazine has come aboard (or all it was short of)
+    if (m.ammo <= 0 && !(m.loading > world.t) && m.store >= Math.min(m.def.mag * 0.25, short)) { const k = Math.min(m.def.mag, m.store); m.store -= k; m.ammo = k; m.cd = Math.max(m.cd, m.def.magReload); m.loading = world.t + m.def.magReload; }
+  }
+  S.pct = n ? have / n : 1;
+  const on = !!from && (S.keys.length > 0 || S.held.length > 0);
+  // the player is told once when a real top-up begins (more than a few rounds short) and once when it is complete
+  if (u.isPlayer) {
+    if (on && !S.told && S.pct < 0.97 && world.t - S.sayT > 30) { S.told = true; S.sayT = world.t; world.say(`In resupply range of ${from.def.label} ${from.name}: topping up the magazines`, 'info'); }
+    else if (!on && S.told) { S.told = false; if (from && S.pct > 0.999) world.say('Magazines full', 'good'); }
+  }
+  S.on = on;
+}
+/** the HUD line while a ship is being resupplied ('' when it is not): where from, a bar with how full the magazines are, and what is filling */
+export function supplyText(u) {
+  const S = u.supply; if (!S || !S.on || !S.from) return '';
+  const bar = `<b class="bar"><i style="width:${Math.round(S.pct * 50) * 2}%"></i></b> ${Math.floor(S.pct * 100)}%`, names = (l) => l.map((k) => SUPPLY_NOUN[k] || k).join(', ');
+  return S.keys.length ? `Resupplying from ${S.from.name} ${bar}  ${names(S.keys)}` + (S.held.length ? `  (not while firing: ${names(S.held)})` : '') : `Resupply from ${S.from.name} waits while you fire ${bar}  ${names(S.held)}`;
+}
+
 const NOUN = { missile: 'missiles', bomb: 'bombs', gun: 'cannon rounds', torpedo: 'torpedoes' };
 /** what to tell the player when something has run out (sp: the result of spot) */
 export function outText(u, key, sp, defs) {
+  if (u.kind === 'ship') return `Out of ${SUPPLY_NOUN[key] || 'ammunition'}. ` + (sp ? `Close to within ${(REARM.ship.range / 1000).toFixed(1)} km of ${sp.ship.def.label} ${sp.ship.name} to resupply` : 'There is no Carrier or Super Destroyer left to resupply from');
   const what = key === 'flares' ? 'flares' : NOUN[(defs[key] || {}).type] || 'ammunition';
   const where = u.kind === 'jet' ? (sp ? 'Land on the carrier to rearm' : 'There is no carrier left to rearm on')
     : u.kind === 'heli' ? (sp ? 'Land on a friendly helipad or the carrier deck to rearm' : 'There is no friendly helipad left to rearm on')

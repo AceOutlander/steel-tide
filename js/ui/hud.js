@@ -100,7 +100,7 @@ export const hud = {
     if (player.showBomb) place(E.bomb, player.bombPoint); else E.bomb.hidden = true;
     // where to rearm, while something has run out: a marker that stays on the edge of the screen when the place is out of view
     const ra = player.rearmAt;
-    if (ra && u.alive) { placeEdge(E.rearm, ra.pos); const rt = `REARM  ${(Math.hypot(ra.pos.x - u.pos.x, ra.pos.z - u.pos.z) / 1000).toFixed(1)} km`; if (E.rearm._t !== rt) { E.rearm.lastChild.textContent = rt; E.rearm._t = rt; } } else E.rearm.hidden = true;
+    if (ra && u.alive) { placeEdge(E.rearm, ra.pos); const rt = `${u.kind === 'ship' ? 'RESUPPLY' : 'REARM'}  ${(Math.hypot(ra.pos.x - u.pos.x, ra.pos.z - u.pos.z) / 1000).toFixed(1)} km`; if (E.rearm._t !== rt) { E.rearm.lastChild.textContent = rt; E.rearm._t = rt; } } else E.rearm.hidden = true;
     E.stick.hidden = !(heli && u.state === 'fly'); if (!E.stick.hidden) E.stick.firstChild.style.transform = `translate(${player.stick.x * 3.1}em, ${player.stick.y * 3.1}em)`;
     E.scope.hidden = !player.scopeView;
     u.hitFlash = Math.max(0, (u.hitFlash || 0) - dt * 1.5); E.vig.style.opacity = Math.min(0.8, u.hitFlash + (u.hp < u.maxHp * 0.25 ? 0.25 : 0));
@@ -126,7 +126,7 @@ export const hud = {
     const thr = veh.kind === 'heli' ? veh.ctl.collective * 0.5 + 0.2 : veh.throttle ?? 0; E.thr.hidden = veh.kind === 'soldier';
     const ti = E.thr.firstChild; if (thr >= 0) { ti.style.bottom = '28.6%'; ti.style.height = `${thr * 71.4}%`; } else { ti.style.height = `${-thr * 71.4}%`; ti.style.bottom = `${28.6 + thr * 71.4}%`; }
     // weapons
-    const keys = player.keys || []; let wh = '';
+    const keys = player.keys || []; let wh = ''; const filling = veh.supply && veh.supply.on ? veh.supply.keys : null;
     keys.forEach((k, i) => {
       const def = WEAPONS[k]; let am = '';
       let dry = false;
@@ -136,10 +136,11 @@ export const hud = {
       else {   // a group of mounts: how many can fire now, and the rounds they have left between them (a heavy turret counts shells)
         const ms = veh.mounts.filter((m) => m.key === k), rdy = ms.filter((m) => m.cd <= 0 && m.inArc && m.ammo > 0).length, left = ms.reduce((a, m) => a + m.rounds(), 0) * (def.salvo || 1);
         dry = left <= 0; am = dry ? 'EMPTY' : `${rdy}/${ms.length} ready` + (left === Infinity ? '' : ` · ${left.toLocaleString('en-US')}`);
+        if (filling && filling.includes(k)) am += '\u00A0▲';   // being resupplied
       }
       wh += `<div class="wp${k === veh.selKey ? ' on' : ''}${dry ? ' dry' : ''}"><span><kbd>${i + 1}</kbd>${def.name}</span><span class="am">${am}</span></div>`;
     });
-    if (veh.mounts) { const auto = {}; for (const m of veh.mounts) if (!keys.includes(m.key)) auto[m.key] = (auto[m.key] || 0) + 1; for (const k in auto) { const left = veh.mounts.reduce((a, m) => a + (m.key === k ? m.rounds() : 0), 0); wh += `<div class="wp auto"><span>${auto[k]}× ${WEAPONS[k].name}</span><span class="am">${left <= 0 ? 'EMPTY' : left === Infinity ? 'crew' : 'crew · ' + left.toLocaleString('en-US')}</span></div>`; } }
+    if (veh.mounts) { const auto = {}; for (const m of veh.mounts) if (!keys.includes(m.key)) auto[m.key] = (auto[m.key] || 0) + 1; for (const k in auto) { const left = veh.mounts.reduce((a, m) => a + (m.key === k ? m.rounds() : 0), 0); wh += `<div class="wp auto"><span>${auto[k]}× ${WEAPONS[k].name}</span><span class="am">${left <= 0 ? 'EMPTY' : left === Infinity ? 'crew' : 'crew · ' + left.toLocaleString('en-US')}${filling && filling.includes(k) ? '\u00A0▲' : ''}</span></div>`; } }
     if (u.gun) wh = `<div class="wp on"><span>${u.gun.def.name}</span><span class="am">manned</span></div>`;
     if (!wh) wh = '<div class="wp auto"><span>No weapons</span><span></span></div>';
     if (E.weap._h !== wh) { E.weap.innerHTML = wh; E.weap._h = wh; }

@@ -11,7 +11,7 @@ import { save } from '../core/save.js';
 import { V3, clamp, damp, rand, wrapPi, approach, yawToDir, T } from '../core/util.js';
 import { Mount, weapons } from './weapons.js';
 import { setAlert } from '../units/v2/sdinterior.js';
-import { begin, tick } from './rearm.js';
+import { begin, tick, takesSupply, resupply } from './rearm.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const scorchGeo = new THREE.CircleGeometry(1, 10);
@@ -174,6 +174,7 @@ export class Ship extends Unit {
     this.docked = null;   // the submarine in the dock (battlecruiser: stern dock; super destroyer: under the waterline)
     this.dockBusy = null; // a submarine on its way in or out through the hull doors
     this.doorA = 0; this.interiorOn = false;
+    this.canSupply = takesSupply(this);   // topped up at sea beside the Carrier or the Super Destroyer (rearm.js)
   }
   update(dt) {
     this.t += dt;
@@ -197,6 +198,7 @@ export class Ship extends Unit {
     this.pos.x = nx; this.pos.z = nz;
     this.float(dt, yawRate);
     this.updateMounts(dt);
+    if (this.canSupply) resupply(this, dt);
     this.effects(dt, hpF);
     if (this.model.dockDoors) this.updateDoors(dt);
     if (this.model.interior) this.updateInterior(dt);
