@@ -16,6 +16,8 @@ import { deckUnder } from './surface.js';
 import { battle } from '../world/battle.js';
 import { segSolid, inBounds, clearT, crowded, aboveWater, bridgeEye, buildCockpit, cut, fadeVeil } from './camrig.js';
 import { buildBridgeView } from '../units/v2/cabins.js';
+import { cosmetics } from '../core/cosmetics.js';
+import { wearEmblem } from '../gfx/emblem.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _f = new V3(), _g = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 // how each plane answers the stick: resp = how fast inputs build (1/s), bank = the bank angle A/D hold (rad)
@@ -29,7 +31,7 @@ export const player = {
   prompt: '', hint: '', scope: false, camShake: 0, _off: new V3(), _pullT: 1, _camTag: '', _camUnit: null, _cockUnit: null, bombPoint: new V3(), showBomb: false, lockDef: null, soldier: null,
 
   setUnit(u, keepView = false) {
-    this.unit = u; world.player = u; u.isPlayer = true; this.aimTarget = null; this.scope = false; this.stick.x = this.stick.y = 0;
+    this.unit = u; world.player = u; u.isPlayer = true; wearEmblem(u, cosmetics.emblemFor(u.nation)); /* the player's own unit wears the chosen emblem */ this.aimTarget = null; this.scope = false; this.stick.x = this.stick.y = 0;
     if (!keepView) { this.yaw = u.kind === 'soldier' ? u.look : u.yaw || Math.atan2(-(_f.set(0, 0, -1).applyQuaternion(u.quat)).x, -_f.z); this.pitch = u.kind === 'ship' || u.kind === 'sub' ? -0.12 : 0; }
     this.mode = MODES[u.kind][0];
     if (u.kind === 'soldier') this.soldier = u;
@@ -191,7 +193,7 @@ export const player = {
     else { u.lockTarget = null; u.locked = false; }
     this.hint = 'W/S collective  Mouse tilt  A/D turn  Space level out  X flares  LMB fire' + (u.type === 'transport' ? '  Land on pads, decks and islands' : '');
   },
-  leaveHeli(h) { const s = h.pilot; if (!s) return; h.isPlayer = false; h.ctl.collective = -1; s.alight(h); this.setUnit(s); if (h.type === 'transport') attachAI(h); },
+  leaveHeli(h) { const s = h.pilot; if (!s) return; h.isPlayer = false; wearEmblem(h, ''); h.ctl.collective = -1; s.alight(h); this.setUnit(s); if (h.type === 'transport') attachAI(h); },
 
   // ---- on foot ---------------------------------------------------------------------------------------------------------------
   foot(u, dt) {

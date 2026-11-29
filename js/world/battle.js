@@ -10,6 +10,7 @@ import { weapons } from '../sim/weapons.js';
 import { wrecks } from '../sim/wreck.js';
 import { cosmetics } from '../core/cosmetics.js';
 import { applyPaint } from '../gfx/paint.js';
+import { wearEmblem } from '../gfx/emblem.js';
 import { audio } from '../audio/audio.js';
 
 const sgn = (n) => (n === 'aethia' ? 1 : -1);
@@ -156,7 +157,7 @@ export const battle = {
   dressRandom(u) { if (Math.random() > 0.16) return; if (u.kind === 'soldier') this.dress(u, '', cosmetics.randomOutfit()); else this.dress(u, cosmetics.randomPaint(u.type)); },
   // is a deck spot (local point on `ship`) clear of other aircraft of that kind?
   spotFree(ship, local, kind, r) { const p = ship.toWorld(local, new V3()); return !world.units.some((o) => o.kind === kind && o.alive && o.pos.distanceTo(p) < r); },
-  releasePlayer(u) { if (!u) return; u.isPlayer = false; if (u.alive && !u.ai) attachAI(u, new V3(rand(-800, 800), 0, -900)); if (world.player === u) world.player = null; },
+  releasePlayer(u) { if (!u) return; u.isPlayer = false; wearEmblem(u, ''); /* back to the nation insignia: an emblem is the player's own */ if (u.alive && !u.ai) attachAI(u, new V3(rand(-800, 800), 0, -900)); if (world.player === u) world.player = null; },
 
   // ---- reinforcements + victory --------------------------------------------------------------------------------------------
   onKill(u) {

@@ -65,6 +65,9 @@ function repaint(mat, scheme) {
   cache.set(key, m); return m;
 }
 
+/** A material as a paint scheme leaves it (shared: made once per material and scheme). */
+export const paintedMaterial = (mat, scheme) => (SCHEME_KEYS.includes(scheme) && scheme !== 'sharkmouth' ? repaint(mat, scheme) : mat);
+
 function goldMat() { return gold || (gold = new THREE.MeshStandardMaterial({ color: 0xcfa53a, roughness: 0.32, metalness: 0.92, name: 'gold' })); }
 function flag(nation) {
   if (!flagGeo) { flagGeo = new THREE.PlaneGeometry(1, 0.62, 6, 1); const p = flagGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 6) * 0.05); flagGeo.translate(0.5, 0, 0); flagGeo.computeVertexNormals(); }
