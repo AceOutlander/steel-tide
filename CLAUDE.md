@@ -142,3 +142,30 @@ with `S.cabins = false`. What people on foot cannot walk through is worked out a
 turret or mount) and `auto: 1` boxes cut from the model above each deck; islands carry `solids` in
 `js/world/world.js`. `js/sim/surface.js` (`blocked`, `blockedWorld`, `slide`) uses them; the test is
 `tools/tests/clipcheck.js`. To look: `dev.cabins(type, nation)` saves six views to `C:\dev\steel-tide-covers\interiors\`.
+
+## Ranks
+
+- One table: `RANKS` in `js/core/ranks.js` (number, name, total XP, reward Credits, Credits bonus percent, rank-only item
+  ids, nametag, the Rank Up Now price in CAD as display data). A rank is never stored: it is always `rankOf(xp)` of one
+  saved number, `save.data.econ.xp`, so a bought rank (later: XP lifted to that rank's threshold) is the same as an earned one.
+- XP comes from the Credits events and nothing else, counted from the pay before any bonus: `XP_RATE` (kills, assists and
+  the win bonus 1 XP a Credit; taking part 3 a Credit = 900 XP). `xpForBattle(summary)` is the battle's XP, worked out from
+  the same five numbers the battle report sends, so the server can count it itself. `xpMultiplier()` is where a
+  subscription's XP bonus plugs in (1 today).
+- `js/core/economy.js` is the only code that adds XP (`addXp`) and pays rank rewards (`settleRanks`): `econ.rankPaid` is the
+  highest rank already paid, only goes up, and is saved with the Credits it paid. The Credits bonus is the highest reached
+  (not a sum), added with any other bonus in one function, `creditsBonus()`, and fixed for a battle when the player joins it.
+  The summary keeps base pay (`ships` ... `total`) apart from `bonus` and `rankCredits`.
+- A save without `xp` is converted once from its service record (`adoptServiceRecord`): kills at hull value, battles at 900.
+- Shown by: the bar in the Credits box and the PROMOTED banner (`js/ui/hud.js` `rankBar`, `promote`), the results screen and
+  the rank page (`js/ui/menus.js`, screen `ranks`; its Rank Up Now area is drawn only when `store.enabled`). The player's
+  name in the kill feed and on the Tab sheet comes from `playerIdentity()` (`{ name, rank, sub }`); a feed line may be a
+  list of parts (`world.say([text, identity, text])`). Crews worked by the computer are named by their unit and carry no badge.
+- Rank-only looks: `rankOnly: <rank>` in `js/core/cosmetics.js` (owned by having the rank, never bought, never in `owned`).
+  `ART_READY` hides an item whose art is not made yet (`paint.rank_ltcdr`, `uniform.rank_radm`): add the art, set it true.
+  Emblems (`kind: 'emblem'`, `js/gfx/emblem.js`) replace the nation insignia decal on the player's own unit only; a new
+  emblem needs a painter in `PAINTERS` and a catalogue line. Keep `insignia_` at the start of the texture name.
+- Checks: `node tools/tests/rankcheck.node.mjs` (or `rankcheck.js` `run()` on a devtest page). Behind the passcode lock:
+  `dev.xp(n)` adds XP, `dev.xp(n, true)` sets it, `dev.sortie(type, mode, duty)` plays a measured battle.
+- With accounts on, XP and rank rewards must be the server's (`store.adopt` already takes `me.xp`); nothing in the game
+  may send an XP or rank number for the server to trust.

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { gfx } from './gfx/renderer.js';
 import { ocean, waveHeight } from './gfx/ocean.js';
 import { econ, fmtCredits } from './core/economy.js';
+import { rankOf } from './core/ranks.js';
 import { store } from './core/store.js';
 import { devlock, codeHash } from './core/devlock.js';
 import { save } from './core/save.js';
@@ -100,6 +101,51 @@ export const dev = {
     econ.add(n); save.data.econ.dev = true; save.write();
     if (document.querySelector('.screen')) menus.refresh();
     return true;
+  },
+  // Developer XP: needs the passcode, like grant(). LOCAL SAVE ONLY (with an account the server holds XP). xp(n) adds n
+  // rank XP through the game's own path, so ranks are reached, their rewards paid once and PROMOTED shown exactly as in
+  // play; xp(n, true) puts the save at exactly n XP with the rewards up to that rank marked as paid and nothing paid by
+  // the call itself (going down, the ranks above can be earned, and paid, again: that is what a check wants).
+  xp(n = 1000, set = false) {
+    if (!devlock.open) return false;
+    n = Math.floor(Number(n)); if (store.signedIn || !(n >= 0)) return false;
+    if (set) { save.data.econ.xp = n; save.data.econ.rankPaid = rankOf(n); } else econ.addXp(n);
+    save.data.econ.dev = true; save.write();
+    if (document.querySelector('.screen')) menus.refresh();
+    return { xp: econ.xp, rankPaid: save.data.econ.rankPaid, credits: econ.credits };
+  },
+  // A measured battle without a person at the keys (needs the passcode: it earns Credits and XP on the local save).
+  // mode 'captain' (ships): a scripted captain on the player's own controls steers for the nearest enemy in sight (or the
+  //   enemy carrier), keeps the reticle on it and holds the trigger for `duty` of every 12 s (1 = always: far deadlier
+  //   than a person; a third is nearer to one). mode 'crew' (anything): the unit is worked by its own crew and counted as
+  //   the player's; a jet is launched first. A lost unit is replaced after 3 s. The battle runs until a carrier sinks or
+  //   for `cap` seconds; at the cap it is closed for the side whose carrier is in better shape, or as lost when level.
+  // Call it again with the same arguments until it returns the summary: one call runs for at most about 20 s.
+  sortie(type = 'corvette', mode = 'captain', duty = 0.33, cap = 720, nation = 'aethia') {
+    if (!devlock.open) return false;
+    const s = S(), P = s.player, I = s.input, foe = nation === 'aethia' ? 'extro' : 'aethia', wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x)), t0 = performance.now();
+    const take = () => { s.app.state = 'select'; s.app.play(nation, type); if (mode !== 'crew') return; if (P.unit.kind === 'jet') this.fly(6); const u = P.unit; s.battle.releasePlayer(u); u.isPlayer = true; world.player = u; };
+    const tick = (fire) => {
+      const u = P.unit; let best = null, bd = 1e9;
+      for (const e of world.units) { if (!e.alive || e.nation === u.nation || !e.seen || e.kind === 'soldier' || (e.kind === 'sub' && e.depth > 3)) continue; const d = e.pos.distanceTo(u.pos); if (d > 9000) continue; const w = e.isAir ? d * 2.5 : d; if (w < bd) { bd = w; best = e; } }
+      const goal = best || world.carriers[foe], dx = goal.pos.x - u.pos.x, dz = goal.pos.z - u.pos.z;
+      let want = Math.atan2(-dx, -dz); if (best && Math.hypot(dx, dz) < 2500) want += 1.2; // close in, then turn to open the arcs
+      const err = wrap(want - u.yaw); for (const k of ['KeyA', 'KeyD', 'KeyW']) I._release(k);
+      if (err > 0.06) I._press('KeyA'); else if (err < -0.06) I._press('KeyD'); if (u.ctl.throttle < 0.85) I._press('KeyW');
+      if (best && fire) { const c = gfx.camera.position, ax = best.pos.x - c.x, ay = best.pos.y + 2 - c.y, az = best.pos.z - c.z; P.yaw = Math.atan2(-ax, -az); P.pitch = Math.atan2(ay, Math.hypot(ax, az)); I.lmb = true; I.lmbHit = true; } else I.lmb = false;
+      s.app.advance(0.25);
+    };
+    let o = this._so; if (!o || o.key !== type + mode + nation) { s.battle.start(nation); o = this._so = { key: type + mode + nation, lost: 0, timeUp: false }; take(); }
+    while (s.battle.active && performance.now() - t0 < 20000) {
+      if (world.t >= cap) { const c = world.carriers, mine = c[nation].hp / c[nation].maxHp, theirs = c[foe].hp / c[foe].maxHp; o.timeUp = true; s.battle.finish(mine > theirs ? nation : foe); break; }
+      const u = P.unit; if (!u || !u.alive || s.app.state !== 'battle') { o.lost++; for (let i = 0; i < 180; i++) s.app.step(1 / 60); if (s.battle.active) take(); continue; }
+      if (mode === 'captain' && (u.kind === 'ship')) tick((world.t % 12) < 12 * duty); else for (let i = 0; i < 30; i++) s.app.step(1 / 60);
+    }
+    if (s.battle.active) return { running: Math.round(world.t) };
+    I.lmb = false; for (const k of ['KeyA', 'KeyD', 'KeyW']) I._release(k);
+    const q = econ.last, out = { type, mode, duty, lost: o.lost, timeUp: o.timeUp, secs: Math.round(world.t), won: q.won, kills: q.kills, assists: q.assists, ships: q.ships, aircraft: q.aircraft, infantry: q.infantry, credits: q.total, bonus: q.bonus, xp: q.xp.total };
+    this._so = null; for (let i = 0; i < 600; i++) s.app.step(1 / 60); // on to the results screen
+    return out;
   },
   // Sound checks without speakers: renders what fn() plays through the game's whole output chain and measures it.
   // Returns peak (1 = full scale), the time the sound starts, loudness every 0.1 s (dB), and loudness per band:
