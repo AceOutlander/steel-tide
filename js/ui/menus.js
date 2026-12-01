@@ -13,7 +13,7 @@ import { econ, fmtCredits, PAY, PAY_TABLE, CREDIT } from '../core/economy.js';
 import { cosmetics, ITEMS, ITEM, TIERS, SLOTS, PAINT_UNITS, MAX_ACCESSORIES, ready, rankRewards } from '../core/cosmetics.js';
 import { applyPaint } from '../gfx/paint.js';
 import { store } from '../core/store.js';
-import { RANKS, FAST_TRACK, XP_RATE, ranks, progress, rankInfo, fmtXp, fmtCad, xpBonusPct } from '../core/ranks.js';
+import { RANKS, FAST_TRACK, XP, ranks, progress, rankInfo, fmtXp, fmtCad, xpBonusPct } from '../core/ranks.js';
 import { rankBadgeUrl } from './insignia.js';
 import { applyEmblem } from '../gfx/emblem.js';
 import { battle } from '../world/battle.js';
@@ -113,7 +113,7 @@ const SCREENS = {
       <p style="color:var(--dim);line-height:1.5">Credits (${CREDIT}) are earned in battle and spent on looks in the Hangar. Only your own kills pay; an assist pays half.</p>
       <table class="paytable"><tr><th>Destroyed</th><th>Pays</th></tr>${PAY_TABLE.map((r) => `<tr><td>${r[0]}</td><td>${fmtCredits(r[1])}</td></tr>`).join('')}
         <tr><td>Assist</td><td>half the value</td></tr><tr><td>Taking part in a battle</td><td>${fmtCredits(PAY.participation)}</td></tr><tr><td>Winning the battle</td><td>${fmtCredits(PAY.win)} more</td></tr></table>
-      <p style="line-height:1.5">The same things earn rank XP: ${fmtXp(PAY.participation * XP_RATE.participation)} XP for taking part, and one XP for every Credit of the rest.</p>
+      <p style="line-height:1.5">The same things earn rank XP: ${fmtXp(XP.participation)} XP for taking part, ${fmtXp(XP.win)} more for a win, and XP for your kills and assists at a rate set for the unit you are in. The Ranks page has the details.</p>
       <p style="line-height:1.5">Soldiers pay ${fmtCredits(PAY.soldier)} each, up to ${fmtCredits(PAY.infantryCap)} per battle, so going down with a ship doesn't flood your wallet.</p>
       <p style="color:var(--dim);line-height:1.5">That limit counts everyone: marines you shoot, and the crews lost with the ships and aircraft you destroy. Ships and aircraft themselves always pay in full. The meter beside your Credits in battle shows how much infantry pay is left.</p>
       <div class="actions"><button class="btn primary" data-back>Back</button></div></div></div>`,
@@ -147,7 +147,7 @@ const SCREENS = {
       return `<div class="lrow ${st}">${badge(r.n, 2.4)}<div class="ln"><b>${r.n} · ${r.name}</b><small>${fmtXp(r.xp)} XP</small></div><div class="lr">${rankRewards(r.n).join(' · ')}</div><span class="ls">${st === 'done' ? 'Reached' : st === 'here' ? 'Your rank' : fmtXp(r.xp - xp) + ' XP to go'}</span></div>`; };
     return `<div class="screen center"><div class="panel" style="width:54em"><h2>Ranks</h2>
       <div class="rkhead">${badge(p.rank.n, 5)}<div><b>${p.rank.name}</b><span>${xpLine(p, xp)}${p.next ? ` · ${fmtXp(p.left)} XP to ${p.next.name}` : ''}</span><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></div></div>
-      <p style="color:var(--dim);line-height:1.5">Rank XP comes from what pays Credits: every Credit of pay for kills, assists and the win bonus is ${XP_RATE.kills === 1 ? 'one' : XP_RATE.kills} XP, and taking part in a battle is worth ${fmtXp(PAY.participation * XP_RATE.participation)} XP${boost ? ` (plus ${boost}% from your subscription)` : ''}. A rank is kept for good; its reward is paid once.</p>
+      <p style="color:var(--dim);line-height:1.5">A normal battle is worth about 2,000 to 3,000 rank XP in any unit: ${fmtXp(XP.participation)} XP for taking part, ${fmtXp(XP.win)} more for a win, and XP for your kills and assists${boost ? ` (plus ${boost}% from your subscription)` : ''}. Kills count at a rate set for the unit you are in, so a Patrol Boat's few kills are worth as much as a Super Destroyer's many. Above ${fmtXp(XP.soft.from)} XP in one battle, more still earns more, only less and less. A rank is kept for good; its reward is paid once.</p>
       <div class="ladder">${RANKS.map(row).join('')}</div>
       ${rankUpArea()}
       <div class="actions"><button class="btn primary" data-back>Back</button></div></div></div>`;
@@ -177,7 +177,7 @@ const SCREENS = {
       <div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>
       <h3>Rank XP</h3>
       ${xrow('Kills and assists', x.kills)}${xrow('Participation', x.participation)}${xrow('Win bonus', x.win)}
-      <div class="stat total"><span>This battle${x.mult > 1 ? ` <em>includes +${Math.round((x.mult - 1) * 100)}% XP</em>` : ''}</span><span>+${fmtXp(x.total)} XP</span></div>
+      <div class="stat total"><span>This battle${x.mult > 1 ? ` <em>includes +${Math.round((x.mult - 1) * 100)}% XP</em>` : ''}${x.eased ? ` <em>a big battle: XP above ${fmtXp(XP.soft.from)} counts for less</em>` : ''}</span><span>+${fmtXp(x.total)} XP</span></div>
       <div class="xpanim" id="xpanim">${badge(p0.rank.n, 3.6)}<div><b id="xa-name">${p0.rank.name}</b><i><u id="xa-fill" style="width:${(p0.frac * 100).toFixed(1)}%"></u></i><span id="xa-text">${xpLine(p0, x.from)}</span></div></div>
       <div class="prows">${ups}</div>
       <div class="actions"><button class="btn primary" data-continue>Next battle</button></div></div></div>`;

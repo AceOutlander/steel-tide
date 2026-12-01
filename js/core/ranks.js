@@ -31,24 +31,68 @@ export const RANKS = [
 ];
 export const MAX_RANK = RANKS.length;
 
-// ---- XP ----------------------------------------------------------------------------------------------------------------------
-// XP is counted from the Credits a battle pays before any bonus, part by part: the same five numbers the battle report
-// already carries (ships, aircraft, infantry up to its limit, participation, the win bonus). So a server can work out the
-// same XP from the report it already checks, and nothing new has to be trusted.
-// The rates: XP per Credit of each part. Kills, assists and the win bonus count one for one; taking part counts three
-// times (900 XP for the 300 Credits), so a battle with few kills is still worth playing for rank. Tuned on 21 measured
-// twelve-minute battles in eight unit types (Credits 1,025 to 6,075): XP 1,625 to 6,675, median 2,376, mean 2,960.
-export const XP_RATE = { kills: 1, participation: 3, win: 1 };
+// ---- XP: every number is in this one block -------------------------------------------------------------------------------------
+// The aim: a normal battle is worth about 2,000 to 3,000 rank XP in ANY unit. A poor one (lost, no kills) is a little
+// under, a great one a little over, and there is no wall: more always earns more, only less and less.
+// XP is still counted from what a battle pays in Credits before any bonus, so a server can work out the same XP from the
+// battle report it already checks (ships, aircraft, infantry, participation, win, and `by`: the kill pay split by the
+// unit type the player was in). Credits themselves are not changed by anything here.
+//
+//   XP for a battle = ease( participation + win (if won) + the sum over unit types of unit[type] x kill pay earned in it )
+//
+// Why a rate per unit: what a unit can sink differs enormously. Measured on 53 twelve-minute battles (both nations, every
+// unit type, the old rule of 1 XP a Credit + 900): a Super Destroyer made 6,400 to 9,525 Credits of kills a battle, a
+// Battlecruiser 3,450 to 4,875, a Corvette 1,090 to 1,875, a Fighter 725 to 1,100, a Patrol Boat 0 to 600, and the three
+// unarmed scouts and transports nothing. Each rate is about 550 divided by that unit's average, so an average battle's
+// kills are worth about 550 XP in every armed unit. (The patrol boat and the marine, whose crews made next to nothing in
+// the measured battles, are set by hand: a person at the gun does better than the crew did.)
+// The same 53 battles under this rule: every one between 2,000 and 3,225 XP; unit averages 2,000 (transport) to 2,950.
+export const XP = {
+  participation: 2000,   // XP for taking part in a battle (it was 900): what an unarmed scout or a transport earns
+  win: 400,              // XP more for winning it (it was 1,000)
+  // XP per Credit of kill and assist pay, by the unit the player was in when it was earned
+  unit: {
+    patrol: 1.5, corvette: 0.38, battlecruiser: 0.125, carrier: 0.32, superdestroyer: 0.07,
+    reconsub: 1, attacksub: 0.27,
+    fighter: 0.6, bomber: 0.6, recon: 1, transport: 1, attackheli: 0.4,
+    marine: 1.5,
+  },
+  other: 0.5,            // a unit type not in the list, or kill pay with no unit recorded
+  // The soft cap. Up to `from` XP a battle counts in full. Above it, what is over counts as span x ln(1 + over / span):
+  // it never stops rising, it only slows. With from 3,000 and span 1,500: 3,500 counts as 3,432, 4,000 as 3,766,
+  // 5,000 as 4,271, 6,000 as 4,648 and 9,000 as 5,414.
+  soft: { from: 3000, span: 1500 },
+  // A save from before ranks is converted once from its service record (js/core/economy.js adoptServiceRecord): each kill
+  // on record at this many XP a Credit of its hull value, each battle played at this many XP. Unchanged from the first rule.
+  legacy: { kill: 1, battle: 900 },
+};
 // Hook for subscriptions (+25% to +150% rank XP later): percent on top of the XP earned. Nothing gives any today.
 export function xpBonusPct() { return 0; }
 export function xpMultiplier() { return 1 + xpBonusPct() / 100; }
-/** XP for Credits just paid for a kill or an assist (before any Credits bonus). */
-export const xpForKill = (credits) => Math.round(credits * XP_RATE.kills * xpMultiplier());
-/** XP for one finished battle, from its summary (the numbers a server would use too). */
-export function xpForBattle(b, mult = xpMultiplier()) {
-  const kills = (b.ships || 0) + (b.aircraft || 0) + (b.infantry || 0);
-  return Math.round((kills * XP_RATE.kills + (b.participation || 0) * XP_RATE.participation + (b.win || 0) * XP_RATE.win) * mult);
+/** the soft cap: XP in, XP that counts out (see XP.soft). Never less than what a smaller battle would give. */
+export function xpEase(x) { const s = XP.soft; return x <= s.from ? x : s.from + s.span * Math.log(1 + (x - s.from) / s.span); }
+/** XP per Credit of kill pay earned in this unit type */
+export const xpUnitRate = (type) => (Object.prototype.hasOwnProperty.call(XP.unit, type) ? XP.unit[type] : XP.other);
+/** kill and assist XP before the soft cap, from kill pay by unit type ({ corvette: 1250, fighter: 300 }) */
+export function xpForKills(by) { let x = 0; for (const t in by || {}) x += Math.max(0, Number(by[t]) || 0) * xpUnitRate(t); return x; }
+// the kill pay of a battle summary by unit type. A summary without the split (written before it existed, or by a caller
+// that has only the five totals) is counted at the `other` rate.
+const killPay = (b) => { const tot = (b.ships || 0) + (b.aircraft || 0) + (b.infantry || 0), by = b.by && typeof b.by === 'object' ? b.by : null; if (!by) return { other: tot }; let seen = 0; for (const t in by) seen += Math.max(0, Number(by[t]) || 0); return seen === tot ? by : { other: tot }; };
+/**
+ * The parts of one finished battle's XP, from its summary (the numbers a server would use too):
+ * { participation, kills, win, total, raw (before the soft cap), eased (true if the soft cap took something) }.
+ * The parts add up to the total. A boost (mult) is applied after the soft cap, so +25% is a real +25%.
+ */
+export function xpParts(b, mult = xpMultiplier()) {
+  const part = (b.participation || 0) > 0 ? XP.participation : 0, win = (b.win || 0) > 0 ? XP.win : 0, k = xpForKills(killPay(b));
+  if (!part && !win && !k) return { participation: 0, kills: 0, win: 0, total: 0, raw: 0, eased: false };
+  const raw = part + k + win, total = Math.round(xpEase(raw) * mult), p = Math.round(part * mult), w = Math.round((xpEase(raw) - xpEase(part + k)) * mult);
+  return { participation: p, kills: total - p - w, win: w, total, raw: Math.round(raw), eased: raw > XP.soft.from };
 }
+/** XP for one finished battle, from its summary. */
+export function xpForBattle(b, mult = xpMultiplier()) { return xpParts(b, mult).total; }
+/** While a battle is being fought: the XP its kills are worth so far (taking part and the win are added when it ends). */
+export function xpDuringBattle(by, mult = xpMultiplier()) { return Math.round((xpEase(XP.participation + xpForKills(by)) - XP.participation) * mult); }
 
 // ---- reading the ladder ----------------------------------------------------------------------------------------------------------
 /** Rank number (1 to 12) for a total XP. */
