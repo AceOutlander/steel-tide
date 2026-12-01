@@ -145,3 +145,5 @@ html.mobile .scoreboard { width: 20em; font-size: .78em; } html.mobile .sbmore, 
 /* text boxes (the callsign, a unit's name): a full-height tap target, and 16 px text so iPhone Safari does not zoom in on focus */
 html.mobile .field input { min-height: 44px; font-size: max(16px, 1.15em); }
 html.mobile .csrow { gap: .5em; }
+/* the Hangar's six tabs: each as wide as its word needs, wrapping onto as many rows as it takes (never a clipped label) */
+html.mobile .htabs button { flex: 1 0 auto; padding: 0 .3em; }

@@ -127,7 +127,7 @@ export const app = {
     document.documentElement.style.setProperty('--nation', NATIONS[nation].color);
     econ.join(); econ.played(type); if (econ.data.battles < 3 && !econ.b.tipped) { econ.b.tipped = true; world.say('Tip: sinking ships pays more than taking out soldiers.', 'info'); }
     this.state = 'battle'; menus.hide(); hud.show(true); input.lock(); fpsWatch = 7; fpsT = 0; fpsN = 0; acc = 0; guard.settle();
-    hud.message(u.def.label.toUpperCase(), `${NATIONS[nation].classes[type]}${u.name ? ' · ' + u.name : ''}`, 3.5);
+    hud.message(u.def.label.toUpperCase(), `${NATIONS[nation].classes[type]}${u.customName ? ` · "${u.customName}"` : u.name ? ' · ' + u.name : ''}`, 3.5);
   },
   // The battle HUD and the menus are never on screen together: the HUD shows only during a battle (or while the player's
   // unit goes down) with no menu open. Checked every frame and whenever a menu opens or closes, so no path can leave the

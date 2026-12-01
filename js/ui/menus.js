@@ -173,13 +173,17 @@ const SCREENS = {
   },
   // Hangar: try on, buy and equip looks. Left: tabs and the list; middle: the 3D preview; right: the selected item.
   hangar: () => {
-    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']], N = NATIONS[hg.nation];
+    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories'], ['names', 'Names']], N = NATIONS[hg.nation];
     const list = ITEMS.filter((i) => i.kind === hg.tab && ready(i.id));
+    // the Names tab lists the units instead of items: each ship, submarine and aircraft type with the name it carries
+    const nrow = (k) => { const nm = names.unit(hg.nation, k); return `<button class="hitem${k === hg.unit ? ' on' : ''}" data-nunit="${k}" style="--tier:${nm ? '#ffcf4a' : '#9aa7b0'}"><b>${UNITS[k].label}</b><small>${N.classes[k]}</small><span class="st">${nm ? esc(nm) : 'No name'}</span></button>`; };
+    const shown = names.unit(hg.nation, hg.unit);
     const row = (i) => { const own = cosmetics.owns(i.id), eq = cosmetics.isEquipped(hg.nation, i.id, hg.unit), na = !cosmetics.fits(i.id, hg.unit); return `<button class="hitem${i.id === hg.sel ? ' on' : ''}${na ? ' na' : ''}" data-item="${i.id}" style="--tier:${TIERS[i.tier].color}"><b>${i.name}</b><small>${i.kind === 'accessory' ? SLOTS[i.slot] + ' · ' : ''}${TIERS[i.tier].label}</small>${na ? `<em class="only">${ONLY_AIR}</em>` : ''}<span class="st">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<i class="lock"></i>' + cosmetics.priceText(i)}</span></button>`; };
     return `<div class="screen"><div class="topbar"><h1>Hangar</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
       <div class="unitsel"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-htab="${t[0]}" class="${hg.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
-        ${hg.tab === 'paint' || hg.tab === 'emblem' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>` : hg.tab === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}
+        ${hg.tab === 'names' ? `<p class="hnote">One name for each unit type, per nation. First name ${fmtCredits(NAME_PRICES.first)}, rename ${fmtCredits(NAME_PRICES.rename)}.</p>${NAMEABLE.map(nrow).join('')}` : ''}
+        ${hg.tab === 'paint' || hg.tab === 'emblem' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>${shown ? `<p class="hnote">Named <b class="uname">${esc(shown)}</b></p>` : ''}` : hg.tab === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}
         ${list.map(row).join('')}</div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
   },
   // after every battle: what it paid, line by line
@@ -243,6 +247,8 @@ const howtoTouch = () => `<div class="screen center"><div class="panel"><h2>How 
 
 // ---- store and account screens ----
 const st = { msg: '', email: '', sent: false, del: false, fresh: false };
+// is the player typing in a text box on this screen? (a redraw would throw the text and the keyboard away)
+const typing = () => { const a = document.activeElement; return !!(a && a.tagName === 'INPUT' && a.type === 'text' && root && root.contains(a)); };
 // ---- results: the XP bar fills from where it was to where it is, one rank at a time; a click anywhere finishes it ----
 const xa = { raf: 0, from: 0, to: 0, t0: 0, dur: 0, on: false };
 function xpAnimDraw(xp) {
@@ -260,18 +266,36 @@ function xpAnimStart() {
   xa.raf = requestAnimationFrame(tick);
 }
 // ---- Hangar ----
-const hg = { tab: 'paint', sel: '', unit: 'fighter', nation: 'aethia', confirm: '', msg: '', spin: 0.6, zoom: 1, drag: false };
+const hg = { tab: 'paint', sel: '', unit: 'fighter', nation: 'aethia', confirm: '', msg: '', spin: 0.6, zoom: 1, drag: false, ntext: '' }; // ntext: the unit name being typed
 const lockedWhy = (it) => { const r = rankInfo(it.rankOnly), left = r.xp - ranks.xp; return `Reach ${r.name} to unlock it${left > 0 ? `: ${fmtXp(left)} XP to go` : ''}. It cannot be bought.`; };
 const ONLY_AIR = 'Jets and helicopters only';
 // The unit on show is the player's choice ("Show on"): selecting an item never changes it. A paint that unit cannot
 // wear is not drawn on it; the unit stays as it is equipped now.
 function hangarPreview() {
+  if (hg.tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
   const it = ITEM[hg.sel]; if (!it) return;
   if (it.kind === 'paint') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.fits(it.id, hg.unit) ? it.key : cosmetics.paintFor(hg.nation, hg.unit) });
   else if (it.kind === 'emblem') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit), emblem: it.key });
   else { const o = cosmetics.outfit(hg.nation); if (it.kind === 'helmet') o.helmet = it.key; else if (it.kind === 'uniform') o.uniform = it.key; else { o.acc = o.acc.filter((k) => ITEM['acc.' + k].slot !== it.slot); if (o.acc.length >= MAX_ACCESSORIES) o.acc.pop(); o.acc.push(it.key); } showroomSet({ nation: hg.nation, unit: 'marine', outfit: o }); }
 }
+// The Names tab's card: the unit, the name it carries, a box to type a new one, the price and the two-step button.
+// The first press checks the name (js/core/namefilter.js) and asks; the second pays (5,000 the first time, 2,000 to rename).
+function nameInfo() {
+  const box = el('hinfo'); if (!box) return;
+  const k = hg.unit, d = UNITS[k], cur = names.unit(hg.nation, k), price = names.price(hg.nation, k), short = Math.max(0, price - econ.credits), asking = hg.confirm === 'name:' + k;
+  const act = short > 0 ? `<p class="need">Need ${fmtCredits(short)} more</p><button class="btn" data-store>${store.enabled ? 'Get Credits' : 'Get Credits (store coming soon)'}</button>`
+    : asking ? `<button class="btn primary" data-nameunit>Confirm: pay ${fmtCredits(price)}</button><button class="btn" data-namecancel>Cancel</button>`
+      : `<button class="btn primary" data-nameunit>${cur ? `Rename for ${fmtCredits(price)}` : `Name it for ${fmtCredits(price)}`}</button>`;
+  box.innerHTML = `<h2>${d.label}</h2><div class="cls" style="color:${NATIONS[hg.nation].color}">${NATIONS[hg.nation].classes[k]}</div>
+    <div class="namecard${cur || asking ? '' : ' none'}"><small>${asking ? (cur ? `Rename ${esc(cur)} to` : 'Name it') : cur ? 'Named' : 'No name yet'}</small><b>${asking ? esc(hg.ntext) : cur ? esc(cur) : d.label}</b></div>
+    <p>Give your ${d.label} a name of its own. It is shown in the kill feed when it destroys an enemy ("Extro corvette was destroyed by <b>${esc(cur || 'DeathBringer')}</b>!"), on this card and on the results screen.</p>
+    ${asking ? '' : `<label class="field">${cur ? 'New name' : 'Name'}${nameInput('un-name', hg.ntext, cur ? 'A new name' : 'A name for it')}</label><p class="hnote">${nameRules} Offensive names are not allowed.</p>`}
+    <div class="stat"><span>${cur ? 'Rename' : 'First name'}</span><span>${fmtCredits(price)}</span></div><div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>
+    <p class="hmsg" id="un-msg">${esc(hg.msg)}</p>
+    <div class="hact">${act}</div><p class="hnote">Names are saved for ${NATIONS[hg.nation].name}: your ${NATIONS[otherNation(hg.nation)].name} ${d.label} can carry a different one. A name is a look only.</p>`;
+}
 function hangarInfo() {
+  if (hg.tab === 'names') return nameInfo();
   const box = el('hinfo'), it = ITEM[hg.sel]; if (!box || !it) return;
   const own = cosmetics.owns(it.id), eq = cosmetics.isEquipped(hg.nation, it.id, hg.unit), short = Math.max(0, it.price - econ.credits), T = TIERS[it.tier];
   const na = !cosmetics.fits(it.id, hg.unit), allLabel = it.air ? 'Apply to every aircraft' : 'Apply to all units';
@@ -305,7 +329,8 @@ function unitInfo() {
       + (short > 0 ? `<p class="need">Need ${fmtCredits(short)} more</p>${store.enabled ? '<button class="btn" data-store>Get Credits</button>' : '<p class="hnote">Store coming soon. Credits are earned in battle.</p>'}`
         : `<button class="btn primary" data-unlock>${ul.confirm ? `Confirm: spend ${fmtCredits(d.unlock)}` : `Unlock for ${fmtCredits(d.unlock)}`}</button>`) + `<p class="hmsg">${ul.msg}</p>`;
   const where = d.kind === 'jet' ? 'Starts on the carrier catapult.' : d.kind === 'heli' ? 'Starts on the carrier helipad.' : d.kind === 'soldier' ? 'Starts on the carrier flight deck, next to the helipad.' : d.manualAA ? 'You take command of your side\'s Super Destroyer, or a new one joins the battle. There is never more than one a side.' : d.kind === 'ship' ? 'You take command of one of the fleet\'s ships.' : '';
-  box.innerHTML = `<h2>${d.label}</h2><div class="cls">${N.classes[unit]}</div><p>${d.blurb}</p>
+  const cname = names.unit(nation, unit);
+  box.innerHTML = `<h2>${d.label}</h2><div class="cls">${N.classes[unit]}${cname ? ` · <b class="uname">${esc(cname)}</b>` : ''}</div><p>${d.blurb}</p>
     <div class="stat"><span>Role</span><span>${d.role}</span></div><div class="stat"><span>Crew</span><span>${d.crew.toLocaleString('en-US')}</span></div><div class="stat"><span>Top speed</span><span>${sp}</span></div>
     <div class="stat"><span>Weapons</span><span>${wl}</span></div><div class="stat"><span>Radar range</span><span>${(d.radar / 1000).toFixed(1)} km</span></div>${extra}${big}
     <p style="margin-top:1em;font-size:.88em">${where}</p>${locked ? '' : dockOpt}
@@ -342,9 +367,9 @@ export const menus = {
   init(a) {
     app = a; root = el('screens');
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
-    store.onChange = () => { if (cur === 'title' || cur === 'units' || cur === 'hangar' || cur === 'ranks') this.refresh(); };
-    // Enter in the callsign box presses Save
-    root.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.target.id !== 'cs-name') return; const b = root.querySelector('[data-cssave]'); if (b) { e.preventDefault(); b.click(); } });
+    store.onChange = () => { if (cur === 'title' || cur === 'units' || (cur === 'hangar' && !typing()) || cur === 'ranks') this.refresh(); };
+    // Enter in a name box presses its button; typing a different unit name takes back a "Confirm"
+    root.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !e.target.id) return; const b = e.target.id === 'cs-name' ? root.querySelector('[data-cssave]') : e.target.id === 'un-name' ? root.querySelector('[data-nameunit]') : null; if (b) { e.preventDefault(); b.click(); } });
     root.addEventListener('click', (e) => { if (cur === 'results' && xa.on) xpAnimStop(true); this.click(e); }); // any click finishes the XP bar
     const pts = new Map(), spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
     root.addEventListener('pointerdown', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); hg.drag = true; hg.px = e.clientX; if (pts.size === 2) hg.pinch = spread(); try { e.target.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } } });
@@ -368,7 +393,7 @@ export const menus = {
     if (cur && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
-    if (name === 'hangar' && !hg.sel) { hg.nation = world.playerNation || nation; hg.sel = ITEMS.find((i) => i.kind === hg.tab).id; }
+    if (name === 'hangar' && !hg.sel) { hg.nation = world.playerNation || nation; hg.sel = ITEMS.find((i) => i.kind === 'paint').id; }
     xpAnimStop(false);
     if (cur === 'customize' && name !== 'customize') touch.customizeClose();
     cur = name; root.innerHTML = SCREENS[name]();
@@ -409,6 +434,21 @@ export const menus = {
       names.setCallsign(r.name); done(); return;
     }
     if (d.csskip !== undefined) { names.asked(); cs.first = false; this.show('title'); return; }
+    // ---- a unit's own name (Hangar, Names): first press checks and asks, second press pays ----
+    if (d.nunit) { hg.unit = d.nunit; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
+    if (d.namecancel !== undefined) { hg.confirm = ''; hg.msg = ''; nameInfo(); return; }
+    if (d.nameunit !== undefined) {
+      const key = 'name:' + hg.unit, box = el('un-name'), had = names.unit(hg.nation, hg.unit);
+      if (hg.confirm !== key) {
+        hg.ntext = box ? box.value : hg.ntext; const r = checkName(hg.ntext);
+        if (!r.ok || r.name === had) { hg.msg = r.ok ? 'That is already its name.' : r.reason; const o = el('un-msg'); if (o) o.textContent = hg.msg; if (box) box.focus(); return; }
+        hg.ntext = r.name; hg.confirm = key; hg.msg = ''; nameInfo(); return;
+      }
+      hg.confirm = '';
+      const told = (ok, msg) => { hg.msg = ok ? `Named. Your ${UNITS[hg.unit].label} is now ${names.unit(hg.nation, hg.unit)}.` : msg || 'Could not name it.'; if (ok) hg.ntext = ''; if (cur === 'hangar') this.refresh(); };
+      if (store.signedIn) { hg.msg = 'Naming…'; nameInfo(); store.nameUnit(hg.nation, hg.unit, hg.ntext).then((a) => told(a.ok, a.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : a.message)); return; }
+      const r = names.setUnit(hg.nation, hg.unit, hg.ntext); told(r.ok, r.reason); return;
+    }
     if (d.go === 'account' && !store.signedIn && store.goSignIn()) return; // the site's sign-in page, then back
     if (d.go) { this.show(d.go); return; }
     // touch options (kept per device by js/ui/touch.js, not in the save)
@@ -438,8 +478,8 @@ export const menus = {
     if (d.verify !== undefined) { const code = ((el('acct-code') || {}).value || '').trim(); st.msg = 'Checking…'; store.verify(st.email, code).then((r) => { st.msg = r.ok ? 'Signed in. Your account keeps your Credits and items on any computer.' : r.message || 'That code is not right.'; if (r.ok) { st.sent = false; st.fresh = true; } if (cur === 'account') this.refresh(); }); return; }
     if (d.signout !== undefined) { store.signOut().then(() => { st.msg = 'Signed out. Playing as a guest.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     if (d.delacct !== undefined) { if (!st.del) { st.del = true; st.msg = 'This removes your account, Credits and cosmetics from the server for good.'; return this.refresh(); } st.del = false; store.deleteAccount().then((r) => { st.msg = r.ok ? 'Account deleted.' : r.message || 'Could not delete the account.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
-    if (d.htab) { hg.tab = d.htab; hg.sel = ITEMS.find((i) => i.kind === hg.tab && ready(i.id)).id; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
-    if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; return this.refresh(); }
+    if (d.htab) { hg.tab = d.htab; if (d.htab !== 'names') hg.sel = ITEMS.find((i) => i.kind === hg.tab && ready(i.id)).id; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
+    if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; hg.confirm = ''; return this.refresh(); }
     if (d.item) { hg.sel = d.item; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.buy) { if (hg.confirm !== d.buy) { hg.confirm = d.buy; hangarInfo(); return; } hg.confirm = '';
       if (store.signedIn) { hg.msg = 'Buying…'; hangarInfo(); store.buyCosmetic(d.buy).then((r) => { hg.msg = r.ok ? 'Bought. It is yours for good.' : r.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : r.message || 'Could not buy that.'; if (cur === 'hangar') this.refresh(); }); return; }
@@ -463,7 +503,7 @@ export const menus = {
     if (d.resetkeys !== undefined) { save.settings.keys = {}; save.write(); const s = stack; this.show('settings'); stack = s; }
   },
   inputEv(e) {
-    const ds = e.target.dataset; if (e.target.id === 'cs-name') return;
+    const ds = e.target.dataset; if (e.target.id === 'un-name') { hg.ntext = e.target.value; return; } if (e.target.id === 'cs-name') return;
     if (ds.tset) { const v = Number(e.target.value); touch.setOpt(ds.tset, v); const o = el('v-t' + ds.tset); if (o) o.textContent = v.toFixed(2); return; }
     if (ds.cz) { touch.customizeSet(ds.cz, Number(e.target.value)); return; }
     const id = ds.set; if (!id) return; const v = Number(e.target.value), s = save.settings; s[id] = v; save.write();

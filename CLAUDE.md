@@ -150,10 +150,17 @@ turret or mount) and `auto: 1` boxes cut from the model above each deck; islands
 - One table: `RANKS` in `js/core/ranks.js` (number, name, total XP, reward Credits, Credits bonus percent, rank-only item
   ids, nametag, the Rank Up Now price in CAD as display data). A rank is never stored: it is always `rankOf(xp)` of one
   saved number, `save.data.econ.xp`, so a bought rank (later: XP lifted to that rank's threshold) is the same as an earned one.
-- XP comes from the Credits events and nothing else, counted from the pay before any bonus: `XP_RATE` (kills, assists and
-  the win bonus 1 XP a Credit; taking part 3 a Credit = 900 XP). `xpForBattle(summary)` is the battle's XP, worked out from
-  the same five numbers the battle report sends, so the server can count it itself. `xpMultiplier()` is where a
-  subscription's XP bonus plugs in (1 today).
+- XP comes from the Credits events and nothing else, counted from the pay before any bonus. Every number is in ONE block,
+  `XP` in `js/core/ranks.js`: `participation` (2,000), `win` (400), `unit` (XP per Credit of kill and assist pay, by the
+  unit type the player was in: from 1.5 for the Patrol Boat and the marine down to 0.07 for the Super Destroyer), `other`, the soft
+  cap `soft` (`xpEase`: full up to 3,000 XP a battle, then span x ln(1 + over / span): never a wall) and `legacy` (old
+  saves). The aim is 2,000 to 3,000 XP for a normal battle in any unit; the rates were set from 53 measured twelve-minute
+  battles (the comment above the block has the numbers). Credits are untouched by it. `xpForBattle(summary)` is the
+  battle's XP, worked out from numbers the battle report sends (the five totals plus `by`, the kill pay split by unit
+  type, which must add up to ships + aircraft + infantry or it is ignored), so the server can count it itself.
+  During a battle `xpDuringBattle` ticks the kills' share up; the end adds the rest, never less than nothing.
+  `xpMultiplier()` is where a subscription's XP bonus plugs in (1 today). To retune: change `XP`, then the measured
+  table in `tools/tests/rankcheck.js` (`NORMAL`, `GREAT`) says whether every unit still lands in range.
 - `js/core/economy.js` is the only code that adds XP (`addXp`) and pays rank rewards (`settleRanks`): `econ.rankPaid` is the
   highest rank already paid, only goes up, and is saved with the Credits it paid. The Credits bonus is the highest reached
   (not a sum), added with any other bonus in one function, `creditsBonus()`, and fixed for a battle when the player joins it.
@@ -161,16 +168,54 @@ turret or mount) and `auto: 1` boxes cut from the model above each deck; islands
 - A save without `xp` is converted once from its service record (`adoptServiceRecord`): kills at hull value, battles at 900.
 - Shown by: the bar in the Credits box and the PROMOTED banner (`js/ui/hud.js` `rankBar`, `promote`), the results screen and
   the rank page (`js/ui/menus.js`, screen `ranks`; its Rank Up Now area is drawn only when `store.enabled`). The player's
-  name in the kill feed and on the Tab sheet comes from `playerIdentity()` (`{ name, rank, sub }`); a feed line may be a
-  list of parts (`world.say([text, identity, text])`). Crews worked by the computer are named by their unit and carry no badge.
+  name in the kill feed and on the Tab sheet comes from `playerIdentity()` (`{ name, rank, sub }`: the name is the callsign,
+  see "Names" below); a feed line may be a list of parts (`world.say([text, identity, text])`). Crews worked by the computer
+  are named by their unit and carry no badge.
 - Rank-only looks: `rankOnly: <rank>` in `js/core/cosmetics.js` (owned by having the rank, never bought, never in `owned`).
   `ART_READY` hides an item whose art is not made yet (`paint.rank_ltcdr`, `uniform.rank_radm`): add the art, set it true.
   Emblems (`kind: 'emblem'`, `js/gfx/emblem.js`) replace the nation insignia decal on the player's own unit only; a new
   emblem needs a painter in `PAINTERS` and a catalogue line. Keep `insignia_` at the start of the texture name.
-- Checks: `node tools/tests/rankcheck.node.mjs` (or `rankcheck.js` `run()` on a devtest page). Behind the passcode lock:
+- Checks: `node tools/tests/rankcheck.node.mjs` (or `rankcheck.js` `run()` on a devtest page; it also holds the XP rule's
+  checks: every unit 2,000 to 3,000 for a normal battle, the soft cap, XP only rising). Behind the passcode lock:
   `dev.xp(n)` adds XP, `dev.xp(n, true)` sets it, `dev.sortie(type, mode, duty)` plays a measured battle.
 - With accounts on, XP and rank rewards must be the server's (`store.adopt` already takes `me.xp`); nothing in the game
   may send an XP or rank number for the server to trust.
+
+## Names: callsign, unit names, the filter, reports
+
+- **The filter:** `js/core/namefilter.js` (imports nothing, so the server can run the same file). `NAME_RULES` (3 to 16
+  characters; letters, digits, space, `_`, `-`), the word lists (`ANYWHERE`: refused inside any word and across spaces;
+  `WHOLE`: refused only as a word of its own, because "torpedo", "cockpit" and "sextant" must pass), `RESERVED`, the digit
+  swaps. `checkName(text)` gives `{ ok, reason, code, name }`; the reason never repeats the word. Every name a player types
+  goes through it, and a stored name it refuses (an edited save) is not shown.
+- **Callsign:** `js/core/names.js` keeps it in `save.data.profile` (`callsign`, `picked`, `asked`). `names.init()` (called
+  right after `save.load()`) gives a save without one a guest name, "Sailor" and four digits, which then stays. The title
+  screen asks once (`menus.show('title')` turns into the `callsign` screen while `names.ask`); Skip keeps the guest name.
+  Settings has a Callsign row. It is free. Shown with the rank badge by `playerIdentity()` (kill feed, Tab sheet) and by
+  `meTag()` in `js/ui/menus.js` (title, Settings, results, Ranks).
+- **Unit names:** one per ship, submarine or aircraft type per nation (`names.NAMEABLE`: not the marine), in
+  `save.data.econ.names[nation][type]`. Prices are `NAME_PRICES` in `js/core/economy.js` (first 5,000, rename 2,000), paid
+  with `econ.spend` in the same save write as the name (`names.setUnit`). The Hangar's Names tab is the shop (type, press:
+  the name is checked and a Confirm asked; press again: paid). `player.setUnit` puts the name on the unit the player
+  takes (`unit.customName`), `battle.releasePlayer` takes it off. A kill by a named unit reads "<victim> was destroyed by
+  <name>! <badge + callsign>: <pay>" (`Unit.kill` in `js/sim/unit.js`); it is also on the HUD status box, the unit card and
+  the results screen ("Fought in", from `summary.units` and `summary.by`).
+- **Reports:** `reportName({ name, kind, where })` in `js/core/report.js` queues to `save.data.reports` (20 at most) and
+  posts only when `store.wireReports()` finds a backend switched on (never today). The button is
+  `js/ui/reportbtn.js` (`reportControl` / `reportHtml` + `reportClick`): two presses, no hover. It is placed NOWHERE yet:
+  the game shows no other player's name today. Put it beside every callsign or unit name that is not the player's own
+  the day such names appear.
+- **With an account** (off today) the server has the last word: `store.setCallsign`, `store.nameUnit` and what `store.adopt`
+  takes from `me.callsign` / `me.names` are written against endpoints that do not exist yet.
+- Old saves load as they are: the new fields get defaults in `save.load()`.
+- Check: `node tools/tests/namecheck.node.mjs` (or `namecheck.js` `await run()` on a devtest page).
+
+## The marine shuttle
+
+The transport helicopter under its own crew (`HeliAI.planTransport` in `js/sim/ai.js`; numbers in `SHUTTLE_CFG`): load on
+the carrier's pad 0, fly to its side's island pad, unload, fly back, load again. "Arrived" means on the ground (not on
+a deck) near the pad. `dev.shuttleLog()` switches on a log of every leg (takeoff, landed at the island, leaving the
+island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog()` is the landing log.
 
 ## Touch and mobile (since Phase 1.5)
 

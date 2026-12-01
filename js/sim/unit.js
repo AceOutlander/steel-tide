@@ -105,8 +105,11 @@ export class Unit {
     const pay = world.onPay ? world.onPay(this, by) : null; // Credits for the player's own kills and assists
     // The player is the one named person in the feed (rank badge and name plate, js/core/ranks.js playerIdentity). Crews
     // worked by the computer are named by their unit, with no badge: a ship or an aircraft holds no rank.
-    const me = playerIdentity(), my = this.isPlayer ? `${this.def.label}${this.name ? ' ' + this.name : ''}` : '';
-    world.say(pay && pay.mine ? [`${this.label} ${verb} by `, me, `: ${pay.text}`]
+    // A unit the player has given a name of its own (js/core/names.js) is called by it: "Extro corvette Squall was destroyed
+    // by DeathBringer!", then the callsign and the pay as before.
+    const me = playerIdentity(), own = (u) => (u && u.isPlayer && u.customName) || '';
+    const my = this.isPlayer ? `${this.def.label}${own(this) ? ` "${own(this)}"` : this.name ? ' ' + this.name : ''}` : '';
+    world.say(pay && pay.mine ? (own(by) ? [`${this.label} was destroyed by ${own(by)}! `, me, `: ${pay.text}`] : [`${this.label} ${verb} by `, me, `: ${pay.text}`])
       : this.isPlayer ? [me, ` (${my}) ${verb}${by ? ' by ' + by.label : ''}`]
         : pay ? [`${this.label} ${verb}${by ? ' by ' + by.label : ''}. Assist, `, me, `: ${pay.text}`]
           : `${this.label} ${verb}${by ? ' by ' + by.label : ''}`, pay ? 'mine' : cls);

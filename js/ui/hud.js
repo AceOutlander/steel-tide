@@ -123,7 +123,7 @@ export const hud = {
     // ---- slower text ----
     acc += dt; if (acc < 0.09) return; const step = acc; acc = 0;
     const N = NATIONS[u.nation];
-    E.cl.textContent = N.classes[veh.type] || veh.def.label; E.nm.textContent = veh.name ? `${veh.def.label} ${veh.name}` : veh.def.label;
+    E.cl.textContent = N.classes[veh.type] || veh.def.label; E.nm.textContent = veh.isPlayer && veh.customName ? `${veh.def.label} "${veh.customName}"` : veh.name ? `${veh.def.label} ${veh.name}` : veh.def.label;
     const hp = clamp(veh.hp / veh.maxHp, 0, 1); E.hp.style.width = `${hp * 100}%`; E.hp.style.background = hp > 0.5 ? 'var(--good)' : hp > 0.25 ? 'var(--warn)' : 'var(--bad)';
     const hdg = ((((-(veh.kind === 'soldier' ? veh.look : veh.yaw) * 180) / Math.PI) % 360) + 360) % 360;
     const cells = [];
