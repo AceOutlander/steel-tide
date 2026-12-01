@@ -1,5 +1,21 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.10.1 (the rifles and their attachments get real models)
+
+- **The M4A1 and the AUG A3 are proper models now**, in place of the stand-in shapes: receiver, rail, handguard,
+  stock, magazine, flip-up iron sights, bolt and selector details, worn metal and polymer. No maker's marks.
+- **The ten rifle attachments too:** the 1x holographic sight (boxy body, hood, rectangular window, two-screw
+  clamp), the 1.5x prism sight, the 3x telescopic sight on its ring mount, vertical and angled grips, laser,
+  flashlight, flash hider, suppressor and muzzle brake. Each sight lines up on the centre of the screen when aimed,
+  and the holographic window now frames the view (about a quarter of the screen height) and no longer fills it.
+- You see them in first person, on every marine in third person, on computer-controlled marines and in the Gunsmith.
+- The files (2.9 MB on a computer, 1.4 MB on a phone) are only fetched when a marine or the Gunsmith is on screen,
+  never at game start; until they arrive, and if one ever fails, the old stand-in shape is drawn.
+- **Still stand-ins:** the two pistols and their attachments. They are next.
+- For the code: the Blender scripts are in `tools/weapons/` (everything is made by script, nothing downloaded),
+  the small copies come from `tools/mobile/build.py -- --weapons`, checks `tools/tests/gunfiles.node.mjs`,
+  how-to in `docs/WEAPONS.md`.
+
 ## Beta 0.10.0 (marine weapons and the Gunsmith: first step)
 
 - **Two guns a marine.** Extro marines carry the M4A1 and the USP .45, Aethian marines the AUG A3 and the Glock 17.
