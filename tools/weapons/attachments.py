@@ -52,7 +52,8 @@ def acog():
     add(box('base', (0.03, 0.012, 0.062), (0, 0.006, 0), mat='anod', bevel=0.0015))
     for z in (-0.017, 0.017): add(cyl('thumbscrew', 0.0062, -0.0265, -0.0155, (0.006, z), 'x', 12, 'knurl', bevel=0.0008), small=True)
     add(lathe('ocular', [(0.0455, 0.0135), (0.05, 0.0138), (0.05, 0.0168), (0.03, 0.0172), (0.01, 0.0165)], 36, (0, cy), 'z', 'anod', bevel=0.0006))
-    add(cyl('ocular_ring', 0.0176, 0.036, 0.0495, (0, cy), 'z', 36, 'rubber', bevel=0.001))
+    # (a RING: a solid plug here would cap the lens and the eye would see rubber, not the world)
+    add(lathe('ocular_ring', [(0.036, 0.0176), (0.0495, 0.0176), (0.0495, 0.0166), (0.036, 0.0166), (0.036, 0.0176)], 36, (0, cy), 'z', 'rubber', False, False, bevel=0.0008))
     add(cyl('lens_rear', 0.0134, 0.0448, 0.0453, (0, cy), 'z', 36, 'lens', bevel=0))
     add(gk.loft('housing', [(-0.014, 0.012, 0.052, 0.017), (0.0, 0.012, 0.056, 0.0178), (0.02, 0.012, 0.056, 0.0178), (0.026, 0.016, 0.051, 0.016)], 16, 5.0, 'anod'))
     add(lathe('objective', [(-0.022, 0.016), (-0.03, 0.0176), (-0.05, 0.0176), (-0.052, 0.0166), (-0.052, 0.0146), (-0.046, 0.0146)], 20, (0, cy), 'z', 'anod', bevel=0.0006))
@@ -62,7 +63,7 @@ def acog():
     add(cyl('adjust_top', 0.0072, 0.055, 0.0615, (0, 0.014), 'y', 12, 'knurl', bevel=0.0008), small=True)
     add(cyl('adjust_side', 0.0072, 0.017, 0.0238, (0.036, -0.004), 'x', 12, 'knurl', bevel=0.0008), small=True)
     zr = 0.0462
-    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.068)}, extras=[gk.reticle((0, cy, zr), r=0.0132, mask=True)], size=0.2, at=(0, 0.03, 0))
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.068)}, extras=[gk.reticle((0, cy, zr), r=0.0135, mask=True)], size=0.2, at=(0, 0.03, 0))
 
 def scope3():
     """3x telescopic: a short tube scope on a one-piece mount with two rings, two turrets, a power ring, a rubber eyepiece."""
@@ -73,7 +74,8 @@ def scope3():
         add(lathe('ring', [(z - 0.007, 0.0196), (z + 0.007, 0.0196), (z + 0.007, 0.0149), (z - 0.007, 0.0149), (z - 0.007, 0.0196)], 20, (0, cy), 'z', 'anod', False, False, bevel=0.0008))
         for s in (-1, 1): add(cyl('ring_screw', 0.0022, cy + 0.0165, cy + 0.0185, (s * 0.011, z), 'y', 6, 'steel', bevel=0), small=True)
     add(lathe('tube', [(0.0985, 0.017), (0.105, 0.0172), (0.105, 0.02), (0.085, 0.02), (0.066, 0.0175), (0.058, 0.015), (-0.058, 0.015), (-0.066, 0.0165), (-0.085, 0.0205), (-0.105, 0.0205), (-0.105, 0.018), (-0.097, 0.018)], 36, (0, cy), 'z', 'anod', bevel=0.0006))
-    add(cyl('eyepiece', 0.0207, 0.094, 0.1056, (0, cy), 'z', 36, 'rubber', bevel=0.0012))
+    # (a RING, as on the prism sight: nothing may lie between the eye and the lens)
+    add(lathe('eyepiece', [(0.094, 0.0207), (0.1056, 0.0207), (0.1056, 0.0173), (0.094, 0.0173), (0.094, 0.0207)], 36, (0, cy), 'z', 'rubber', False, False, bevel=0.001))
     add(cyl('power_ring', 0.0188, 0.064, 0.076, (0, cy), 'z', 24, 'knurl', bevel=0.0008))
     add(cyl('lens_rear', 0.0171, 0.0975, 0.098, (0, cy), 'z', 36, 'lens', bevel=0))
     add(cyl('lens_front', 0.0181, -0.0975, -0.097, (0, cy), 'z', 24, 'lens', bevel=0))
@@ -81,7 +83,7 @@ def scope3():
     add(cyl('turret_top', 0.0105, cy + 0.014, cy + 0.028, (0, -0.004), 'y', 16, 'knurl', bevel=0.001))
     add(cyl('turret_side', 0.0105, 0.014, 0.028, (cy, -0.004), 'x', 16, 'knurl', bevel=0.001))
     zr = 0.0988
-    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.085)}, extras=[gk.reticle((0, cy, zr), r=0.0168, mask=True)], size=0.32, at=(0, 0.03, 0))
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.085)}, extras=[gk.reticle((0, cy, zr), r=0.0172, mask=True)], size=0.32, at=(0, 0.03, 0))
 
 # ------------------------------------------------------------------ under the barrel
 def under_clamp(length, width=0.03, mat='poly'):
