@@ -235,18 +235,26 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   `u.lightOn`. `setLoadout(loadout.carry(nation))` for the player (`js/world/battle.js`), `loadout.crew(nation)` for
   marines worked by the computer. A shot sets `noiseT` / `noiseR` (who hears it: `knows()` in `js/sim/ai.js`) and,
   unless suppressed, `flashT` / `flashR` (`world.detects` returns `'flash'`; the radar draws a ring).
-- **Models:** `js/units/v2/guns.js` `buildGun(id, fit, { lod, fp, ret })`: code-built stand-ins today, files from
-  `assets/weapons/` when `assets/weapons/index.json` lists them. **docs/WEAPONS.md is the contract** (axes, origin,
-  `ap_*` nodes, the `reticle` plane, budgets). Reticles are a shader on that plane; a magnifying sight's lens is drawn
-  first and masks the gun behind it. First person: `js/sim/v2/fpview.js` (it also owns the ONE flashlight spot light,
-  the player's, hidden when off). Third person: `opts.gun` / `setFigureGun` in `js/units/v2/human.js`.
+- **Models:** `js/units/v2/guns.js` `buildGun(id, fit, { lod, fp, ret })`: a file from `assets/weapons/` when
+  `assets/weapons/index.json` lists it (the two rifles and the ten rifle attachments, made by the Blender scripts in
+  `tools/weapons/`), else a code-built stand-in (the pistols and their parts, and any file that fails to load).
+  **docs/WEAPONS.md is the contract** (axes, origin, `ap_*` nodes, the `reticle` plane, budgets) and says how to
+  rebuild a file. Weapon files are never fetched at game start: they are asked for at the first real need
+  (`guns.need()`: the player is a marine, the Hangar shows a marine or the Gunsmith, or a marine is drawn near the
+  camera after the player has deployed), the stand-in is drawn meanwhile, and `guns.onLoad` tells the holders (first
+  person, every armed figure, the Gunsmith's bench) to rebuild once. Phones and Fast Graphics take the copies in `assets/weapons/m/`
+  (`tools/mobile/build.py -- --weapons`). Reticles are a shader on the sight's plane; a magnifying sight's lens is
+  drawn first and masks the gun behind it. First person: `js/sim/v2/fpview.js` (it also owns the ONE flashlight spot
+  light, the player's, hidden when off). Third person: `opts.gun` / `setFigureGun` in `js/units/v2/human.js`.
 - **The Gunsmith** is a Hangar tab: `js/ui/gunsmith.js`, drawn by `js/ui/menus.js` from the shared Hangar parts.
 - **Touch:** WEAPON changes gun, AIM is the sight, `light` (LIGHT) shows only while the gun in hand has a flashlight.
 - **To look and to check:** behind the passcode lock, `dev.gun(mainFit, sideFit, reticle)` and `dev.aim(true)`;
   `dev.uishot(name, dir, 2, true)` keeps the first-person gun in the picture. `node tools/tests/guncheck.node.mjs`
   (config: sidegrades, every attachment has a cost, the owner's reticle table), and `guncheck.js` `await run()` on a
   `?devtest&auto=marine` page (switching, magazines, unlocks, loadouts, effects, the crews' guns; it works on a copy
-  of the save and puts the real one back).
+  of the save and puts the real one back). The files themselves: `node tools/tests/gunfiles.node.mjs` (the contract,
+  and guns.js putting every fit together), and `blender -b --python tools/weapons/fitcheck.py -- <folder>` (pictures of
+  each rifle fitted, from the side and through every sight with the first-person camera's numbers).
 
 ## Touch and mobile (since Phase 1.5)
 

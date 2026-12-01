@@ -45,3 +45,9 @@ kit are built by the game's own code. Only CC0 material may be added here.
 The models in `assets/cosmetics/` are made for this game by the scripts in `tools/cosmetics/` (Blender 5.1): shapes,
 textures and baked maps are all generated there. Nothing in them is downloaded, and they carry no real maker's logos
 or markings.
+
+## Marine weapons
+
+The rifles and attachments in `assets/weapons/` are made for this game by the scripts in `tools/weapons/` (Blender
+5.1): shapes, materials and baked maps are all generated there. No outside model, texture or HDRI is used, so there
+is nothing to credit, and the models carry no maker's names, logos, roll marks, serial numbers or text.
