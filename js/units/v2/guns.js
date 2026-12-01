@@ -120,7 +120,8 @@ const MODELS = {
   },
   usp45: {
     len: 0.21, k: 0.72, pistol: true, ap: { sight: [0, 0.05, 0.012], under: [0, -0.017, -0.105], muzzle: [0, 0.033, -0.156] }, eye: [0, 0.0575, 0.4], butt: [0, 0.05, 0.5], eject: [0.016, 0.044, -0.02],
-    wristR: [0.031, -0.086, 0.112], hold: [0.004, -0.106, 0.046], mag: [0, -0.05, 0.028], hip: [0.085, -0.13, -0.44],
+    wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, -0.05, 0.028], hip: [0.08, -0.1, -0.41], armsZ: 0.05,
+    file: { wristR: [0.031, -0.042, 0.118], wristL: [-0.04, -0.052, 0.102], hip: [0.08, -0.118, -0.41], butt: [0, 0.027, 0.5] },
     build(P, M, hi) {
       const sl = K.slide, fr = K.frame, dk = K.blk;
       P.box(0.03, 0.036, 0.2, 0, 0.032, -0.052, sl); P.box(0.027, 0.026, 0.168, 0, 0.002, -0.06, fr);        // the tall squared slide, the frame
@@ -141,7 +142,8 @@ const MODELS = {
   },
   glock17: {
     len: 0.2, k: 0.72, pistol: true, ap: { sight: [0, 0.045, 0.012], under: [0, -0.014, -0.1], muzzle: [0, 0.031, -0.145] }, eye: [0, 0.0525, 0.4], butt: [0, 0.05, 0.5], eject: [0.014, 0.04, -0.02],
-    wristR: [0.031, -0.088, 0.12], hold: [0.004, -0.106, 0.058], mag: [0, -0.05, 0.032], hip: [0.085, -0.13, -0.44],
+    wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.05, 0.032], hip: [0.08, -0.1, -0.41], armsZ: 0.05,
+    file: { wristR: [0.031, -0.042, 0.122], wristL: [-0.04, -0.052, 0.106], hip: [0.08, -0.112, -0.41], butt: [0, 0.025, 0.5] },
     build(P, M, hi) {
       const sl = K.dark, fr = K.frame, dk = K.blk;
       P.box(0.026, 0.03, 0.186, 0, 0.03, -0.048, sl); P.box(0.027, 0.024, 0.16, 0, 0.004, -0.055, fr);       // the flat-sided slide, the frame
@@ -346,6 +348,13 @@ const QGL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.75)).mu
 const HN = new THREE.Vector3(1, 0, 0).applyQuaternion(QGL), HF = new THREE.Vector3(0, -1, 0).applyQuaternion(QGL);
 const wristFor = (c) => new THREE.Vector3(c[0], c[1], c[2]).addScaledVector(HN, -0.044).addScaledVector(HF, -0.076);
 const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
+// pistol-sized files of the parts the rifles also take: assets/weapons/att/p_<id>.glb (the cobra and reflex sights have one size)
+const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || a;
+const QE = (x, y, z, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
+// A pistol in two hands: both palms on the sides of the grip, the hands lying along the barrel and tipped down by the
+// grip's rake (the firing hand high under the tang, the other wrapped over its fingers), thumbs forward along the frame.
+MODELS.usp45.hand = { r: QE(1.29, 0, 0), l: QE(1.0, 0.12, 0), thumb: [-0.55, 0, 0] };
+MODELS.glock17.hand = { r: QE(1.2, 0, 0), l: QE(0.92, 0.12, 0), thumb: [-0.55, 0, 0] };
 const fitKey = (f) => Object.keys(f).sort().map((k) => k + '=' + f[k]).join(',');
 const BEAM = { geo: null, mat: null, dot: null, dotMat: null, lampMat: null, glowMat: null };
 function shared() {
@@ -364,8 +373,10 @@ function geometry(id, fit, lod) {
   const D = MODELS[id] || MODELS.m4a1, file = FILES.guns.get(id), k = D.k, optic = !!fit.sight;
   const info = { muzzle: V(D.ap.muzzle), eye: V(D.eye), zoom: 1, ret: null, emit: null, lamp: 0, hold: D.hold, fileAtt: [] };
   // attach points: from the file's ap_* nodes when there is one, else the table above
-  const ap = { sight: V(D.ap.sight), under: V(D.ap.under), muzzle: V(D.ap.muzzle) }; let apk = k;
-  if (file) { for (const s in ap) if (file.ap[s]) { ap[s].copy(file.ap[s]); apk = file.k[s] || k; } if (file.ap.eye) info.eye.copy(file.ap.eye); info.muzzle.copy(ap.muzzle);
+  // (a part's size: a file part is real size, times any scale its ap_ node carries; a stand-in part is built at the gun's k,
+  // 0.72 on a pistol, unless the node says otherwise)
+  const ap = { sight: V(D.ap.sight), under: V(D.ap.under), muzzle: V(D.ap.muzzle) }, kf = { sight: 1, under: 1, muzzle: 1 }, ks = { sight: k, under: k, muzzle: k };
+  if (file) { for (const s in ap) if (file.ap[s]) { ap[s].copy(file.ap[s]); const n = file.k[s] || 1; kf[s] = n; if (Math.abs(n - 1) > 1e-4) ks[s] = n; } if (file.ap.eye) info.eye.copy(file.ap.eye); info.muzzle.copy(ap.muzzle);
     info.apMag = file.ap.mag || null; info.eject = file.ap.eject || null; if (file.ap.grip_l) info.hold = file.ap.grip_l.toArray(); }
   let body = null, mag = null;
   if (!file) {
@@ -377,14 +388,14 @@ function geometry(id, fit, lod) {
   // the attachments: a file when there is one (placed by the caller), else the stand-in, all gathered into one mesh
   const A = new Parts();
   for (const slot of ['sight', 'under', 'muzzle']) {
-    const a = fit[slot]; if (!a || !ap[slot]) continue; const p = ap[slot], f = D.pistol ? null : FILES.att.get(a);   // (the pistols keep the stand-in parts until their own files are made)
+    const a = fit[slot]; if (!a || !ap[slot]) continue; const p = ap[slot], fid = partFile(D, a), f = FILES.att.get(fid), apk = f ? kf[slot] : ks[slot];
     let r = null;
-    if (f) { info.fileAtt.push({ id: a, slot, pos: p.clone(), k: apk }); const rd = (n) => (f.ap[n] ? f.ap[n].toArray() : null);
+    if (f) { info.fileAtt.push({ id: a, file: fid, slot, pos: p.clone(), k: apk }); const rd = (n) => (f.ap[n] ? f.ap[n].toArray() : null);
       const ey = rd('eye'), em = rd('emit'), mz = rd('muzzle'), gl = rd('grip_l'); r = { cy: ey ? ey[1] : 0.05, eb: ey ? ey[2] : 0.15, emit: em, lamp: em ? +f.props.emit.lamp || 0 : 0, adv: mz ? -mz[2] : 0, grip: gl, file: true }; }
     else if (lod < 2) { A.at(p.x, p.y, p.z, apk); r = (ATTB[a] || ATTB.bipod)(A) || {}; }
     else r = {};
     if (slot === 'sight' && r.cy !== undefined) {
-      info.eye.set(0, p.y + r.cy * apk, D.pistol ? D.eye[2] : p.z + r.eb * apk); info.zoom = ATT[a].zoom || 1;
+      info.eye.set(0, p.y + r.cy * apk, D.pistol ? info.eye.z : p.z + r.eb * apk); info.zoom = ATT[a].zoom || 1;
       if (r.ret) info.ret = { ...r.ret, x: 0, y: p.y + r.cy * apk, z: p.z + r.ret.z * apk, k: apk };
     }
     if (r.adv) info.muzzle.set(p.x, p.y, p.z - r.adv * apk);
@@ -401,7 +412,7 @@ export function buildGun(id, fit, o = {}) {
   try { return assemble(id, fit, o); } catch (e) {
     // a model file the code cannot put together: it is given up for good (its stand-in is drawn), and says so once.
     // Which file? The fitted parts' files are taken away first; if that does not help they come back and the gun's goes.
-    const parts = Object.values(cleanFit(id, fit)).filter((a) => FILES.att.has(a)).map((a) => [a, FILES.att.get(a)]), had = FILES.guns.has(id);
+    const D = MODELS[id] || MODELS.m4a1, parts = Object.values(cleanFit(id, fit)).map((a) => partFile(D, a)).filter((a) => FILES.att.has(a)).map((a) => [a, FILES.att.get(a)]), had = FILES.guns.has(id);
     if (!had && !parts.length) throw e;
     const drop = (gun, att) => { if (gun) FILES.guns.delete(id); for (const [a, rec] of parts) { if (att) FILES.att.delete(a); else FILES.att.set(a, rec); } guns.version++; };
     const say = (what) => console.warn('gun model file not usable, the stand-in is drawn: ' + what.join(', ') + ' (' + e.message + ')');
@@ -414,7 +425,7 @@ export function buildGun(id, fit, o = {}) {
 function assemble(id, fit, o) {
   const lod = Math.min(2, Math.max(0, o.lod | 0)), f = cleanFit(id, fit), D = MODELS[id] || MODELS.m4a1, G = geometry(id, f, lod), I = G.info, r = new THREE.Group(), file = FILES.guns.get(id);
   r.name = 'gun_' + id;
-  want('guns', id); if (!D.pistol) for (const s in f) if (f[s] && ATT[f[s]]) want('att', f[s]);
+  want('guns', id); for (const s in f) if (f[s] && ATT[f[s]]) want('att', partFile(D, f[s]));
   let mag = null, reticle = null;
   if (file) { // the file: one detail level, its magazine free to move, its iron sights taken off under an optic
     const L = pick(file, lod); if (L.body) r.add(meshOfFile(L.body, lod < 2)); if (L.irons && !f.sight) r.add(meshOfFile(L.irons, lod < 1));
@@ -425,7 +436,7 @@ function assemble(id, fit, o) {
   }
   if (G.att) r.add(meshOf(G.att, lod));
   if (lod < 2) for (const a of I.fileAtt) {
-    const rec = FILES.att.get(a.id), L = pick(rec, Math.min(lod, 1)), c = new THREE.Group(); c.name = 'att_' + a.id; c.position.copy(a.pos); c.scale.setScalar(a.k);
+    const rec = FILES.att.get(a.file), L = pick(rec, Math.min(lod, 1)), c = new THREE.Group(); c.name = 'att_' + a.id; c.position.copy(a.pos); c.scale.setScalar(a.k);
     if (L.body) c.add(meshOfFile(L.body, lod < 1)); for (const e of rec.extras) c.add(meshOfFile(e, false));
     // the reticle plane (first person only: nobody else can see into a sight); a scope's lens is drawn first and hides the gun behind it
     if (rec.reticle && o.fp) { const mask = !!rec.reticle.userData.mask, rp = meshOfFile(rec.reticle, false); rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, mask); rp.renderOrder = mask ? -10 : 6; rp.frustumCulled = false; rp.name = 'reticle'; c.add(rp); reticle = rp; }
@@ -450,12 +461,16 @@ function assemble(id, fit, o) {
       if (!o.fp) { const glow = new THREE.Mesh(S.cone, S.glowMat); glow.position.copy(I.emit); glow.rotation.x = PI / 2; glow.scale.set(0.9, 2.2, 0.9); glow.renderOrder = 7; glow.visible = false; glow.name = 'lampglow'; lamp.userData.glow = glow; r.add(glow); }
     }
   }
-  const hold = wristFor(I.hold), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
+  // where the hands go: numbers that live with the model (the file's own when the file is drawn). A pistol is held in two
+  // hands its own way: both wrists and the hands' turn are given (hand); a long gun's left hand presses on its handguard or grip
+  const N = file && D.file ? D.file : D, wl = N.wristL || D.wristL, hold = wl ? V(wl) : wristFor(I.hold), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
+  const hand = D.hand || null;
   r.userData = {
-    id, fit: f, mag, magPos: mp, butt: V(D.butt), muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(D.wristR), wristL: hold,
+    id, fit: f, mag, magPos: mp, butt: V(N.butt || D.butt), muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(N.wristR || D.wristR), wristL: hold,
+    handR: hand ? hand.r : null, handL: hand ? hand.l : null, thumb: hand ? hand.thumb : null,
     // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
     rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
-    eye: I.eye.clone(), zoom: I.zoom, hip: V(D.hip), pistol: !!D.pistol, len: D.len, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
+    eye: I.eye.clone(), zoom: I.zoom, hip: V(N.hip || D.hip), pistol: !!D.pistol, armsZ: D.armsZ, len: D.len, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
   };
   return r;
 }

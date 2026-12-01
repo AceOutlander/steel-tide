@@ -131,7 +131,7 @@ export const fpview = {
     const tl = S.tilt; rz -= 0.5 * tl; rx += 0.3 * tl; ry += 0.12 * tl; _p.y += 0.03 * tl; _p.x -= 0.03 * tl; // canted for the magazine change
     _p.y -= 0.32 * low; _p.x += 0.04 * low; rx -= 0.8 * low; // raised / lowered
     _v.copy(_p).sub(HIP); arms.position.set(ARMS.x + _v.x * 0.45, ARMS.y + Math.min(0, _v.y) * 0.45, ARMS.z + _v.z * 0.45); // the shoulders follow the gun a little, but never rise into view
-    if (ud.pistol) arms.position.z -= 0.1; // a pistol is held out in front: the shoulders come forward with it
+    if (ud.pistol) arms.position.z += ud.armsZ ?? -0.1; // a pistol is held out in front: where the shoulders are behind it is the gun's own (MODELS armsZ)
     rifle.position.copy(_p).sub(arms.position); rifle.quaternion.setFromEuler(_e.set(rx, ry, rz, 'YXZ'));
     const mg = ud.mag, mp = ud.magPos;
     if (rl) { _lh.set(rl.lx, rl.ly, rl.lz); mg.visible = !rl.mag; mg.position.set(mp.x + rl.mx, mp.y + rl.my, mp.z + rl.mz); } else { _lh.set(0, 0, 0); mg.visible = true; mg.position.copy(mp); }

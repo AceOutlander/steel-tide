@@ -257,6 +257,62 @@ def muzzle_cap(f0, f1, by, grp='body'):
     """The bare threaded muzzle under its knurled thread protector, from the shoulder f0 to the crown f1."""
     add(lathe('thread_cap', [(-f0 - 0.0012, 0.0086), (-f1, 0.0086), (-f1, 0.003), (-f1 + 0.009, 0.003)], 12, (0, by), 'z', 'knurl', True, True, bevel=0.0006), grp)
 
+# ------------------------------------------------------------------ parts both pistols share
+def shell(name, stations, n=28, pf=3.2, pb=2.3, mat='poly', cap0=True, cap1=True):
+    """A moulded pistol grip: stations [(y, f front strap, f back strap, half width), ...] going DOWN the grip, each a
+    level rounded section (a superellipse: power pf on the front half, pb on the rounder back), joined into one skin."""
+    P = np.zeros((len(stations), n, 3))
+    for i, (y, ff, fb, hw) in enumerate(stations):
+        fc, hd = (ff + fb) / 2, (ff - fb) / 2
+        for j in range(n):
+            t = 2 * PI * (j + 0.5) / n; c, s = math.cos(t), math.sin(t); p = pf if s > 0 else pb
+            P[i, j] = (hw * math.copysign(abs(c) ** (2 / p), c), y, -(fc + hd * math.copysign(abs(s) ** (2 / p), s)))
+    ob = kit.from_grid(name, P, True, cap0, cap1, MATS[mat], False); ob['bev'] = [0.0, 1.0, 30.0]; return ob
+
+def paint(ob, mat, test):
+    """gives the faces whose centre (game space x, y, z) passes test() another material: a textured panel on a moulded part"""
+    me = ob.data; me.materials.append(MATS[mat]); k = len(me.materials) - 1
+    for p in me.polygons:
+        g = kit.G(p.center)
+        if test(g[0], g[1], g[2]): p.material_index = k
+    return ob
+
+def prebevel(ob):
+    """puts the part's bevel on now, so that later cuts (slide serrations) keep crisp edges"""
+    bv = list(ob['bev'])
+    if bv[0] > 0: kit.bevel_mod(ob, bv[0], int(bv[1]), angle=bv[2]); kit.apply(ob)
+    ob['bev'] = [0.0, 1.0, 30.0]; return ob
+
+def checker(pitch, strength=0.7, depth=0.0005):
+    """cut checkering: small pyramids `pitch` metres apart, on the diagonals of the gun's side"""
+    def p(n):
+        y, z = _axis(n, 1), _axis(n, 2); k = 2 * PI / pitch * 0.7071
+        a = n.math('SINE', n.math('MULTIPLY', n.math('ADD', y, z), k)); b = n.math('SINE', n.math('MULTIPLY', n.math('SUBTRACT', y, z), k))
+        return n.math('MINIMUM', n.math('ABSOLUTE', a), n.math('ABSOLUTE', b)), strength, depth
+    return p
+
+def pistol_sights(fr, ff, top, line, half=0.0105, u=False):
+    """A pistol's fixed sights on a slide whose top is at `top`: the rear notch (the `irons`: it comes off when an optic
+    takes its place) with its rear face at fr, and the front blade (part of the gun) with its rear face at ff. White
+    dots, or a white U round the notch. The sight line is at `line`."""
+    r = side('rear_sight', [(fr, top - 0.0004), (fr, line + 0.0002), (fr + 0.0065, line + 0.0002), (fr + 0.0185, top + 0.0012), (fr + 0.0185, top - 0.0004)], half * 2, mat='steel', bevel=0.0007)
+    cut(r, box('notch', (0.0036, 0.008, 0.03), (0, line - 0.0032 + 0.004, -fr), mat='steel', bevel=0))
+    add(r, 'irons')
+    zr = -fr
+    if u:
+        for x, w, y, h in ((-0.0026, 0.0007, line - 0.002, 0.0034), (0.0026, 0.0007, line - 0.002, 0.0034), (0, 0.0059, line - 0.004, 0.0007)):
+            add(box('rear_u', (w, h, 0.0003), (x, y, zr + 0.00012), mat='white', bevel=0), 'irons', True)
+    else:
+        for s in (-1, 1): add(cyl('rear_dot', 0.0011, zr, zr + 0.00028, (s * 0.0053, line - 0.0021), 'z', 10, 'white', bevel=0), 'irons', True)
+    add(side('front_sight', [(ff, top - 0.0004), (ff, line), (ff + 0.005, line), (ff + 0.0115, top + 0.0006), (ff + 0.0115, top - 0.0004)], 0.0035, mat='steel', bevel=0.0005))
+    add(cyl('front_dot', 0.0011, -ff, -ff + 0.00028, (0, line - 0.002), 'z', 10, 'white', bevel=0), 'body', True)
+
+def pistol_muzzle(f0, f1, by, r_barrel, r_cap, bore, cap_len):
+    """The barrel standing out of the slide's nose from f0, threaded, under a knurled thread protector whose front face
+    (the crown, f1) is where a muzzle device fits."""
+    add(lathe('barrel', [(-f0 + 0.03, r_barrel), (-(f1 - cap_len) + 0.0002, r_barrel)], 20, (0, by), 'z', 'barrel', False, False))
+    add(lathe('thread_cap', [(-(f1 - cap_len), r_cap - 0.0006), (-(f1 - cap_len) - 0.0006, r_cap), (-f1 + 0.0006, r_cap), (-f1, r_cap - 0.0006), (-f1, bore), (-f1 + 0.01, bore)], 20, (0, by), 'z', 'knurl', True, True))
+
 # ------------------------------------------------------------------ putting the file together
 def _split(ob, val, name):
     o = kit.copy(ob, name); me = o.data; vals = [0] * len(me.polygons); me.attributes['part'].data.foreach_get('value', vals)

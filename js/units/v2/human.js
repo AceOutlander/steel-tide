@@ -1045,8 +1045,10 @@ function armIK(rig, s, wrist, hq, w, poleX) {
   _qd.copy(_qb).invert().multiply(hq); H.quaternion.slerp(_qd, w);
 }
 const _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hp = new THREE.Vector3();
+// A gun may bring its own way of being held (guns.js userData): handR / handL, the hands' turn in the gun's frame in place of
+// the rifle's QGR / QGL (a pistol: both palms on the sides of the grip), and thumb [x, y, z], the turn of both thumbs.
 function solve(rig, P) {
-  const b = rig.bones, M = rig.M;
+  const b = rig.bones, M = rig.M, gd = rig.rifle ? rig.rifle.userData : null, th = gd && gd.thumb;
   b[HIPS].position.set(P.hx, BASE, P.hz); b[HIPS].rotation.set(P.hrx, P.hry, P.hrz); b[SPINE].rotation.set(P.srx, P.sry, P.srz); b[CHEST].rotation.set(P.crx, P.cry, P.crz);
   b[NECK].rotation.set(P.nrx, P.nry, P.nrz); b[NECK].position.y = SK[NECK][3] - SK[CHEST][3] + P.ndy; b[HEAD].rotation.set(P.erx, P.ery, P.erz);
   for (const s of [1, -1]) {
@@ -1054,6 +1056,7 @@ function solve(rig, P) {
     b[lb].rotation.set(R ? P.txR : P.txL, -s * (R ? P.tyR : P.tyL), s * (R ? P.tzR : P.tzL)); b[lb + 1].rotation.set(-(R ? P.knR : P.knL), 0, 0); b[lb + 2].rotation.set(R ? P.anR : P.anL, 0, 0);
     b[ab].rotation.set(R ? P.axR : P.axL, s * (R ? P.ayR : P.ayL), s * (R ? P.azR : P.azL)); b[ab + 1].rotation.set(R ? P.elR : P.elL, R ? P.fwR : P.fwL, 0); b[ab + 2].rotation.set(R ? P.wxR : P.wxL, 0, s * (R ? P.wzR : P.wzL));
     const fc = R ? P.fcR : P.fcL; b[ab + 3].rotation.set(0, 0, -s * fc * 1.05); b[ab + 4].rotation.set(0, 0, -s * fc * 1.2); b[ab + 5].rotation.set(0.25 * fc, -s * 0.5 * fc, -s * 0.35 * fc);
+    if (th && (R ? P.ikR : P.ikL) > 0.5 && P.sl < 0.5) b[ab + 5].rotation.set(th[0], s * th[1], s * th[2]);
   }
   fk(rig);
   // plant the lowest point of either foot (or knee) on the ground
@@ -1079,12 +1082,12 @@ function solve(rig, P) {
   if (wr > 0.001 || wl > 0.001) {
     const g = P.gk / Math.max(1e-6, Math.max(P.ikR, P.ikL) + P.gk);
     _qc.setFromEuler(_e.set(P.ghx, 0, 0));
-    if (rf) { _hp.copy(rf.userData.wristR).applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(QGR); } else { _hp.set(P.grx, P.gry, P.grz); _hq.copy(_qc); }
+    if (rf) { _hp.copy(rf.userData.wristR).applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(rf.userData.handR || QGR); } else { _hp.set(P.grx, P.gry, P.grz); _hq.copy(_qc); }
     if (g > 0) { _t.set(P.grx, P.gry, P.grz); _hp.lerp(_t, g); _hq.slerp(_qc, g); }
     _qc.copy(_hq); _t.copy(_hp); // armIK uses the scratch quaternions: hand the targets over in fresh ones
     armIK(rig, 1, IKP.copy(_t), IKQ.copy(_qc), wr, 0.32);
     _qc.setFromEuler(_e.set(P.ghx, 0, 0));
-    if (rf) { _hp.copy(rf.userData.wristL); _hp.x += P.lhx; _hp.y += P.lhy; _hp.z += P.lhz; _hp.applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(QGL); } else { _hp.set(P.glx, P.gly, P.glz); _hq.copy(_qc); }
+    if (rf) { _hp.copy(rf.userData.wristL); _hp.x += P.lhx; _hp.y += P.lhy; _hp.z += P.lhz; _hp.applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(rf.userData.handL || QGL); } else { _hp.set(P.glx, P.gly, P.glz); _hq.copy(_qc); }
     if (g > 0) { _t.set(P.glx, P.gly, P.glz); _hp.lerp(_t, g); _hq.slerp(_qc, g); }
     armIK(rig, -1, IKP.copy(_hp), IKQ.copy(_hq), wl, 0.36);
   }
@@ -1165,12 +1168,12 @@ export function figureLamp(model, on) { const rig = model.userData.rig2; if (!ri
 // First-person view: the caller places model.userData.rifleFP (any Object3D holding the rifle) in the model's space;
 // this reaches both arms to it. lh: left wrist offset in rifle space (reload), curl: finger curl.
 export function holdRifle(model, rifle, lh, curlL = 0.85, curlR = 1) {
-  const rig = model.userData.rig2, b = rig.bones; if (!rig) return;
-  for (const s of [1, -1]) { const ab = armBase(s), fc = s > 0 ? curlR : curlL; b[ab].quaternion.identity(); b[ab + 1].quaternion.identity(); b[ab + 2].quaternion.identity(); b[ab + 3].rotation.set(0, 0, -s * fc * 1.05); b[ab + 4].rotation.set(0, 0, -s * fc * 1.2); b[ab + 5].rotation.set(0.25 * fc, -s * 0.5 * fc, -s * 0.35 * fc); }
-  fk(rig); const ud = rifle.userData;
+  const rig = model.userData.rig2, b = rig.bones, ud = rifle.userData, th = ud.thumb; if (!rig) return;
+  for (const s of [1, -1]) { const ab = armBase(s), fc = s > 0 ? curlR : curlL; b[ab].quaternion.identity(); b[ab + 1].quaternion.identity(); b[ab + 2].quaternion.identity(); b[ab + 3].rotation.set(0, 0, -s * fc * 1.05); b[ab + 4].rotation.set(0, 0, -s * fc * 1.2); b[ab + 5].rotation.set(0.25 * fc, -s * 0.5 * fc, -s * 0.35 * fc); if (th) b[ab + 5].rotation.set(th[0], s * th[1], s * th[2]); }
+  fk(rig);
   _rq.copy(rifle.quaternion); _rp.copy(rifle.position);
-  _hp.copy(ud.wristR).applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(QGR); armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.5);
-  _hp.copy(ud.wristL); if (lh) _hp.add(lh); _hp.applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(QGL); armIK(rig, -1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.55);
+  _hp.copy(ud.wristR).applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(ud.handR || QGR); armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.5);
+  _hp.copy(ud.wristL); if (lh) _hp.add(lh); _hp.applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(ud.handL || QGL); armIK(rig, -1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.55);
 }
 // A posed figure frozen into ordinary geometry (for instanced crowds). Vertex colours carry skin, hair, boots and gear; the
 // `tint` attribute marks the cloth a per-person colour may dye. Returns { geo, tris }.
