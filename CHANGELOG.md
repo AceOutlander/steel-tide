@@ -1,5 +1,35 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.9.0 (phones and tablets: first build)
+
+This is the first build that runs on phones and tablets. It has been tested at phone size in an emulated browser
+only, not yet on real phones, so expect rough edges there. On a computer nothing changes.
+
+- **The "made for PC" screen is gone.** Hold the phone sideways: in portrait the game asks you to turn it and pauses.
+- **Touch controls.** A joystick appears under your left thumb, and you drag anywhere on the right to look and aim.
+  Every unit has its own buttons: throttle and turret groups on ships; dive, surface, periscope, sonar and torpedo on
+  submarines; a throttle slider, gear, flares and missile lock on planes; a collective slider on helicopters; jump,
+  crouch, sprint and reload for marines. On a computer with a touch screen, touch, mouse and keyboard work together.
+- **Settings:** move, resize and fade any button (Customize controls, saved on the device), gyro aiming, touch aim
+  assist, vibration.
+- **Menus, the Hangar, Ranks and How to Play** are laid out for small screens; How to Play shows touch controls on a
+  touch device.
+- **A Mobile graphics setting**, chosen automatically on phones and tablets: a lighter picture, simpler sea, fewer
+  crew and effects. If the frame rate stays low during a battle the game lowers the graphics a step and says so once
+  (Settings, "Auto-adjust graphics").
+- **Smaller downloads on phones:** about 2.4 MB to reach the title screen instead of over 10, with the rest streaming
+  in behind. The loading screen has a real progress bar.
+- **Add to Home Screen:** a web manifest and icons, and a small hint on the title screen of phones. No service worker.
+- **`?diag`** on the end of the address opens a diagnostics page (device, graphics limits with pass or fail, a render
+  self-test, Copy report).
+- For the code: `js/ui/touch.js` (`CONTROLS`, `LAYOUTS`), `js/ui/phone.js`, `css/touch.css`, `js/gfx/perf.js`
+  (`device.mobile`, the quality guard), `QUALITY.mobile` in `js/core/config.js`, small files in
+  `assets/people/m/` and `assets/cosmetics/m/` made by `tools/mobile/build.py` (run it again whenever a full-size
+  file is rewritten), tests `tools/tests/touchcheck.js`.
+
+Known on phones: the plane rudder has no touch button yet; raising the quality needs a restart to fetch the full
+files; ships and aircraft have no middle detail level, so the Mobile setting cannot draw them lighter up close.
+
 ## Beta 0.8.1 (ranks)
 
 - **Ranks.** Every battle now earns rank XP from the same things that pay Credits: your kills and assists, taking
