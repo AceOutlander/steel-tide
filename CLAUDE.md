@@ -230,3 +230,58 @@ Every later phase must also work on a phone: check it at a phone size before pus
 - **Only a real phone can show:** iPhone Safari (no Fullscreen API, the address bar and `100dvh`, the notch insets, the
   motion-permission prompt, audio starting on the first tap), Android Chrome's fullscreen and orientation lock, real
   multi-touch and palm rejection, vibration strength, and whether the gyro's directions feel right in both landscape ways.
+
+## Mobile performance (since Phase 1.5)
+
+- **Which device.** `js/gfx/perf.js` `device.mobile`: a touch screen AND (the main pointer is a finger with no hover, OR the
+  browser says it is a mobile one; an iPad says "Macintosh" but has touch points). Never the user agent alone; a laptop
+  with a touch screen stays a PC. `?mobile=1` / `?mobile=0` force it, `?preset=<name>` forces a preset for one page
+  load, `?assets=m|full` the file tier. perf.js must import nothing (see the loading bullet).
+- **The Mobile preset** (`QUALITY.mobile` in js/core/config.js) sits below Fast: 0.75 of the CSS size and never more than
+  420,000 pixels a frame (`px`), 256 px textures, no shadows, no effects chain, the simple sea, view 6.5 km, near models
+  given up at 0.3 x their distance, a fifth of the crew, a quarter of the particles, three wakes, every second parked
+  aircraft (`parked`). On a phone or tablet "Auto" and Fast Graphics both mean Mobile; a preset picked by name in Settings is
+  used as picked, but textures never go above 1024 and the picture never above about 1080p there (renderer.js `texSize`,
+  `resize`). Ships and aircraft have only a near and a far model, so the near one is still drawn up close; people are
+  drawn from their mid level (the small files below have no near level).
+- **The quality guard** (perf.js `guard`; main.js feeds it the frame rate once a second): while a battle is being played
+  and the page is in view it keeps 12 seconds; 10 of them under 27 frames a second and it goes down ONE notch, then waits
+  6 s (5 s after a battle starts, 3 s after a pause or a hidden page). Notches: resolution x 0.85, x 0.7, then fewer crew
+  and particles with a shorter view, then one preset at a time down to Mobile. It never goes up by itself; changing a
+  graphics setting or switching "Auto-adjust graphics" off starts from the top. One notice the first time ("Graphics
+  lowered to keep the game smooth", with "Keep quality" to switch it off). A phone remembers its notch
+  (`settings.guardStep`) and starts the next visit one above it. `?devtest` pages never run it unless a test sets
+  `__steelTide.guard.test = true`.
+- **Small files.** `tools/mobile/build.py` (Blender, only for its WebP reader) cuts `assets/people/m/` and
+  `assets/cosmetics/m/` out of the finished full-size files: no `_lod0`, textures halved (cosmetics 512, skin atlases
+  1024 x 768), the mid and far levels byte for byte. RUN IT AGAIN after any script in tools/people or tools/cosmetics
+  writes a file, and commit both. `assetTier()` picks the tier once per page load: `m` on Mobile and Fast, the full files
+  otherwise; raising the quality shows a notice with "Restart now" (the full files come with the next start). On the
+  small tier the standard items are waited for and the Hangar items follow one at a time behind the game (a figure that
+  needs one sooner asks for it: `gear.load`).
+- **Loading.** `js/core/loading.js` is the bar: scripts (15%, counted by js/boot.js), files (40%, by bytes:
+  `loading.fetch` / `loading.track`), building (45%: main.js reports each step and builds the models one class at a
+  time with a frame's pause between, so the bar is drawn). `js/boot.js` has its own `<script type="module">` after the
+  import map and starts the people files while the engine is still arriving. It only runs early because boot.js,
+  loading.js, perf.js and people.js import nothing from the engine: one import of config.js, save.js, util.js or three
+  and it waits for all of three.js (that happened once). No service worker and no "?v=" on files: the browser's cache
+  keeps them and asks the server whether they changed; a changed file is simply the same name with new contents.
+- **Add to Home Screen.** `manifest.webmanifest` (fullscreen, landscape, start and scope `/steel-tide/`), icons and
+  iPhone start-up pictures in `assets/icons/` (art: `node tools/icons/build.mjs`, then tools/icons/render.html on the
+  test server turns the SVG into the PNG files), `js/pwa.js` the hint (phones only, title screen only, never again once
+  closed or installed: localStorage `steelTide.a2hs`).
+- **iPhone limits the code is written to** (WebGL 2, iOS 16 to 18): every canvas counts against one memory limit, so
+  textures are painted once at the preset's size, scratch canvases are handed back (`width = height = 0`), and phones
+  stop at 1024; half-float render targets are checked before use (sky cube falls back to 8 bits, the effects chain is
+  built only when a preset needs it); a lost graphics context is survived (renderer.js redraws the sky cube and the
+  reflection map: anything else drawn once into a render target must register with `gfx.onRestore`); no WebAssembly
+  (Lockdown Mode) falls back to the JavaScript Draco decoder; `createImageBitmap` has an `<img>` fallback; sound left
+  "interrupted" is resumed on the next touch (audio.js). New shaders: declare `precision highp float` in fragment code
+  that shares a uniform with the vertex shader, no `gl_FragDepth`, no float (32-bit) render targets, no linear filtering
+  of 32-bit float textures.
+- **`?diag`** (js/diag.js, no passcode, nothing private): device, WebGL limits and extensions with pass or fail, format
+  tests, what the game chose, start-up times, errors, and a render self-test (sea and sky, a ship, a person, the screen
+  itself) with "Copy report". It opens even when the game fails to start. Ask for it first when a phone misbehaves.
+- **Measuring.** `dev.bench(frames)` now includes Mobile. The test PC is not a phone: its numbers only compare presets.
+  The Playwright Chromium in the Tin Hats tools folder can slow the CPU (`Emulation.setCPUThrottlingRate`, 4 to 6 for a
+  mid-range phone) with the real graphics card; that measures the game's own work, not a phone's graphics chip.

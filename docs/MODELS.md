@@ -52,6 +52,13 @@ Graphics settings (PROPOSED; the texture cap is `QUALITY[preset].tex` in js/core
 | Medium | near | near inside lodDist x 1, then mid, far beyond 2 x | 1024 / 512 |
 | Low | near | mid inside lodDist x 0.75, then far | 512 |
 | Fast Graphics | mid (first-person rifle and arms near) | far beyond 150 m, mid inside | 256 (as today) |
+| Mobile (phones and tablets; in the game since Phase 1.5) | people: mid (the near level is not downloaded); ships and aircraft: near (they have no mid level yet) | far beyond lodDist x 0.3; half the carrier's parked aircraft | 256 painted; cosmetics 512; skin atlases 1024 x 768 drawn at 512 |
+
+Mobile variants (shipped today): every people and cosmetics file has a small copy in `assets/people/m/` and
+`assets/cosmetics/m/`, cut from the finished file by `tools/mobile/build.py` (no `_lod0`, textures halved; run it again
+whenever a full-size file is rewritten). Mobile and Fast Graphics load only those: 3.26 MB for everything against
+9.99 MB, and 1.5 MB against 5.6 MB for what start-up waits for. A model rebuilt with three levels must keep its mid
+level good enough to be the closest one a phone ever draws (people: 6,000 triangles a uniform, 5,500 a helmet today).
 
 Crowds always use the far person level baked to vertex colours. The lower texture sizes should ship as separate small
 files loaded first (see staged loading below), not be cut down in the browser.
