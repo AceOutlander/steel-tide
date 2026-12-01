@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steel Tide icons: SVG to PNG (dev only)</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; padding: 20px 24px 60px; background: #26323d; color: #e8f1f7; font: 15px/1.4 'Segoe UI', Roboto, Arial, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 6px; } p { margin: 0 0 10px; color: #b8c8d6; max-width: 70em; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; margin: 14px 0; }
+  figure { margin: 0; text-align: center; font-size: 12px; color: #b8c8d6; } figure img, figure canvas { display: block; margin: 0 auto 6px; }
+  .round img { border-radius: 50%; } .squircle img { border-radius: 22%; }
+  button { font: inherit; padding: 8px 16px; } #log { white-space: pre-wrap; font: 12px/1.4 Consolas, monospace; color: #9fe0a8; }
+</style>
+</head>
+<body>
+<h1>Steel Tide icons</h1>
+<p>Turns the SVG art from <code>node tools/icons/build.mjs</code> (assets/icons/*.svg) into the PNG files the manifest and the page head name.
+On the local test server, "Save all" posts each PNG to the server's scratch folder (<code>icons/</code>); copy them from there into <code>assets/icons/</code>.
+Anywhere else, "Save all" downloads them. <code>window.renderIcons()</code> does the same from a script and returns the list.</p>
+<div class="row" id="show"></div>
+<button id="go">Save all</button>
+<div id="log"></div>
+<script>
+const SRC = '../../assets/icons/';
+// name, source, width, height
+const ICONS = [
+  ['icon-192.png', 'icon.svg', 192, 192], ['icon-512.png', 'icon.svg', 512, 512], ['icon-maskable-512.png', 'icon-maskable.svg', 512, 512],
+  ['apple-touch-icon.png', 'icon-apple.svg', 180, 180],
+];
+// iPhone screens, landscape, in device pixels (apple-touch-startup-image has to match the screen exactly)
+const SPLASH = [[2868, 1320], [2796, 1290], [2778, 1284], [2622, 1206], [2556, 1179], [2532, 1170], [2436, 1125], [2688, 1242], [1792, 828], [1334, 750]];
+const BG = '#0b1a26';
+const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('could not load ' + src)); im.src = src; });
+async function draw(src, w, h, splash) {
+  const im = await load(SRC + src), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  if (splash) { x.fillStyle = BG; x.fillRect(0, 0, w, h); const k = Math.min(w / 1200, h / 560) * 0.92, dw = 1200 * k, dh = 560 * k; x.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh); }
+  else x.drawImage(im, 0, 0, w, h);
+  return c;
+}
+const blobOf = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
+async function renderIcons(save = true) {
+  const out = [], local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const jobs = ICONS.map((i) => [...i, false]).concat(SPLASH.map(([w, h]) => [`splash-${w}x${h}.png`, 'splash.svg', w, h, true]));
+  for (const [name, src, w, h, splash] of jobs) {
+    const b = await blobOf(await draw(src, w, h, splash)); out.push(name + ' ' + b.size);
+    if (!save) continue;
+    if (local) await fetch(`/__save?dir=icons&name=${name}`, { method: 'POST', body: b });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); }
+  }
+  document.getElementById('log').textContent = out.join('\n'); return out;
+}
+window.renderIcons = renderIcons;
+document.getElementById('go').onclick = () => renderIcons(true);
+// what they look like: as drawn, in a launcher's circle, in a rounded square, small
+(async () => {
+  const show = document.getElementById('show');
+  const fig = (el, cap, cls = '') => { const f = document.createElement('figure'); f.className = cls; f.appendChild(el); f.appendChild(document.createTextNode(cap)); show.appendChild(f); };
+  const img = (src, s) => { const i = new Image(); i.src = SRC + src; i.width = i.height = s; return i; };
+  fig(img('icon.svg', 192), 'icon (any) 192'); fig(img('icon.svg', 96), '96'); fig(img('icon.svg', 48), '48');
+  fig(img('icon-maskable.svg', 192), 'maskable, full'); fig(img('icon-maskable.svg', 192), 'maskable in a circle', 'round'); fig(img('icon-maskable.svg', 192), 'maskable in a rounded square', 'squircle');
+  fig(img('icon-apple.svg', 180), 'apple-touch-icon 180 (iOS rounds it)', 'squircle');
+  const sp = await draw('splash.svg', 844, 390, true); fig(sp, 'start-up picture at 844 x 390');
+})();
+</script>
+</body>
+</html>
