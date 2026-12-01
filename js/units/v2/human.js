@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { gfx } from '../../gfx/renderer.js';
 import { people, ridges } from './people.js';
 import { gear, GEAR_ITEMS } from './gear.js';
-import { buildGun, defaultGunOpt } from './guns.js';
+import { buildGun, defaultGunOpt, guns } from './guns.js';
 import { kit, uniformDef, helmetColor, ROLES, SKIN, hairline, blobGeometry, UNIFORM_ALIAS, HELMET_ALIAS, HELMETS, UNIFORMS, ACCESSORIES } from './humankit.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -851,6 +851,9 @@ const ATTACH = { head: [HEAD, 0, 1.705, 0.005], face: [HEAD, 0, 1.675, -0.1], ba
 let SEED = 1;
 
 // Figures built while one of their items was still loading wear the code-built look; they get the item when it arrives.
+// Figures holding a gun: when a gun's model file arrives after they were built (js/units/v2/guns.js loads on demand), they take the new model.
+const ARMED = new Set();
+guns.onLoad(() => { for (const ref of ARMED) { const root = ref.deref(), rig = root && root.userData.rig2; if (!rig || !rig.rifles) { ARMED.delete(ref); continue; } const lit = rig.rifles.some((r) => r.userData.lamp && r.userData.lamp.visible); setFigureGun(root, root.userData.gun); if (lit) figureLamp(root, true); } });
 const WAITING = new Set(), GEAR_KEYS = new Set(Object.keys(GEAR_ITEMS));
 gear.onLoad((key) => {
   for (const ref of WAITING) {
@@ -891,7 +894,7 @@ export function buildSoldier(nation, opts = {}) {
   for (const k in ATTACH) { const a = ATTACH[k], o = new THREE.Object3D(); o.name = 'attach_' + k; o.position.set(a[1] - SK[a[0]][2], a[2] - SK[a[0]][3], a[3] - SK[a[0]][4]); bones[a[0]].add(o); attach[k] = o; }
   let rifle = null, rifles = null;
   const wantRifle = opts.rifle !== undefined ? !!opts.rifle : !!RD.rifle;
-  if (wantRifle && !arms) { const go = opts.gun || defaultGunOpt(nation); rifle = new THREE.Group(); rifles = lods.map((l) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l) }); r.visible = false; rifle.add(r); return r; }); rifles[0].visible = true; rifle.userData = rifles[0].userData; root.add(rifle); }
+  if (wantRifle && !arms) { const go = opts.gun || defaultGunOpt(nation); rifle = new THREE.Group(); rifles = lods.map((l) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l) }); r.visible = false; rifle.add(r); return r; }); rifles[0].visible = true; rifle.userData = rifles[0].userData; root.add(rifle); root.userData.gun = go; ARMED.add(new WeakRef(root)); }
   let shadow = null;
   if (!arms && opts.shadow !== false) { shadow = new THREE.Mesh(blobGeometry(), kit.blob()); shadow.scale.set(0.95, 1, 0.95); shadow.position.y = 0.015; shadow.renderOrder = 2; root.add(shadow); }
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
@@ -1142,6 +1145,7 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
   // detail level by distance (closer levels are kept longer on higher quality presets)
   if (rig.lods.length > 1) {
     const d = ex.dist ?? 0, q = gfx.q ? gfx.q.lod : 1, l = d < 16 * q ? 0 : d < 60 * q ? 1 : 2;
+    if (l < 2 && guns.live && !guns.open && rig.rifles) guns.need();   // a marine drawn near the camera in a battle the player has joined: its gun's model file is wanted now
     if (l !== rig.lod) { rig.lod = l; for (let i = 0; i < rig.meshes.length; i++) rig.meshes[i].visible = i === l; if (rig.rifles) { for (let i = 0; i < rig.rifles.length; i++) rig.rifles[i].visible = i === l; } }
   }
 }

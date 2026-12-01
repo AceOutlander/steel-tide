@@ -24,7 +24,7 @@ import { buildSoldier, animateSoldier } from '../units/human.js';
 import { touch } from './touch.js';
 import { gunsmith, gs } from './gunsmith.js';
 import { loadout } from '../core/loadout.js';
-import { buildGun } from '../units/v2/guns.js';
+import { buildGun, guns } from '../units/v2/guns.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -355,8 +355,9 @@ function showroomSet(custom = null) {
     show.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 4000); show.pivot = new THREE.Group(); show.scene.add(show.pivot);
   }
   const emblem_ = custom && custom.emblem !== undefined ? custom.emblem : cosmetics.emblemFor(nation_);
-  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) : '');
-  show.unit = unit_; show.paint = custom ? custom.paint || '' : cosmetics.paintFor(nation_, unit_);
+  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') + (custom.gun ? ':' + guns.version : '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) : '');
+  if (unit_ === 'marine' || unit_ === 'gun') guns.need();   // the Hangar's marine and the Gunsmith's bench: gun model files are wanted from here on
+  show.unit = unit_; show.custom = custom; show.paint = custom ? custom.paint || '' : cosmetics.paintFor(nation_, unit_);
   if (!show.cache[key]) {
     const nation = nation_, unit = unit_; // the build below uses these names
     let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
@@ -381,6 +382,7 @@ export const menus = {
   showroomActive: false,
   init(a) {
     app = a; root = el('screens');
+    guns.onLoad(() => { if (show.model && show.model.userData.gun && show.custom) showroomSet(show.custom); });   // a gun's model file arrived: the bench takes it
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
     store.onChange = () => { if (cur === 'title' || cur === 'units' || (cur === 'hangar' && !typing()) || cur === 'ranks') this.refresh(); };
     // Enter in a name box presses its button; typing a different unit name takes back a "Confirm"

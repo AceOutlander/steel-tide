@@ -1,0 +1,117 @@
+// The weapon FILES against their contract (docs/WEAPONS.md), and js/units/v2/guns.js putting them together, under Node:
+//   node tools/tests/gunfiles.node.mjs            (add --table for triangles, textures and bytes per file)
+// What it checks: every file assets/weapons/index.json lists exists (and its small copy in m/), carries the detail levels
+// and the ap_* nodes its kind needs, sights have a reticle plane (mask only on magnifying ones); then buildGun() with the
+// files handed in (guns.adopt): every way to fit both rifles at every detail level, the eye on the sight's axis, the
+// reticle in front of the eye, the muzzle moved by a device, the left hand on a grip, iron sights off under an optic,
+// the pistols still on their stand-in parts, and how much of the aimed view each sight takes.
+// It does NOT draw anything: the look is checked in the game (dev.gun, dev.aim) and with tools/weapons/fitcheck.py.
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), W = join(REPO, 'assets', 'weapons');
+const url = (p) => pathToFileURL(join(REPO, p)).href, THREE_URL = url('vendor/three/three.module.min.js');
+const THREE = await import(THREE_URL);
+// guns.js as the game has it, with its imports pointed at files (no import map under Node) and the two it does not need here stubbed
+const stubKit = `data:text/javascript,import * as T from '${THREE_URL}'; const m = new T.MeshStandardMaterial(); export const kit = { rifle: () => m, glass: () => m, flash: () => m, brass: () => m };`;
+const src = readFileSync(join(REPO, 'js/units/v2/guns.js'), 'utf8')
+  .replace("from 'three'", `from '${THREE_URL}'`).replace("from './humankit.js'", `from "${stubKit}"`)
+  .replace("from '../../core/arsenal.js'", `from '${url('js/core/arsenal.js')}'`).replace("from '../../gfx/perf.js'", `from "data:text/javascript,export const assetTier = () => '';"`);
+const tmp = join(mkdtempSync(join(tmpdir(), 'gunfiles-')), 'guns.mjs'); writeFileSync(tmp, src);
+const G = await import(pathToFileURL(tmp).href), A = await import(url('js/core/arsenal.js'));
+
+const out = []; const ok = (name, pass, note = '') => out.push([name, !!pass, note]);
+const glb = (path) => { const b = readFileSync(path), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n).toString('utf8')), bin = b.subarray(20 + n + 8); return { J, bin, bytes: b.length }; };
+function webpSize(buf) { // VP8X, VP8L or VP8 header
+  const t = buf.toString('latin1', 12, 16);
+  if (t === 'VP8X') return [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)];
+  if (t === 'VP8L') { const v = buf.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }
+  return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+}
+function describe(path) {
+  const { J, bin, bytes } = glb(path), nodes = {}, tris = {};
+  for (const n of J.nodes) { nodes[n.name] = n; if (n.mesh !== undefined) tris[n.name] = J.meshes[n.mesh].primitives.reduce((s, p) => s + J.accessors[p.indices].count / 3, 0); }
+  const tex = (J.images || []).map((im) => { const v = J.bufferViews[im.bufferView]; return webpSize(bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength))[0]; });
+  return { J, nodes, tris, tex, bytes };
+}
+// a scene with the file's node names, places and extras (boxes the size of each mesh stand in for the Draco geometry)
+function sceneOf(d) {
+  const s = new THREE.Group(), mat = new THREE.MeshStandardMaterial();
+  for (const n of d.J.nodes) {
+    let o;
+    if (n.mesh !== undefined) { const a = d.J.accessors[d.J.meshes[n.mesh].primitives[0].attributes.POSITION], lo = a.min, hi = a.max, g = new THREE.BoxGeometry(hi[0] - lo[0] || 1e-4, hi[1] - lo[1] || 1e-4, hi[2] - lo[2] || 1e-4); g.translate((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); o = new THREE.Mesh(g, mat); }
+    else o = new THREE.Object3D();
+    o.name = n.name; if (n.translation) o.position.fromArray(n.translation); if (n.scale) o.scale.fromArray(n.scale); if (n.extras) o.userData = { ...n.extras }; s.add(o);
+  }
+  return s;
+}
+
+const list = JSON.parse(readFileSync(join(W, 'index.json'), 'utf8')), D = { guns: {}, att: {} }, table = [];
+const GUN_NODES = ['ap_sight', 'ap_under', 'ap_muzzle', 'ap_mag', 'ap_grip_r', 'ap_grip_l', 'ap_eject', 'ap_eye'];
+for (const kind of ['guns', 'att']) for (const id of list[kind]) {
+  const p = join(W, kind === 'att' ? 'att' : '', id + '.glb'), pm = join(W, 'm', kind === 'att' ? 'att' : '', id + '.glb');
+  if (!existsSync(p)) { ok(`${id}: the file is there`, false, p); continue; }
+  const d = D[kind][id] = describe(p), names = Object.keys(d.nodes), has = (n) => names.includes(n), a = A.ATT[id];
+  ok(`${id}: the arsenal knows it`, kind === 'guns' ? !!A.GUN[id] : !!a);
+  if (kind === 'guns') {
+    ok(`${id}: three detail levels, a magazine at each, iron sights at the two near ones`, [0, 1, 2].every((l) => has(`${id}_lod${l}`) && has(`mag_lod${l}`)) && has('irons_lod0') && has('irons_lod1'), names.join(' '));
+    ok(`${id}: every ap_ node`, GUN_NODES.every(has), GUN_NODES.filter((n) => !has(n)).join(' '));
+    ok(`${id}: detail levels step down (near under 30,000 triangles, far under 2,000)`, d.tris[id + '_lod0'] <= 30000 && d.tris[id + '_lod1'] < d.tris[id + '_lod0'] * 0.6 && d.tris[id + '_lod2'] <= 2000, [0, 1, 2].map((l) => d.tris[`${id}_lod${l}`]).join(' / '));
+  } else {
+    ok(`${id}: two detail levels`, has(id + '_lod0') && has(id + '_lod1'), names.join(' '));
+    if (a && a.slot === 'sight') { const r = d.nodes.reticle; ok(`${id}: a reticle plane and ap_eye; mask only on a magnifying sight`, !!r && has('ap_eye') && !!(r && r.extras && r.extras.mask) === (a.zoom > 1), JSON.stringify(r && r.extras)); }
+    if (a && (a.laser || a.light)) ok(`${id}: ap_emit${a.light ? ' with the lit lens size' : ''}`, has('ap_emit') && (!a.light || d.nodes.ap_emit.extras.lamp > 0));
+    if (a && a.slot === 'muzzle') ok(`${id}: ap_muzzle ahead of the crown`, has('ap_muzzle') && d.nodes.ap_muzzle.translation[2] < -0.02);
+    if (id === 'vgrip' || id === 'agrip') ok(`${id}: ap_grip_l`, has('ap_grip_l'));
+  }
+  ok(`${id}: no node carries a rotation or a scale (transforms applied)`, d.J.nodes.every((n) => !n.rotation && !n.scale));
+  const m = existsSync(pm) ? describe(pm) : null;
+  ok(`${id}: a small copy in m/ with half-size textures and the same levels`, !!m && m.tex.every((t, i) => t * 2 === d.tex[i]) && Object.keys(m.tris).join() === Object.keys(d.tris).join(), m ? m.tex.join() : 'missing');
+  table.push([id, Object.entries(d.tris).filter(([k]) => k.startsWith(id)).map(([, v]) => v).join(' / '), d.tex[0] || 0, d.bytes, m ? m.tex[0] || 0 : 0, m ? m.bytes : 0]);
+}
+
+// ---- guns.js with the files in hand ----
+ok('before a file arrives every gun is a stand-in', G.gunSource('m4a1') === 'stand-in' && !!G.buildGun('m4a1', { sight: 'holo' }, { lod: 0, fp: true }).userData.reticle);
+let bumps = 0; G.guns.onLoad(() => bumps++);
+for (const kind of ['guns', 'att']) for (const id in D[kind]) G.guns.adopt(kind, id, sceneOf(D[kind][id]));
+ok('files handed in: the version moves and holders are told', G.guns.version === bumps && bumps === list.guns.length + list.att.length && G.gunSource('m4a1') === 'file' && G.gunSource('usp45') === 'stand-in');
+const P = (o) => o.getWorldPosition(new THREE.Vector3()), near = (a, b, e = 1e-4) => Math.abs(a - b) < e, FOV = 46, views = [];
+for (const id of list.guns) {
+  const g = A.GUN[id], d = D.guns[id], ap = (n) => new THREE.Vector3().fromArray(d.nodes[n].translation); let built = 0, bad = '';
+  for (const sight of ['', ...g.slots.sight]) for (const under of ['', ...g.slots.under]) for (const muzzle of ['', ...g.slots.muzzle]) for (const lod of [0, 1, 2]) for (const fp of [false, true]) {
+    try {
+      const r = G.buildGun(id, { sight, under, muzzle }, { lod, fp, ret: 'red' }), u = r.userData; r.updateMatrixWorld(true); built++;
+      const names = []; r.traverse((o) => names.push(o.name)); const hasN = (re) => names.some((n) => re.test(n)), fail = (why) => { if (!bad) bad = `${sight}|${under}|${muzzle}|lod${lod}|fp${+fp}: ${why}`; };
+      if (!hasN(new RegExp(`^${id}_lod${lod}$`))) fail('wrong detail level');
+      if (hasN(/^irons/) !== (!sight && lod < 2)) fail('iron sights shown or hidden wrongly');
+      if (u.mag.name !== 'mag' || !u.mag.parent) fail('no magazine to move');
+      if (hasN(/^att_/) !== (lod < 2 && !!(sight || under || muzzle))) fail('attachments at the wrong level');
+      if (!near(u.eye.x, 0)) fail('eye off the centre line');
+      if (!sight && u.eye.distanceTo(ap('ap_eye')) > 1e-4) fail('iron sight eye is not ap_eye');
+      if (sight) { const e = new THREE.Vector3().fromArray(D.att[sight].nodes.ap_eye.translation).add(ap('ap_sight')); if (u.eye.distanceTo(e) > 1e-4) fail('eye is not the sight\'s ap_eye'); if (u.zoom !== A.ATT[sight].zoom) fail('zoom'); }
+      if (fp && sight && lod < 2) { const c = new THREE.Box3().setFromObject(u.reticle).getCenter(new THREE.Vector3()); if (!u.reticle || !near(c.x, 0, 2e-4) || !near(c.y, u.eye.y, 2e-4) || c.z > u.eye.z - 0.04) fail('reticle not on the sight line in front of the eye'); if (u.reticle.material.type !== 'ShaderMaterial') fail('reticle shader'); }
+      if (!fp && hasN(/^reticle$/)) fail('reticle drawn outside first person');
+      const mz = ap('ap_muzzle'); if (muzzle ? !(u.muzzle.z < mz.z - 0.02 && near(u.muzzle.y, mz.y)) : u.muzzle.distanceTo(mz) > 1e-4) fail('muzzle point');
+      if ((under === 'laser' || under === 'light') !== !!u.emit) fail('emit point'); if (under === 'light' && lod < 2 && !(u.lamp && u.lamp.scale.x > 0.005)) fail('lamp'); if (under === 'laser' && lod < 2 && !u.beam) fail('beam');
+      const bare = G.buildGun(id, {}, { lod }).userData.wristL; if ((under === 'vgrip' || under === 'agrip') === (u.wristL.distanceTo(bare) < 0.01)) fail('left hand hold');
+      if (u.eject.distanceTo(ap('ap_eject')) > 1e-4) fail('eject point');
+      if (fp && sight && lod === 0 && !under && !muzzle) { const b = new THREE.Box3().setFromObject(u.reticle), h = b.max.y - b.min.y, dist = u.eye.z - b.max.z; views.push([id, sight, h / (2 * dist * Math.tan((FOV / 2) * Math.PI / 180))]); }
+    } catch (e) { if (!bad) bad = `${sight}|${under}|${muzzle}|lod${lod}|fp${+fp}: ${e.message}`; }
+  }
+  ok(`${id}: ${built} ways to build it (every fit, level, first and third person) come out right`, built === 480 && !bad, bad);
+}
+for (const [id, sight, f] of views) { const one = A.ATT[sight].zoom === 1; ok(`${id} + ${sight}: the ${one ? 'window' : 'lens'} takes ${(f * 100).toFixed(0)}% of the aimed view's height`, one ? f > 0.2 && f < 0.36 : f > 0.3 && f < 0.6); }
+{ const r = G.buildGun('usp45', { sight: 'reflex', under: 'laser', muzzle: 'supp' }, { lod: 0, fp: true }), names = []; r.traverse((o) => names.push(o.name));
+  ok('the pistols keep their stand-in parts (their files come in the next run)', !names.some((n) => /^att_/.test(n)) && !!r.userData.reticle && !!r.userData.beam, names.join(' ')); }
+
+{ const badScene = sceneOf(D.att.vgrip); badScene.traverse((o) => { if (o.isMesh) Object.defineProperty(o, 'geometry', { get() { throw new Error('made to fail'); } }); }); G.guns.adopt('att', 'vgrip', badScene);
+  const warn = console.warn; let said = 0, r = null, threw = ''; console.warn = () => said++; try { r = G.buildGun('m4a1', { under: 'vgrip' }, { lod: 0 }); } catch (e) { threw = e.message; } console.warn = warn;
+  const names = []; if (r) r.traverse((o) => names.push(o.name));
+  ok('a file the code cannot use: the stand-in is drawn instead, with one warning, and the gun is still built', !!r && !threw && said === 1 && !G.guns.hasFile('att', 'vgrip') && !names.includes('att_vgrip') && G.guns.hasFile('guns', 'm4a1') && names.includes('m4a1_lod0'), threw || names.join(' ')); }
+const bad = out.filter((r) => !r[1]);
+for (const r of out) console.log(`${r[1] ? 'pass' : 'FAIL'}  ${r[0]}${r[2] && !r[1] ? '  [' + r[2] + ']' : ''}`);
+if (process.argv.includes('--table')) { console.log('\nfile | triangles near / mid / far | texture px | bytes | small texture px | small bytes'); let a = 0, b = 0; for (const t of table) { console.log(t.join(' | ')); a += t[3]; b += t[5]; } console.log(`all files: ${a} bytes, small copies ${b} bytes`); }
+console.log(`\n${out.length - bad.length} of ${out.length} checks pass`);
+process.exit(bad.length ? 1 : 0);

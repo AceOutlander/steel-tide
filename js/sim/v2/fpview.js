@@ -73,6 +73,8 @@ export const fpview = {
   update(dt, player, gfx) {
     const pu = player.unit, u = pu && pu.kind === 'soldier' ? pu : null;
     reticleClock.value += dt;
+    if (pu) guns.live = true; if (u) guns.need();   // gun model files are fetched from the first real need on (js/units/v2/guns.js)
+    if (!guns.warm) guns.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };   // a new gun file's textures go to the graphics card when it arrives, not on its first frame
     lightUp(u, gfx);
     // another gun in hand (1 / 2, the wheel, WEAPON), or a new part on it: the gun in view goes down, is changed, and comes up
     const change = !!u && (u.w !== gunOf || u.ret !== retOf || guns.version !== verOf);

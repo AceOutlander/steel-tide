@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { kit } from './humankit.js';
 import { GUN, ATT, RET, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
+import { assetTier } from '../../gfx/perf.js';
 
 const PI = Math.PI, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 const HEX = new Map(), hex = (h) => { let v = HEX.get(h); if (!v) { _c.setHex(h); v = [_c.r, _c.g, _c.b]; HEX.set(h, v); } return v; };
@@ -52,7 +53,7 @@ const meshOf = (f, lod) => { const m = new THREE.Mesh(f.geo, f.glass ? [kit.rifl
 // ap: the attach points (docs/WEAPONS.md). eye: where the eye sits behind the iron sights. k: the size attachments are built at.
 const MODELS = {
   m4a1: {
-    len: 0.94, k: 1, ap: { sight: [0, 0.075, -0.04], under: [0, 0.01, -0.3], muzzle: [0, 0.038, -0.6] }, eye: [0, 0.135, 0.185], butt: [0, 0.008, 0.306], eject: [0.024, 0.042, -0.06],
+    len: 0.94, k: 1, ap: { sight: [0, 0.075, -0.04], under: [0, 0.01, -0.3], muzzle: [0, 0.038, -0.6] }, eye: [0, 0.135, 0.185], butt: [0, 0.008, 0.316], eject: [0.024, 0.042, -0.06],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.036, -0.3], mag: [0, 0, -0.105], hip: [0.108, -0.168, -0.4],
     build(P, M, hi, optic) {
       const mt = K.metal, pl = K.poly, dk = K.dark;
@@ -90,7 +91,7 @@ const MODELS = {
     },
   },
   aug: {
-    len: 0.82, k: 1, ap: { sight: [0, 0.105, 0.015], under: [0, 0.005, -0.17], muzzle: [0, 0.05, -0.41] }, eye: [0, 0.147, 0.27], butt: [0, 0.03, 0.4], eject: [0.027, 0.07, 0.2],
+    len: 0.82, k: 1, ap: { sight: [0, 0.105, 0.015], under: [0, 0.005, -0.17], muzzle: [0, 0.05, -0.41] }, eye: [0, 0.147, 0.27], butt: [0, 0.02, 0.386], eject: [0.027, 0.07, 0.2],
     wristR: [0.031, -0.0895, 0.118], hold: [0, 0.012, -0.17], mag: [0, -0.008, 0.19], hip: [0.1, -0.175, -0.3],
     build(P, M, hi, optic) {
       const mt = K.metal, gr = K.olive, dk = K.dark;
@@ -274,26 +275,70 @@ export const RETICLE_KIND = { holo: 0, reflex: 1, cobra: 2, acog: 3, scope3: 4, 
 // ---- files (run 3b and later) ----------------------------------------------------------------------------------------------------------
 // assets/weapons/index.json: { "guns": ["m4a1"], "att": ["holo"] }. Nothing is asked for that the list does not name, so a
 // missing model costs no request. A file that arrives after a gun was built bumps `guns.version`: holders rebuild.
-const FILES = { guns: new Map(), att: new Map() }, ROOT = new URL('../../../', import.meta.url).href;
-let loader = null;
+// NOTHING is fetched at game start (the battle behind the title screen builds marines too: their guns only note what they
+// would like). The files are asked for at the first real need, `guns.need()`: the player is a marine (fpview.js), the
+// Hangar shows a marine or the Gunsmith's bench (menus.js), or a marine is drawn near the camera once the player has
+// deployed in any unit (`guns.live`; human.js). Then: the list, and the files of the guns and parts actually built.
+// Until a file is here the stand-in is drawn, and it stays if the file fails. Files asked for together arrive as ONE
+// change of `guns.version`, so figures rebuild once.
+// Phones and Fast Graphics take the copies in assets/weapons/m/ (half-size textures; tools/mobile/build.py).
+const FILES = { guns: new Map(), att: new Map() }, ASKED = { guns: new Set(), att: new Set() }, NOTED = [], ROOT = new URL('../../../', import.meta.url).href, LISTEN = [];
+let loader = null, listP = null, pending = 0, arrived = 0, waiters = [];
+const index = () => listP || (listP = (typeof fetch === 'function' && typeof document !== 'undefined' ? fetch(ROOT + 'assets/weapons/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)));
+// a loaded file, taken apart once: its detail levels ({ body, mag, irons } meshes), the ap_* points, the reticle plane, loose
+// meshes (window glass). Meshes named <id>_lod<n>, mag_lod<n>, irons_lod<n> (docs/WEAPONS.md).
+function parse(scene) {
+  scene.updateMatrixWorld(true);
+  const rec = { lods: [], ap: {}, k: {}, props: {}, reticle: null, extras: [] };
+  scene.traverse((o) => {
+    const nm = o.name.replace(/_\d+$/, '');   // (the loader adds _1 to a name it has met before)
+    if (o.isMesh) {
+      for (const k of ['map', 'normalMap', 'aoMap']) { const t = o.material[k]; if (t) t.anisotropy = 4; }
+      const m = /^(.*?)_lod(\d)$/.exec(nm);
+      if (nm === 'reticle') rec.reticle = o;
+      else if (m) { const L = rec.lods[+m[2]] || (rec.lods[+m[2]] = {}); L[m[1] === 'mag' || m[1] === 'irons' ? m[1] : 'body'] = o; }
+      else if (nm === 'mag' || nm === 'irons') { for (let l = 0; l < 3; l++) { const L = rec.lods[l] || (rec.lods[l] = {}); if (!L[nm]) L[nm] = o; } }
+      else rec.extras.push(o);
+    } else if (/^ap_/.test(nm)) { const k = nm.slice(3); rec.ap[k] = o.getWorldPosition(new THREE.Vector3()); rec.k[k] = o.getWorldScale(_v).x || 1; rec.props[k] = o.userData || {}; }
+  });
+  if (!rec.lods.some((L) => L && L.body)) { const L = rec.lods[0] || (rec.lods[0] = {}); L.body = rec.extras.shift(); }   // (a file without _lod names is used whole)
+  return rec;
+}
 async function loadFile(kind, id) {
   if (!loader) { const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/loaders/DRACOLoader.js')]); const d = new DRACOLoader(); d.setDecoderPath(ROOT + 'vendor/three/addons/libs/draco/gltf/'); d.setDecoderConfig({ type: typeof WebAssembly === 'object' ? 'wasm' : 'js' }); loader = new GLTFLoader(); loader.setDRACOLoader(d); }
-  const g = await loader.loadAsync(`${ROOT}assets/weapons/${kind === 'att' ? 'att/' : ''}${id}.glb`); FILES[kind].set(id, g.scene); guns.version++;
+  const g = await loader.loadAsync(`${ROOT}assets/weapons/${assetTier() ? assetTier() + '/' : ''}${kind === 'att' ? 'att/' : ''}${id}.glb`); FILES[kind].set(id, parse(g.scene)); arrived++;
+  if (guns.warm) for (const k in FILES[kind].get(id).lods) { const L = FILES[kind].get(id).lods[k]; if (L && L.body) { guns.warm(L.body.material); break; } }
+}
+function want(kind, id) {
+  if (ASKED[kind].has(id)) return; ASKED[kind].add(id);
+  if (!guns.open) { NOTED.push([kind, id]); return; }   // (noted: asked for at the first real need)
+  pending++;
+  index().then((list) => (list && (list[kind] || []).includes(id) ? loadFile(kind, id) : null)).catch((e) => console.warn((kind === 'att' ? 'attachment' : 'gun') + ' model not loaded: ' + id + ' (' + e.message + ')')).then(() => {
+    if (--pending > 0) return;
+    if (arrived) { arrived = 0; guns.version++; for (const fn of LISTEN) { try { fn(); } catch (e) { console.warn(e); } } }
+    const w = waiters; waiters = []; for (const fn of w) fn();
+  });
 }
 export const guns = {
   version: 0,
-  ready: (typeof fetch === 'function' && typeof document !== 'undefined' ? fetch(ROOT + 'assets/weapons/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)).then((list) => {
-    if (!list) return; const jobs = [];
-    for (const id of list.guns || []) if (GUN[id]) jobs.push(loadFile('guns', id).catch((e) => console.warn('gun model not loaded: ' + id + ' (' + e.message + ')')));
-    for (const id of list.att || []) if (ATT[id]) jobs.push(loadFile('att', id).catch((e) => console.warn('attachment model not loaded: ' + id + ' (' + e.message + ')')));
-    return Promise.all(jobs);
-  }),
+  open: false,                                   // files may be fetched (after the first need())
+  live: false,                                   // the player has deployed in some unit this session (fpview.js sets it)
+  /** the first real need of a gun model: from now on files are fetched, starting with every gun built so far */
+  need() { if (this.open) return; this.open = true; for (const [kind, id] of NOTED.splice(0)) { ASKED[kind].delete(id); want(kind, id); } },
+  warm: null,                                    // (material) => void: set by the game to send a new file's textures to the graphics card ahead of its first frame
+  onLoad(fn) { LISTEN.push(fn); },                // fn() after files have arrived (version has changed): rebuild what holds a gun
+  /** resolves when nothing asked for is still on its way */
+  get ready() { return pending ? new Promise((res) => waiters.push(res)) : Promise.resolve(); },
+  /** ask for files ahead of need: guns.preload(['m4a1'], ['holo']) */
+  preload(gunIds = [], attIds = []) { this.need(); for (const id of gunIds) want('guns', id); for (const id of attIds) want('att', id); return this.ready; },
   hasFile(kind, id) { return FILES[kind].has(id); },
+  /** hand a loaded glTF scene in directly, in place of a fetch (the file check: tools/tests/gunfiles.node.mjs) */
+  adopt(kind, id, scene) { FILES[kind].set(id, parse(scene)); ASKED[kind].add(id); this.version++; for (const fn of LISTEN) fn(); },
 };
-const node = (root, name) => root.getObjectByName(name) || null;
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-// one detail level of a file: meshes named *_lod<n> other than the one asked for are hidden (a file without them is used whole)
-function pickLod(root, lod) { let has = false; root.traverse((o) => { if (/_lod\d$/.test(o.name)) has = true; }); if (has) root.traverse((o) => { const m = /_lod(\d)$/.exec(o.name); if (m) o.visible = +m[1] === lod; }); return root; }
+// the detail level of a file nearest the one asked for (the small files may lack one)
+function pick(rec, lod) { for (let l = lod; l >= 0; l--) if (rec.lods[l] && rec.lods[l].body) return rec.lods[l]; for (let l = lod + 1; l < 3; l++) if (rec.lods[l] && rec.lods[l].body) return rec.lods[l]; return {}; }
+const meshOfFile = (src, shadow) => { const m = new THREE.Mesh(src.geometry, src.material); m.name = src.name; m.castShadow = shadow; src.matrixWorld.decompose(m.position, m.quaternion, m.scale); return m; };
 
 // ---- putting a gun together ----------------------------------------------------------------------------------------------------------
 // The left hand's hold: the wrist for a palm pressed on `c` from below-left (the same hand pose human.js uses on a handguard).
@@ -320,9 +365,8 @@ function geometry(id, fit, lod) {
   const info = { muzzle: V(D.ap.muzzle), eye: V(D.eye), zoom: 1, ret: null, emit: null, lamp: 0, hold: D.hold, fileAtt: [] };
   // attach points: from the file's ap_* nodes when there is one, else the table above
   const ap = { sight: V(D.ap.sight), under: V(D.ap.under), muzzle: V(D.ap.muzzle) }; let apk = k;
-  if (file) { file.updateMatrixWorld(true); for (const s in ap) { const n = node(file, 'ap_' + s); if (n) { n.getWorldPosition(ap[s]); apk = n.getWorldScale(_v).x || k; } } const e = node(file, 'ap_eye'); if (e) e.getWorldPosition(info.eye); info.muzzle.copy(ap.muzzle);
-    const rd = (n) => { const o = node(file, n); return o ? o.getWorldPosition(new THREE.Vector3()) : null; };
-    info.apMag = rd('ap_mag'); info.eject = rd('ap_eject'); const gl = rd('ap_grip_l'); if (gl) info.hold = gl.toArray(); }
+  if (file) { for (const s in ap) if (file.ap[s]) { ap[s].copy(file.ap[s]); apk = file.k[s] || k; } if (file.ap.eye) info.eye.copy(file.ap.eye); info.muzzle.copy(ap.muzzle);
+    info.apMag = file.ap.mag || null; info.eject = file.ap.eject || null; if (file.ap.grip_l) info.hold = file.ap.grip_l.toArray(); }
   let body = null, mag = null;
   if (!file) {
     const P = new Parts(), M = new Parts();
@@ -333,10 +377,10 @@ function geometry(id, fit, lod) {
   // the attachments: a file when there is one (placed by the caller), else the stand-in, all gathered into one mesh
   const A = new Parts();
   for (const slot of ['sight', 'under', 'muzzle']) {
-    const a = fit[slot]; if (!a || !ap[slot]) continue; const p = ap[slot], f = FILES.att.get(a);
+    const a = fit[slot]; if (!a || !ap[slot]) continue; const p = ap[slot], f = D.pistol ? null : FILES.att.get(a);   // (the pistols keep the stand-in parts until their own files are made)
     let r = null;
-    if (f) { info.fileAtt.push({ id: a, slot, pos: p.clone(), k: apk }); f.updateMatrixWorld(true); const rd = (n) => { const o = node(f, n); return o ? o.getWorldPosition(new THREE.Vector3()).toArray() : null; };
-      const ey = rd('ap_eye'), em = rd('ap_emit'), mz = rd('ap_muzzle'); r = { cy: ey ? ey[1] : 0.05, eb: ey ? ey[2] : 0.15, emit: em, adv: mz ? -mz[2] : 0, file: true }; }
+    if (f) { info.fileAtt.push({ id: a, slot, pos: p.clone(), k: apk }); const rd = (n) => (f.ap[n] ? f.ap[n].toArray() : null);
+      const ey = rd('eye'), em = rd('emit'), mz = rd('muzzle'), gl = rd('grip_l'); r = { cy: ey ? ey[1] : 0.05, eb: ey ? ey[2] : 0.15, emit: em, lamp: em ? +f.props.emit.lamp || 0 : 0, adv: mz ? -mz[2] : 0, grip: gl, file: true }; }
     else if (lod < 2) { A.at(p.x, p.y, p.z, apk); r = (ATTB[a] || ATTB.bipod)(A) || {}; }
     else r = {};
     if (slot === 'sight' && r.cy !== undefined) {
@@ -354,20 +398,40 @@ function geometry(id, fit, lod) {
 
 export function buildGun(id, fit, o = {}) {
   if (!GUN[id]) id = 'm4a1';
+  try { return assemble(id, fit, o); } catch (e) {
+    // a model file the code cannot put together: it is given up for good (its stand-in is drawn), and says so once.
+    // Which file? The fitted parts' files are taken away first; if that does not help they come back and the gun's goes.
+    const parts = Object.values(cleanFit(id, fit)).filter((a) => FILES.att.has(a)).map((a) => [a, FILES.att.get(a)]), had = FILES.guns.has(id);
+    if (!had && !parts.length) throw e;
+    const drop = (gun, att) => { if (gun) FILES.guns.delete(id); for (const [a, rec] of parts) { if (att) FILES.att.delete(a); else FILES.att.set(a, rec); } guns.version++; };
+    const say = (what) => console.warn('gun model file not usable, the stand-in is drawn: ' + what.join(', ') + ' (' + e.message + ')');
+    const names = parts.map((p) => p[0]);
+    if (parts.length) { drop(false, true); try { const r = assemble(id, fit, o); say(names); return r; } catch { /* not the parts alone */ } }
+    if (had) { drop(true, false); try { const r = assemble(id, fit, o); say([id]); return r; } catch { /* both */ } }
+    drop(had, true); say([id, ...names]); return assemble(id, fit, o);
+  }
+}
+function assemble(id, fit, o) {
   const lod = Math.min(2, Math.max(0, o.lod | 0)), f = cleanFit(id, fit), D = MODELS[id] || MODELS.m4a1, G = geometry(id, f, lod), I = G.info, r = new THREE.Group(), file = FILES.guns.get(id);
   r.name = 'gun_' + id;
-  let mag = null;
-  if (file) { // the file: one detail level, its magazine (`mag`) free to move, its iron sights (`irons`) folded away under an optic
-    const c = pickLod(file.clone(true), lod); const ir = node(c, 'irons'); if (ir) ir.visible = !f.sight; mag = node(c, 'mag'); c.traverse((x) => { if (x.isMesh) x.castShadow = lod < 2; }); r.add(c);
-    if (!mag) { mag = new THREE.Object3D(); r.add(mag); }
+  want('guns', id); if (!D.pistol) for (const s in f) if (f[s] && ATT[f[s]]) want('att', f[s]);
+  let mag = null, reticle = null;
+  if (file) { // the file: one detail level, its magazine free to move, its iron sights taken off under an optic
+    const L = pick(file, lod); if (L.body) r.add(meshOfFile(L.body, lod < 2)); if (L.irons && !f.sight) r.add(meshOfFile(L.irons, lod < 1));
+    mag = L.mag ? meshOfFile(L.mag, lod < 1) : new THREE.Object3D(); mag.name = 'mag'; r.add(mag);
   } else {
     r.add(meshOf(G.body, lod));
     mag = G.mag ? meshOf(G.mag, lod) : new THREE.Object3D(); mag.castShadow = lod < 1; mag.position.set(D.mag[0], D.mag[1], D.mag[2]); r.add(mag);
   }
   if (G.att) r.add(meshOf(G.att, lod));
-  if (lod < 2) for (const a of I.fileAtt) { const c = pickLod(FILES.att.get(a.id).clone(true), Math.min(lod, 1)); c.position.copy(a.pos); c.scale.setScalar(a.k); const rp = node(c, 'reticle'); if (rp) { if (o.fp) { rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, !!rp.userData.mask); if (rp.userData.mask) rp.renderOrder = -10; } else rp.visible = false; } r.add(c); }
-  // the reticle (first person only: nobody else can see into a sight)
-  let reticle = null;
+  if (lod < 2) for (const a of I.fileAtt) {
+    const rec = FILES.att.get(a.id), L = pick(rec, Math.min(lod, 1)), c = new THREE.Group(); c.name = 'att_' + a.id; c.position.copy(a.pos); c.scale.setScalar(a.k);
+    if (L.body) c.add(meshOfFile(L.body, lod < 1)); for (const e of rec.extras) c.add(meshOfFile(e, false));
+    // the reticle plane (first person only: nobody else can see into a sight); a scope's lens is drawn first and hides the gun behind it
+    if (rec.reticle && o.fp) { const mask = !!rec.reticle.userData.mask, rp = meshOfFile(rec.reticle, false); rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, mask); rp.renderOrder = mask ? -10 : 6; rp.frustumCulled = false; rp.name = 'reticle'; c.add(rp); reticle = rp; }
+    r.add(c);
+  }
+  // a stand-in sight's reticle
   if (o.fp && I.ret) {
     const t = I.ret, geo = t.r ? new THREE.CircleGeometry(t.r * t.k, 40) : new THREE.PlaneGeometry(t.w * t.k, t.h * t.k);
     reticle = new THREE.Mesh(geo, reticleMaterial(t.kind, o.ret || DEFAULT_RETICLE, t.mask)); reticle.position.set(t.x, t.y, t.z); reticle.renderOrder = t.mask ? -10 : 6; reticle.frustumCulled = false; reticle.name = 'reticle'; r.add(reticle);

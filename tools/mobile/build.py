@@ -4,6 +4,7 @@
 #
 #   blender -b --python tools/mobile/build.py            (every file)
 #   blender -b --python tools/mobile/build.py -- fatigues combat_helmet      (only these cosmetics, plus the people files)
+#   blender -b --python tools/mobile/build.py -- --weapons [m4a1 holo ...]   (only the weapons, or only these)
 #
 # What it writes:
 #   assets/cosmetics/m/<file>.glb            the same .glb without its near level (_lod0): the mid and far levels are kept
@@ -11,13 +12,14 @@
 #   assets/cosmetics/m/<file>_<nation>.webp  the nation colourways, halved
 #   assets/people/m/people.json + people.bin the human base without its near level (mid and far only)
 #   assets/people/m/skin_<i>.webp            the skin atlases, halved (2048 x 1536 -> 1024 x 768)
+#   assets/weapons/m/<id>.glb, m/att/<id>.glb the marine weapons with their textures halved (every detail level kept)
 # Run it again after any script in tools/cosmetics/ or tools/people/ has written a new full-size file.
 # Blender is used only to read and write WebP images; the .glb and .bin files are cut up as plain bytes.
 import bpy, json, os, struct, sys, tempfile
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-COS, PEO = os.path.join(REPO, 'assets', 'cosmetics'), os.path.join(REPO, 'assets', 'people')
+COS, PEO, WEP = os.path.join(REPO, 'assets', 'cosmetics'), os.path.join(REPO, 'assets', 'people'), os.path.join(REPO, 'assets', 'weapons')
 QUALITY = 80           # WebP quality of the halved textures
 DROP = '_lod0'         # the level left out
 TOTAL = {'before': 0, 'after': 0}
@@ -42,8 +44,9 @@ def halve_bytes(data, tmp, quality=QUALITY):
     size = halve_webp(a, b, quality)
     with open(b, 'rb') as f: return f.read(), size
 
-def cut_glb(src, dst, tmp):
-    """Copies a .glb leaving out every node (and its mesh) whose name holds DROP, with the images halved."""
+def cut_glb(src, dst, tmp, drop_name=DROP):
+    """Copies a .glb leaving out every node (and its mesh) whose name holds DROP, with the images halved.
+    drop_name=None keeps every node (the weapons: only their textures are halved)."""
     raw = open(src, 'rb').read()
     magic, ver, _ = struct.unpack_from('<4sII', raw, 0); assert magic == b'glTF' and ver == 2, src
     jl = struct.unpack_from('<I', raw, 12)[0]; J = json.loads(raw[20:20 + jl]); bo = 20 + jl
@@ -54,8 +57,8 @@ def cut_glb(src, dst, tmp):
         drop.add(i)
         for c in kids(i): mark(c)
     for i, n in enumerate(nodes):
-        if DROP in n.get('name', ''): mark(i)
-    assert drop, 'no %s node in %s' % (DROP, src)
+        if drop_name and drop_name in n.get('name', ''): mark(i)
+    assert drop or not drop_name, 'no %s node in %s' % (DROP, src)
     nmap = {}; keep_nodes = []
     for i, n in enumerate(nodes):
         if i not in drop: nmap[i] = len(keep_nodes); keep_nodes.append(n)
@@ -146,11 +149,29 @@ def cut_people(tmp):
         log('skin_%d.webp: %d -> %d bytes (%d x %d)' % (i, os.path.getsize(a), os.path.getsize(b), size[0], size[1]))
     TOTAL['before'] += before; TOTAL['after'] += after
 
+def cut_weapons(tmp, only=()):
+    """The marine weapons (tools/weapons/): every detail level kept (the one first-person gun is drawn from the near
+    level on a phone too, and the geometry is small), textures halved (rifles 2048 -> 1024, sights 1024 -> 512, the
+    other parts 512 -> 256). assets/weapons/<id>.glb -> assets/weapons/m/<id>.glb, att/<id>.glb -> m/att/<id>.glb."""
+    for sub in ('', 'att'):
+        src_dir = os.path.join(WEP, sub); out_dir = os.path.join(WEP, 'm', sub)
+        if not os.path.isdir(src_dir): continue
+        os.makedirs(out_dir, exist_ok=True)
+        for f in sorted(os.listdir(src_dir)):
+            base, ext = os.path.splitext(f)
+            if ext != '.glb' or (only and base not in only): continue
+            before, after, meshes, sizes = cut_glb(os.path.join(src_dir, f), os.path.join(out_dir, f), tmp, None)
+            log('weapons/%s%s: %d -> %d bytes; %s' % (sub + '/' if sub else '', f, before, after, ', '.join(sizes)))
+            TOTAL['before'] += before; TOTAL['after'] += after
+
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     only = set(a for a in argv if not a.startswith('-'))
     out_dir = os.path.join(COS, 'm'); os.makedirs(out_dir, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
+        cut_weapons(tmp, only)
+        if '--weapons' in argv:   # only the weapons: the people and cosmetics files are left as they are
+            log('weapons: %d -> %d bytes' % (TOTAL['before'], TOTAL['after'])); return
         cut_people(tmp)
         for f in sorted(os.listdir(COS)):
             base, ext = os.path.splitext(f); src = os.path.join(COS, f); dst = os.path.join(out_dir, f)

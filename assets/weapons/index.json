@@ -1,1 +1,1 @@
-{ "guns": [], "att": [] }
+{ "guns": ["m4a1", "aug"], "att": ["holo", "acog", "scope3", "vgrip", "agrip", "laser", "light", "fhider", "supp", "brake"] }
