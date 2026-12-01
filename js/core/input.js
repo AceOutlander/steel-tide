@@ -27,9 +27,10 @@ export const input = {
   get rmb() { return this.mrmb || this.trmb; }, set rmb(v) { this.mrmb = v; if (!v) this.trmb = false; },
   init(canvas) {
     this.canvas = canvas;
-    this.hasTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+    const mobile = document.documentElement.classList.contains('mobile'); // (set by index.html; ?mobile=1 forces it for checks)
+    this.hasTouch = mobile || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
     // a phone or tablet starts with the touch controls; a computer starts with mouse and keyboard, touch-screen or not
-    if (this.hasTouch && ((mm('(pointer: coarse)') && !mm('(any-pointer: fine)')) || document.documentElement.classList.contains('mobile'))) this.mode = 'touch';
+    if (mobile || (this.hasTouch && mm('(pointer: coarse)') && !mm('(any-pointer: fine)'))) this.mode = 'touch';
     addEventListener('keydown', (e) => {
       if (this.capture) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code); return; }
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow') || (this.locked && (e.ctrlKey || e.code === 'F1'))) e.preventDefault();

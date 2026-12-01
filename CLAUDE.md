@@ -1,6 +1,7 @@
 # Steel Tide
 
-A 3D modern naval warfare game for PC browsers (keyboard and mouse), served at https://hunteracedev.com/steel-tide/.
+A 3D modern naval warfare game for PC browsers (keyboard and mouse) and for phones and tablets (touch, landscape),
+served at https://hunteracedev.com/steel-tide/.
 The home page entry lives in the site repo (`aceoutlander.github.io`, `index.html` plus `assets/steel-tide-cover-*`).
 
 ## How it is built
@@ -16,7 +17,8 @@ The home page entry lives in the site repo (`aceoutlander.github.io`, `index.htm
   builds them and adds their floors and walls to the ship's `decks` and `blocks` lists (marked `in: 1`). It is also the
   one unit that has to be unlocked (`unlock` in `js/core/config.js`, owned as `unit.superdestroyer` in the save).
 - All paths are relative, so the game works from `/steel-tide/` on the live domain and from any local folder.
-- Phones and tablets get a "made for PC" screen from an inline script in `index.html`; the engine is never loaded there.
+- Phones and tablets play too (see "Touch and mobile" below): an inline script in `index.html` marks them with the
+  `<html>` classes `mobile` / `tablet` before anything is drawn. There is no "made for PC" screen any more.
 - Saves: one localStorage key, `steelTide.save.v1` (settings, last nation and unit, lifetime stats). Bump the key's version
   if the shape changes, and never rename the repo: the address is part of where saves live.
 
@@ -60,7 +62,7 @@ transport, attackheli, marine; add `&dock=1` to start a submarine in the battlec
 ## Push to live
 
 1. Preview locally: title screen, a battle in at least one ship, one aircraft and the marine, Fast Graphics on and off,
-   no console errors, and the "made for PC" screen at a phone size.
+   no console errors, and the same at a phone size (see "Touch and mobile": the touch check and the layout check).
 2. Commit on `main`.
 3. `git push origin main`.
    Sound: test pages must be silent (`?devtest=1` mutes the game). To check a sound, measure it with
@@ -169,3 +171,62 @@ turret or mount) and `auto: 1` boxes cut from the model above each deck; islands
   `dev.xp(n)` adds XP, `dev.xp(n, true)` sets it, `dev.sortie(type, mode, duty)` plays a measured battle.
 - With accounts on, XP and rank rewards must be the server's (`store.adopt` already takes `me.xp`); nothing in the game
   may send an XP or rank number for the server to trust.
+
+## Touch and mobile (since Phase 1.5)
+
+Every later phase must also work on a phone: check it at a phone size before pushing.
+
+- **Who is a phone:** the inline script at the top of `<body>` in `index.html` (the same rule as `js/gfx/perf.js`): a touch
+  screen and either a finger as the main pointer or a mobile browser. It sets `html.mobile` (and `html.tablet` when the
+  short side of the screen is 600 px or more). A laptop with a touch screen stays a PC. `?mobile=1` / `?mobile=0` forces it.
+- **One input, three hands.** `js/core/input.js` holds the state every control feeds: keys and mouse as before, plus what
+  the touch layer adds: `input.act(action, down)` / `input.hitAct(action)` (the same action names the key bindings use),
+  the joystick `sx`, `sy` (read through `axis()` and `on()`), the look `tx`, `ty` in radians, `tlmb` / `trmb`, the plane
+  throttle slider `thr` / `ab` and the helicopter collective `coll`. `js/sim/player.js` reads only `input`, so it never
+  knows which hand a command came from. `input.mode` is `'touch'` or `'mouse'`: touch on a phone from the start and on any
+  device from the first touch pointer; back to mouse after about a second of real mouse movement or key presses with no
+  finger down (never on a phone). Pointer lock is never asked for while the mode is touch (`input.lock()` then only
+  marks the game as running). Pointer Events with `pointerType` are used throughout, never the old touch events.
+- **The controls:** `js/ui/touch.js`. `CONTROLS` says what each control is (icon, label, the action it drives, `hold` /
+  `tap` / `toggle` / `fire` / `slider` / `call`, and `when(c)` it shows); `LAYOUTS` says where each unit class (`ship`,
+  `sub`, `jet`, `heli`, `soldier`) has it by default: `[control, anchor, x, y, size]`, the centre measured from a corner of
+  the safe area in units of 1% of the screen height (capped at 480 px). **To add a button: one entry in `CONTROLS`, one row
+  in each class's `LAYOUTS` list.** Icons are inline SVG in `ICON` (no emoji, no files). Contextual actions (E, T, U, B)
+  show when the HUD prompt names their key (`c.k.has('E')`); `hud.promptFilter` rewrites `<kbd>E</kbd>` and friends as the
+  button names while the mode is touch. The SHIELD control is defined and stays hidden until a marine has `u.shield`.
+  The left 45% of the screen is the floating joystick, the rest is look-drag; ships and submarines need a firm push for
+  the throttle (`STICKS`). A finger that leaves or is cancelled always lets go of what it held (`releaseAll`).
+- **Options and layouts are per device**, in localStorage key `steelTide.touch.v1` (not in the save, so an account never
+  carries one phone's layout to another): `touch.opts` (`gyro`, `assist`, `haptics`, `sens`, `opacity`) and
+  `layouts[class][control] = { a, x, y, k }` (anchor corner, offset, size factor). Customize controls (Settings) is the
+  touch layer in its editing mode under a small panel (`customizeOpen` / `customizeClose`).
+- **Gyro** (off by default) turns the view by the angle the phone turns (`deviceorientation`, turned into the screen's
+  axes with `screen.orientation.angle`); iPhones need `DeviceOrientationEvent.requestPermission()` inside a tap, and a
+  refusal switches the option back off with a message. **Aim assist on touch** (off by default) slows touch look to 55%
+  while an enemy is under the reticle and pulls slightly toward it only while a finger is moving the view; the mouse is
+  never touched by it. **Vibration** uses `navigator.vibrate` (iPhone Safari has none: the row says so).
+- **The screen:** `js/ui/phone.js`: the rotate screen (`#rotate`, shown for `html.mobile.portrait`; the battle pauses under
+  it and resumes when turned back), fullscreen and a landscape lock on the first tap of Play / Deploy / Resume where the
+  browser has them (not on iOS; nothing depends on it; skipped with `?nolock`), pause on `pagehide`, no pinch zoom, pull
+  to refresh or double-tap zoom, and the two tap stand-ins for hover: a `title` or `data-tip` shows as a bubble, and a
+  subscriber badge or name (or anything marked `data-glint`) gets the class `tapped` for 2.5 s and its picture reloaded.
+  **A hover effect written later must also apply under `.tapped`.**
+- **Layout:** `css/touch.css`. `html.mobile` raises the UI scale (`--u`), gives 44 px tap targets, and lays out the
+  menus and the HUD for a landscape phone (667 x 375 to 932 x 430) and tablets; safe areas are `--sl`, `--sr`, `--st`,
+  `--sb`. **A new screen built from the shared parts (`.screen`, `.panel` with `.actions`, `.btn`, `.seg`, `.row`,
+  `.stat`, `.switch`, `.unitsel` with `.unitlist` and `.unitinfo`) is touch-friendly without rules of its own:** panels
+  scroll with a swipe and keep their `.actions` in reach, and the main button of a details column stays in view. Give
+  anything else that scrolls `data-scroll`, or the page will not let it move. No information may be hover-only.
+  `html.touch-on` (the touch controls are up, on any device) hides the keyboard hint line.
+- **How to Play** has a touch version and a keyboard version (`howtoTouch` in `js/ui/menus.js`), picked from `input.mode`
+  with a switch: when a control changes, change both.
+- **Checks** (a `?devtest` page; `resize_window` to 740 x 360, or `?mobile=1` at a tablet size):
+  `dev.touch` (`js/ui/touchdev.js`) makes touch pointers: `tap('fire')`, `down` / `move` / `up` / `cancel`, `stick(fx, fy)`,
+  `look(dx, dy)`, `slide('thr', 0..1)`, `click(selector)` for menus. `dev.uishot(name, dir)` saves a picture of the whole
+  page (game and HTML) through the local test server. `tools/tests/touchcheck.js`:
+  `const m = await import('./tools/tests/touchcheck.js'); await m.all('aethia')` plays every unit type by touch and
+  asserts on game state; `await m.layoutAll()` reports any HUD box under a control, any two controls overlapping, any
+  control under 44 px or off the screen. Run both at 667 x 375, 740 x 360 and 932 x 430 after touching the HUD or a layout.
+- **Only a real phone can show:** iPhone Safari (no Fullscreen API, the address bar and `100dvh`, the notch insets, the
+  motion-permission prompt, audio starting on the first tap), Android Chrome's fullscreen and orientation lock, real
+  multi-touch and palm rejection, vibration strength, and whether the gyro's directions feel right in both landscape ways.

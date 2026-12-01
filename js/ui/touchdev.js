@@ -39,13 +39,15 @@ export async function uishot(name = 'ui', dir = 'phase1_5', scale = 2) {
   let css = ''; for (const l of document.querySelectorAll('link[rel=stylesheet]')) css += await (await fetch(l.href)).text() + '\n';
   const rootStyle = getComputedStyle(document.documentElement), vars = ['--u', '--ink', '--dim', '--line', '--panel', '--panel2', '--accent', '--warn', '--bad', '--good', '--nation', '--sl', '--sr', '--st', '--sb'].map((v) => `${v}:${rootStyle.getPropertyValue(v)}`).join(';');
   const body = document.body.cloneNode(true);
+  // a scrolled list or panel is drawn where it is scrolled to (a copy starts at the top again)
+  { const a = document.body.querySelectorAll('*'), b = body.querySelectorAll('*'); a.forEach((n, i) => { if (n.scrollTop > 0 && b[i].firstElementChild) { b[i].style.overflow = 'hidden'; b[i].firstElementChild.style.marginTop = (parseFloat(getComputedStyle(n.firstElementChild).marginTop) || 0) - n.scrollTop + 'px'; } }); }
   for (const n of body.querySelectorAll('script, noscript, #game')) n.remove();
   const live = document.body.querySelectorAll('canvas:not(#game)'), cl = body.querySelectorAll('canvas');
   cl.forEach((n, i) => { const im = document.createElement('img'); try { im.setAttribute('src', live[i].toDataURL()); } catch { /* skip */ } im.setAttribute('style', `width:${live[i].offsetWidth}px;height:${live[i].offsetHeight}px;display:block;border-radius:${getComputedStyle(live[i]).borderRadius}`); n.replaceWith(im); });
   const liveIn = document.body.querySelectorAll('input'), clIn = body.querySelectorAll('input'); clIn.forEach((n, i) => n.setAttribute('value', liveIn[i].value));
   const cache = {}; for (const im of body.querySelectorAll('img')) { const u = im.getAttribute('src'); if (!u || u.startsWith('data:')) continue; try { im.setAttribute('src', cache[u] || (cache[u] = await dataUrl(u))); } catch { im.removeAttribute('src'); } }
   const xml = new XMLSerializer().serializeToString(body);
-  const doc = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><html xmlns="http://www.w3.org/1999/xhtml" class="${document.documentElement.className}" style="${esc(vars)};display:block;width:${w}px;height:${h}px;background:transparent"><style>${esc(css)}\nhtml, body { background: transparent !important; }</style>${xml}</html></foreignObject></svg>`;
+  const doc = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><html xmlns="http://www.w3.org/1999/xhtml" class="${document.documentElement.className}" style="${esc(vars)};display:block;width:${w}px;height:${h}px;background:transparent"><style>${esc(css)}\nhtml, body { background: transparent !important; } * { animation: none !important; transition: none !important; }</style>${xml}</html></foreignObject></svg>`;
   const img = new Image();
   await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('the page could not be drawn')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc); });
   c.drawImage(img, 0, 0, out.width, out.height);

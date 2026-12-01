@@ -34,15 +34,18 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .tb-stick i { position: absolute; left: calc(var(--tb-r) * -.45); top: calc(var(--tb-r) * -.45); width: calc(var(--tb-r) * .9); height: calc(var(--tb-r) * .9); border-radius: 50%; background: rgba(234, 243, 250, .6); box-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
 .tb-radar { position: absolute; border-radius: 12px; }
 .tb-zone { display: none; }
+#touch.map-open .tb:not([data-tb="map"]):not([data-tb="pause"]), #touch.map-open .tb-radar { visibility: hidden; } /* the score sheet is up: only its own button and pause stay */
 /* the Customize controls screen: every control of the class, on a dimmed game */
 #touch.edit { background: rgba(4, 12, 20, .62); }
 #touch.edit .tb-zone { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; padding: 0 0 12px 14px; box-sizing: border-box; border: 1px dashed rgba(160, 200, 230, .35); color: rgba(200, 225, 245, .6); font-size: 11px; font-weight: 700; letter-spacing: .1em; pointer-events: none; }
 #touch.edit .tb-zone small { font-weight: 400; letter-spacing: .02em; } #touch.edit .tb-zone.l { left: 0; width: 45%; } #touch.edit .tb-zone.r { left: 45%; right: 0; align-items: flex-start; padding-top: 12px; }
 #touch.edit .tb { cursor: grab; } #touch.edit .tb.sel { outline: 2px solid #ffd35a; outline-offset: 2px; }
 .tb-h { position: absolute; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #ffd35a; border: 2px solid #1b1400; box-sizing: border-box; cursor: nwse-resize; touch-action: none; } .tb-h::after { content: ""; position: absolute; inset: -11px; }
-.screen.cz { pointer-events: none; align-items: flex-start; justify-content: center; }
-.panel.czp { pointer-events: auto; width: 29em; max-width: 60%; margin-top: .4em; padding: .6em .8em; }
-.czk button { flex: 1; } .czr { display: flex; gap: 1em; margin: .5em 0 .2em; } .czr label { flex: 1; display: flex; align-items: center; gap: .5em; color: var(--dim); font-size: .85em; } .czr input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.screen.cz { pointer-events: none; align-items: flex-start; justify-content: flex-start; } /* the panel sits top left, over the joystick's side: no button lives there */
+.panel.czp { pointer-events: auto; width: 27em; max-width: 46%; margin: .4em 0 0 .5em; padding: .6em .8em; }
+.czk { flex-wrap: wrap; }
+.czk button { flex: 1; padding: .35em .3em; font-size: .8em; } .czr { display: flex; gap: 1em; margin: .5em 0 .2em; } .czr label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5em; color: var(--dim); font-size: .85em; } .czr input { flex: 1; width: 0; min-width: 0; accent-color: var(--accent); }
+.panel.czp { overflow-x: hidden; }
 .czn { margin: .2em 0; color: var(--dim); font-size: .8em; line-height: 1.35; min-height: 2.7em; } .panel.czp .actions { margin-top: .4em; }
 kbd.tk { background: rgba(60, 140, 230, .4); border-color: #8fc4ee; font-size: .78em; font-weight: 700; letter-spacing: .06em; }
 #tip { position: fixed; z-index: 150; max-width: 70vw; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); color: var(--ink); font-size: 13px; line-height: 1.35; pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
@@ -80,7 +83,8 @@ html.mobile .screen { padding: var(--st) var(--sr) var(--sb) var(--sl); }
 html.mobile .panel { max-width: calc(100% - 1.2em); max-height: calc(100% - 1em); padding: 1em 1.2em; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 html.mobile .panel > .actions { position: sticky; bottom: -1em; z-index: 2; margin: 1em -1.2em -1em; padding: .6em 1.2em; background: #0e2030; border-top: 1px solid var(--line); }
 html.mobile .panel.czp { padding: .5em .7em; } html.mobile .panel.czp > .actions { position: static; margin: .3em 0 0; padding: 0; border: 0; background: none; }
-html.mobile .row { gap: 1em; } html.mobile .row input[type=range] { width: 11em; }
+html.mobile .row { gap: 1em; } html.mobile .row input[type=range] { width: 11em; vertical-align: middle; } html.mobile .row > span { flex: none; white-space: nowrap; }
+html.mobile * { scrollbar-width: thin; scrollbar-color: rgba(160, 200, 230, .45) transparent; }
 html.mobile .boot-title { font-size: 3em; }
 html.mobile #notice { bottom: calc(1em + var(--sb)); max-width: 92%; font-size: .9em; }
 /* title */
@@ -92,7 +96,7 @@ html.mobile .title-col .menu { grid-area: 1 / 2 / 4 / 3; align-self: center; wid
 html.mobile .nations { gap: 1.2em; } html.mobile .nation-card { width: 22em; padding: 1em 1.2em; } html.mobile .insig { width: 4.2em; height: 4.2em; } html.mobile .nation-card h3 { font-size: 1.6em; }
 /* unit select and Hangar: list, 3D view, details; the main action stays in view while the details scroll */
 html.mobile .unitsel { inset: var(--st) var(--sr) var(--sb) var(--sl); grid-template-columns: 17em 1fr 21em; }
-html.mobile .unitlist { margin: 4.1em 0 .6em .6em; padding: .6em; overscroll-behavior: contain; touch-action: pan-y; }
+html.mobile .unitlist { margin: 4.1em 0 .6em .6em; padding: .6em; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
 html.mobile .unitinfo { margin: 4.1em .6em .6em 0; padding: .9em; overscroll-behavior: contain; touch-action: pan-y; }
 html.mobile .unitinfo h2 { font-size: 1.3em; }
 html.mobile .unitinfo > .btn.primary, html.mobile .hact { position: sticky; bottom: -.9em; z-index: 2; flex: none; box-shadow: 0 -.5em .6em .3em rgba(8, 20, 31, .96); }
@@ -105,7 +109,7 @@ html.mobile .hdrag { touch-action: none; } html.mobile .startopt { flex-wrap: wr
 html.mobile .howto { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.6em; width: auto; max-width: none; } html.mobile .howto p { font-size: 1em; }
 html.mobile .lrow { grid-template-columns: 2.4em 11em 1fr 7.5em; gap: .6em; padding: .3em .6em; } html.mobile .lrow .ln { white-space: normal; } html.mobile .lrow .ln small { display: block; margin-left: 0; } html.mobile .lrow .lr { white-space: normal; }
 html.mobile .panel > .menu { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; } html.mobile .panel > .menu .btn { justify-content: center; padding: 0 .6em; font-size: 1em; } html.mobile .panel > .menu .btn.primary { grid-column: 1 / -1; }
-html.mobile .panel:has(> .menu) { width: 32em !important; }
+html.mobile .panel:has(> .menu) { width: 32em !important; } html.mobile .panel .fastrow { width: auto; }
 html.mobile .packs { grid-template-columns: repeat(2, 1fr); }
 
 /* ---- the HUD on a phone: score top centre, rank and Credits then the feed top left, radar top right, the unit box and
@@ -130,10 +134,11 @@ html.mobile #h-weap { left: 50%; right: auto; bottom: 7.1em; display: flex; flex
 html.mobile #h-weap .wp { padding: .22em .5em; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; font-size: 1em; } html.mobile #h-weap .wp.auto, html.mobile #h-weap .wp:not(.on) .am { display: none; }
 html.mobile #h-weap .wp kbd { min-width: 1.4em; padding: 0 .3em; margin-right: .35em; font-size: .88rem; font-size: calc(var(--u) * 16 * .6); }
 html.mobile #h-weap .wp:not(.on) > span:first-child { font-size: 0; } html.mobile #h-weap .wp:not(.on) kbd { margin-right: 0; } /* the weapons not in hand: just their number */
-html.mobile #h-prompt { bottom: 8.7em; max-width: 30em; font-size: .8em; text-align: center; white-space: normal; }
+html.mobile #h-prompt { top: 4.1em; bottom: auto; max-width: 30em; font-size: .8em; text-align: center; white-space: normal; } /* under the score bar: the middle and the bottom belong to the reticle and the buttons */
+html.mobile #hud.promo #h-prompt { visibility: hidden; }
 html.mobile #h-hint { display: none; }
-html.mobile #h-warn { font-size: .8em; } html.mobile #h-msg { font-size: 1.7em; } html.mobile #h-rinfo { font-size: .66em; }
+html.mobile #h-warn { top: 27%; font-size: .8em; } html.mobile #h-msg { top: 36%; font-size: 1.7em; } html.mobile #h-rinfo { font-size: .66em; }
 html.mobile #h-promo { top: 3.3em; gap: .9em; padding: .6em 1.5em .6em 1em; font-size: .6em; }
-html.mobile #hud.promo #h-warn { top: max(22%, 9.6em); } html.mobile #hud.promo #h-msg { top: max(32%, 12em); }
-html.mobile #h-map .mapwrap { gap: 1em; max-height: 96%; padding: .7em; } html.mobile #h-map canvas { width: 20em; height: 20em; }
+html.mobile #hud.promo #h-warn { top: 27%; } html.mobile #hud.promo #h-msg { top: 36%; } /* (the banner ends above both here) */
+html.mobile #h-map { place-items: center start; padding-left: .5em; } html.mobile #h-map .mapwrap { gap: 1em; max-height: 96%; padding: .7em; } html.mobile #h-map canvas { width: 20em; height: 20em; }
 html.mobile .scoreboard { width: 20em; font-size: .78em; } html.mobile .sbmore, html.mobile .sbhelp { display: none; } html.mobile .sbme { margin-bottom: .6em; padding-bottom: .4em; }

@@ -102,9 +102,9 @@ export const LAYOUTS = {
     ['g1', 'br', 54, 51, 13], ['g2', 'br', 39, 51, 13], ['g3', 'br', 24, 51, 13], ['g4', 'br', 9, 51, 13]],
   sub: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['use', 'br', 39, 24, 13], ['returnShip', 'br', 39, 39, 13], ['rise', 'br', 54, 39, 13], ['dive', 'br', 54, 24, 13],
     ['periscope', 'br', 9, 54, 13], ['ping', 'br', 24, 54, 13]],
-  jet: [...SYS, ['thr', 'br', 8, 38, 11], ['fire', 'br', 31, 31, 22], ['gear', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 22, 13], ['lock', 'br', 53, 36.5, 13],
+  jet: [...SYS, ['thr', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['gear', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 22, 13], ['lock', 'br', 53, 36.5, 13],
     ['use', 'br', 23, 51, 13], ['cloak', 'br', 38, 51, 13], ['ads', 'br', 53, 51, 13]],
-  heli: [...SYS, ['coll', 'br', 8, 38, 11], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
+  heli: [...SYS, ['coll', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
   soldier: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['crouch', 'br', 39, 9, 13], ['jump', 'br', 39, 24, 13], ['sprint', 'br', 54, 24, 13], ['use', 'br', 39, 37.5, 13],
     ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13]],
 };
@@ -130,9 +130,10 @@ function ctx() { const u = player.unit, p = player.prompt || '', k = new Set(); 
 function spec(kl, id) { const r = LAYOUTS[kl].find((x) => x[0] === id), o = (store.layouts[kl] || {})[id] || {}; return { a: o.a || r[1], x: o.x ?? r[2], y: o.y ?? r[3], s: r[4], k: o.k || 1 }; }
 function centre(p) { return [p.a[1] === 'r' ? W - p.x * U : p.x * U, p.a[0] === 'b' ? H - p.y * U : p.y * U]; }
 function placeRow(r) {
-  const p = spec(r.kl, r.id), [cx, cy] = centre(p), d = Math.max(r.c.type === 'slider' ? 36 : 44, p.s * p.k * U), st = r.el.style;
+  const p = spec(r.kl, r.id), d = Math.max(44, p.s * p.k * U), st = r.el.style, len = r.c.type === 'slider' ? r.c.len * p.k * U : d;
+  let [cx, cy] = centre(p); cx = clamp(cx, d / 2, Math.max(d / 2, W - d / 2)); cy = clamp(cy, len / 2, Math.max(len / 2, H - len / 2)); // always whole on the screen, whatever phone the layout was made on
   r.d = d; r.cx = cx; r.cy = cy;
-  if (r.c.type === 'slider') { const len = r.c.len * p.k * U; r.len = len; st.width = d + 'px'; st.height = len + 'px'; st.left = cx - d / 2 + 'px'; st.top = cy - len / 2 + 'px'; }
+  if (r.c.type === 'slider') { r.len = len; st.width = d + 'px'; st.height = len + 'px'; st.left = cx - d / 2 + 'px'; st.top = cy - len / 2 + 'px'; }
   else { st.width = st.height = d + 'px'; st.left = cx - d / 2 + 'px'; st.top = cy - d / 2 + 'px'; st.fontSize = Math.max(8, d * 0.19) + 'px'; }
 }
 function measure() { if (!layer) return; W = layer.clientWidth || innerWidth; H = layer.clientHeight || innerHeight; U = unit(); layer.style.setProperty('--tb-r', Math.max(40, 13 * U) + 'px'); for (const r of rows) placeRow(r); placeRadar(); }
@@ -148,7 +149,7 @@ function build(kl, edit) {
     if (edit && c.future && c.future(null)) continue;
     const d = document.createElement('div'); d.dataset.tb = id; d.setAttribute('role', 'button'); d.setAttribute('aria-label', c.label || id);
     if (c.type === 'slider') { d.className = 'tb tb-slider s-' + c.mode; d.innerHTML = `<i class="trk"></i>${c.mode === 'thr' ? '<i class="ab">AB</i>' : '<i class="mid"></i>'}<b class="hdl"></b><span>${c.label}</span>`; }
-    else { d.className = 'tb' + (c.type === 'fire' ? ' tb-fire' : '') + (c.sys ? ' tb-sys' : ''); d.innerHTML = (c.group !== undefined ? `<em>${c.group + 1}</em>` : svg(ICON[c.icon])) + `<span>${c.label || ''}</span>`; }
+    else { d.className = 'tb' + (c.type === 'fire' ? ' tb-fire' : '') + (c.sys ? ' tb-sys' : ''); d.innerHTML = (c.group !== undefined ? `<em>${c.group + 1}</em>` : svg(ICON[c.icon])) + `<span>${c.label || (edit && c.group !== undefined ? 'GROUP' : '')}</span>`; }
     layer.appendChild(d); rows.push({ id, kl, c, el: d, on: false, vis: true, txt: null });
   }
   layer.classList.toggle('edit', !!edit); layer.style.setProperty('--tb-op', store.opts.opacity);
@@ -157,7 +158,7 @@ function build(kl, edit) {
 
 // ---- letting go ----
 function releaseRow(r) { const c = r.c; if (c.type === 'hold') input.act(c.act, false); else if (c.type === 'fire') input.tlmb = false; r.el.classList.remove('down'); }
-function setToggle(r, on) { r.on = on; r.el.classList.toggle('on', on); if (r.c.act === 'rmb') input.trmb = on; else input.act(r.c.act, on); }
+function setToggle(r, on) { r.on = on; r.el.classList.toggle('on', on); if (r.c.act === 'rmb') input.trmb = on; else input.act(r.c.act, on); if (r.c.act === 'map') layer.classList.toggle('map-open', on); }
 function releaseAll() {
   for (const r of rows) { if (r.c.type === 'toggle' && r.on) setToggle(r, false); else releaseRow(r); }
   ptrs.clear(); input.fingers = 0; input.releaseTouch(); if (stickEl) stickEl.hidden = true;
@@ -241,7 +242,7 @@ function aimAssist(dt, u) {
   if (assist.moved <= 0) return; // it never aims by itself: only while a finger is moving the view
   const cam = gfx.camera, v = aimV.copy(t.pos); if (t.kind === 'ship') v.y += 2; else if (t.kind === 'soldier') v.y += 1.1; v.project(cam);
   if (v.z > 1 || Math.abs(v.x) > 0.3 || Math.abs(v.y) > 0.3) return;
-  const vf = (cam.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * cam.aspect), k = Math.min(1, dt * 2.2), zk = 1 - player.zoom * 0.7 || 1;
+  const vf = (cam.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * cam.aspect), k = Math.min(1, dt * 1.5), zk = 1 - player.zoom * 0.7 || 1;
   input.tx += (v.x * hf * k) / zk; input.ty -= ((v.y * vf * k) / zk) * (save.settings.invertY ? -1 : 1);
 }
 let aimV = null;
@@ -358,6 +359,7 @@ export const touch = {
   rect(id) { const r = rows.find((x) => x.id === id); if (!r) return null; const b = r.el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, hidden: r.el.hidden, on: r.on }; },
   get state() { return { shown, klass, mode: input.mode, rows: rows.map((r) => r.id + (r.el.hidden ? '-' : '')), fingers: input.fingers, gyro: gy.on, edit: ed.on, sel: ed.sel }; },
   spec, _store: store,
+  _gyro: gyroListen, // (checks) listen to the motion sensor without asking, where a made-up reading is all there is
 };
 
 // ---- editing: drag to move, the corner handle or a pinch to resize ----

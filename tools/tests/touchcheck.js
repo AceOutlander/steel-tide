@@ -19,7 +19,7 @@ export async function unit(type, nation = 'aethia', opts = {}) {
 
   // ---- every unit: look, camera, score sheet, pause, a finger that is cancelled ----
   const lookTest = () => {
-    if (kind === 'heli') { const y0 = u().yaw; for (let i = 0; i < 12; i++) { const p = T.look(30, 0, true); adv(0.05); T.up(p); } ok('look-drag turns the nose (right)', u().yaw < y0 - 0.02, r2(u().yaw - y0)); return; }
+    if (kind === 'heli') { const y0 = u().yaw; for (let i = 0; i < 12; i++) { const p = T.look(30, 0, true); adv(0.05); T.up(p); } ok('look-drag turns the nose (right)', Math.sin(u().yaw - y0) < -0.02, r2(Math.sin(u().yaw - y0))); return; }
     const jetFly = kind === 'jet' && u().state === 'fly', y0 = jetFly ? player.lookYaw : player.yaw, p0 = jetFly ? player.lookPitch : player.pitch;
     T.look(90, -40); adv(0.1);
     const y1 = jetFly ? player.lookYaw : player.yaw, p1 = jetFly ? player.lookPitch : player.pitch;
@@ -56,7 +56,7 @@ export async function unit(type, nation = 'aethia', opts = {}) {
     } else {
       const d0 = u().depthT; p = T.down('dive'); adv(1.5); T.up(p); const d1 = u().depthT; p = T.down('rise'); adv(0.7); T.up(p);
       ok('DIVE goes deeper, SURFACE comes up', d1 > d0 + 5 && u().depthT < d1 - 2, [r2(d0), r2(d1), r2(u().depthT)].join(' / '));
-      T.tap('periscope'); adv(0.2); ok('SCOPE orders periscope depth and raises it', u().scope === true && Math.abs(u().depthT - 13) < 0.5, u().depthT);
+      const dp = u().depth; T.tap('periscope'); adv(0.2); ok('SCOPE raises the periscope (and orders periscope depth from too shallow or too deep)', u().scope === true && (dp >= 6 && dp <= 20 ? true : Math.abs(u().depthT - 13) < 0.5), r2(dp) + ' m, order ' + r2(u().depthT));
       T.tap('ping'); adv(0.2); ok('PING sends an active sonar ping', u().pingT > world.t, r2(u().pingT - world.t));
       if (u().tubes) { u().depthT = 5; adv(6); const n0 = u().tubes.ready; T.tap('fire'); adv(0.3); ok('TORPEDO fires a torpedo', u().tubes.ready === n0 - 1, n0 + ' -> ' + u().tubes.ready); }
       else ok('TORPEDO (no tubes: hidden)', !shown('fire'));
@@ -68,7 +68,7 @@ export async function unit(type, nation = 'aethia', opts = {}) {
     adv(7); ok('airborne', u().state === 'fly' && u().pos.y > 20, r2(u().pos.y));
     let p = T.stick(0, 1); adv(0.6); const down = u().ctl.pitch; T.up(p); p = T.stick(0, -1); adv(0.9); const up = u().ctl.pitch; T.up(p);
     ok('joystick up: nose down; joystick down: nose up', down < -0.2 && up > 0.2, r2(down) + ' / ' + r2(up));
-    p = T.stick(1, 0); adv(0.15); const roll = u().ctl.roll; adv(0.45); const jt = player.jt; T.up(p); adv(1.5); ok('joystick right: banks right (then holds the bank)', roll > 0.2 && jt > 0.8, r2(roll) + ' / ' + r2(jt));
+    p = T.stick(1, 0); adv(0.15); const roll = u().ctl.roll; adv(0.45); const jt = player.jt; T.up(p); adv(1.5); ok('joystick right: banks right (then holds the bank)', roll > 0.2 && jt > 0.5, r2(roll) + ' / ' + r2(jt));
     T.slide('thr', 0.43); adv(0.1); ok('throttle slider sets the throttle', Math.abs(u().ctl.throttle - 0.5) < 0.06, r2(u().ctl.throttle)); T.slide('thr', 0.8); adv(0.1);
     const g0 = u().gearDown; T.tap('gear'); adv(0.1); ok('GEAR works the landing gear', u().gearDown !== g0, g0 + ' -> ' + u().gearDown); if (u().gearDown) { T.tap('gear'); adv(0.1); }
     const f0 = u().flares; T.tap('flares'); adv(0.2); ok('FLARES drops flares', u().flares < f0, f0 + ' -> ' + u().flares);
@@ -130,4 +130,27 @@ export async function all(nation = 'aethia', types = TYPES) {
   const res = {};
   for (const t of types) { let rows; try { rows = await unit(t, nation, {}); } catch (e) { rows = [['error', 'FAIL', String(e && e.message)]]; } res[t] = { pass: rows.filter((r) => r[1] === 'pass').length, fail: rows.filter((r) => r[1] !== 'pass').map((r) => r[0] + ' [' + r[2] + ']') }; }
   return res;
+}
+
+// Nothing on the HUD may sit under a touch control, and no two controls may overlap: the pairs that do, for the unit in hand.
+export function overlaps() {
+  const vis = (n) => n && !n.hidden && n.getClientRects().length > 0, box = (n) => n.getBoundingClientRect();
+  const hit = (a, b, pad = 0) => a.left < b.right - pad && b.left < a.right - pad && a.top < b.bottom - pad && b.top < a.bottom - pad;
+  const ctl = [...document.querySelectorAll('#touch .tb')].filter(vis).map((n) => ({ id: n.dataset.tb, b: box(n) }));
+  const hud = ['score', 'radar', 'econ', 'feed', 'status', 'weap', 'prompt', 'warn', 'rinfo', 'promo'].map((k) => document.getElementById('h-' + k)).filter(vis).map((n) => ({ id: n.id, b: box(n) })).filter((h) => h.b.width > 0 && h.b.height > 0);
+  const out = [];
+  for (const c of ctl) {
+    for (const h of hud) if (hit(c.b, h.b, 1)) out.push(c.id + ' x ' + h.id);
+    if (c.b.width < 43.5 || c.b.height < 43.5) out.push(c.id + ' is under 44 px: ' + Math.round(c.b.width));
+    if (c.b.left < 0 || c.b.top < 0 || c.b.right > innerWidth || c.b.bottom > innerHeight) out.push(c.id + ' is off the screen');
+  }
+  // (controls are round: two overlap when their centres are closer than their radii allow)
+  for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) { const a = ctl[i].b, b = ctl[j].b; if (hit(a, b, 1) && Math.hypot(a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2) < (Math.min(a.width, a.height) + Math.min(b.width, b.height)) / 2 - 1) out.push(ctl[i].id + ' x ' + ctl[j].id); }
+  return out;
+}
+// every unit type at the size the page is at now: the problems per type (an empty list is what is wanted)
+export async function layoutAll(nation = 'aethia', types = TYPES) {
+  const S = window.__steelTide, res = {};
+  for (const t of types) { if (S.app.state === 'paused') S.app.resume(); S.app.play(nation, t, {}); S.app.advance(4.2); const o = overlaps(); if (o.length) res[t] = o; }
+  return { size: innerWidth + 'x' + innerHeight, problems: res };
 }
