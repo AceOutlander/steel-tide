@@ -5,10 +5,19 @@ Numbers, names, prices and unlocks: `js/core/arsenal.js` (the one file to edit).
 files, and says how the files are made (`tools/weapons/`, at the end). A code-built stand-in (`MODELS` and `ATTB` in
 guns.js) exists for every gun and attachment; a file replaces it with no code change, one gun or one part at a time.
 
-**Made so far (run 3b):** the two rifles (`m4a1`, `aug`) and the ten rifle attachments (`holo`, `acog`, `scope3`,
-`vgrip`, `agrip`, `laser`, `light`, `fhider`, `supp`, `brake`). **Still stand-ins:** the two pistols (`usp45`,
-`glock17`) and everything fitted to a pistol (`cobra`, `reflex`, and the pistols' own laser, flashlight, suppressor and
-brake: guns.js draws the stand-in part on a pistol even when a rifle file of the same id is loaded).
+**Made so far:** the two rifles (`m4a1`, `aug`) and the ten rifle attachments (`holo`, `acog`, `scope3`, `vgrip`,
+`agrip`, `laser`, `light`, `fhider`, `supp`, `brake`) in run 3b; the two pistols (`usp45`, `glock17`), their two
+sights (`cobra`, `reflex`) and pistol-sized makes of the laser, flashlight, suppressor and muzzle brake in run 3c.
+**Pistol-sized parts:** an attachment id the rifles also take keeps its id, name, stats, price and unlock in
+arsenal.js; only the FILE differs: `assets/weapons/att/p_<id>.glb` (`p_laser`, `p_light`, `p_supp`, `p_brake`), which
+guns.js takes when the gun is a pistol (`PISTOL_PARTS`). Nothing is a stand-in any more unless its file fails to load.
+
+**Seen in the game (run 3c, not yet released).** Both pistols at the hip and aimed through the iron sights, the cobra
+and the reflex (clear windows, the reticle on the screen's centre), with every part fitted, in third person, in the
+Gunsmith, and at 740 x 360 with the small copies; `guncheck.js` 76 of 76 on both nations and at phone size, the touch
+check 237 of 237 with no overlaps, `gunfiles.node.mjs` 123 of 123, no console errors. Fixed there: the hands (a pistol
+is held in two hands with both palms on the grip; a handguard is cradled from underneath; the firing hand sits on each
+file's grip), and figures bring the sight line to the eye, so the AUG is in the shoulder and a pistol at eye level.
 
 **Seen in the game (Beta 0.10.1).** Both rifles and the ten attachments were looked at in first person at the hip and
 aimed through the irons and each sight, in third person, in the Gunsmith and at 740 x 360 with the small copies
@@ -16,11 +25,16 @@ aimed through the irons and each sight, in third person, in the Gunsmith and at 
 found there and nowhere else: the two magnifying sights had a solid rubber plug modelled over the lens (a `cyl` where
 a ring was meant), so the eye saw black. **Nothing may lie between `ap_eye` and a sight's `reticle` plane**: model
 eyepieces and ocular rings as rings (`lathe` with both caps off), and look through every new sight in the game, since
-Blender's picture cannot show it. Still rough: where the hands sit (`hip`, `wristR` in `MODELS` are the stand-in's),
-and the AUG rides low on the chest when a figure aims in third person. A frame with the files costs about 4.3 ms
-against 2.6 ms with the stand-ins on the build PC at 1024 x 768 (each figure's gun is now several draw calls);
-merging a figure's gun parts is the first thing to try if phones struggle. To go back to the stand-ins in one step,
-make `assets/weapons/index.json` `{ "guns": [], "att": [] }`.
+Blender's picture cannot show it. (The hands and the AUG's low hold, rough in 0.10.1, were put right in run 3c.)
+To go back to the stand-ins in one step, make `assets/weapons/index.json` `{ "guns": [], "att": [] }`.
+
+**Draw cost (run 3c).** A figure's gun at the mid and far levels is one mesh (below, "One mesh for a figure's gun").
+Measured on the build PC at 1024 x 768, Ultra, with 24 marines standing 18 to 120 m away, each with a fitted rifle
+(2 at the near level, 18 mid, 3 far), parts apart against welded in the same scene: 107 gun meshes against 32, 1,087
+draw calls against 1,005, 5.06 ms a frame against 4.98 ms. With no marine in view (the plain carrier spawn) a frame
+is 2.5 ms and 330 draw calls either way. The same crowd with no guns drawn at all takes 4.1 ms: the guns cost about
+0.8 ms, mostly their triangles (a fitted rifle at the mid level is about 6,000, drawn twice with its shadow), and the
+figures the rest. If phones struggle, drawing the far-level gun at the figure's mid level is the next thing to try.
 
 ## Where files go, and how the game finds them
 
@@ -28,6 +42,7 @@ make `assets/weapons/index.json` `{ "guns": [], "att": [] }`.
 |---|---|---|
 | A gun | `assets/weapons/<gun id>.glb` (`m4a1`, `aug`, `usp45`, `glock17`, later `mp5`, `mpx`, ...) | `"guns"` in `assets/weapons/index.json` |
 | An attachment | `assets/weapons/att/<attachment id>.glb` (`holo`, `acog`, `scope3`, `cobra`, `reflex`, `vgrip`, `agrip`, `laser`, `light`, `fhider`, `supp`, `brake`, later `bipod`, ...) | `"att"` in the same file |
+| The pistol-sized make of an attachment the rifles also take | `assets/weapons/att/p_<attachment id>.glb` (`p_laser`, `p_light`, `p_supp`, `p_brake`) | `"att"`, under its file id (`"p_laser"`) |
 
 `assets/weapons/index.json` is `{ "guns": ["m4a1"], "att": ["holo"] }`. The game asks only for files the list names
 (no request, and no console error, for a model that does not exist yet). **Nothing is fetched at game start** (the
@@ -53,6 +68,9 @@ Phones and Fast Graphics (`assetTier()` in js/gfx/perf.js) take `assets/weapons/
   (Blender: model with the barrel along +Y and Z up, export with "+Y up": Blender's +Y becomes glTF -Z.)
 - **A gun's origin is the top of the pistol grip**, where the web of the firing hand sits: on the centre line (X = 0),
   at the back of the grip, level with the underside of the receiver or slide. The right hand is placed from it.
+  (As built, all four files have the origin over the FRONT strap of the grip, as the stand-ins do: the back strap,
+  where the web of the hand sits, is 45 to 60 mm behind it. The hand is placed by `wristR` in `MODELS`, so this is
+  only a matter of where the numbers are measured from; keep a new gun the same way.)
 - **An attachment's origin is its mounting point**: the middle of the underside of a sight's clamp (it sits on the top
   rail), the middle of the top of an under-barrel part's clamp (it hangs below the rail), the rear face of a muzzle
   device on the bore line (it screws on forward, toward -Z).
@@ -62,7 +80,9 @@ Phones and Fast Graphics (`assetTier()` in js/gfx/perf.js) take `assets/weapons/
 ## Nodes in a gun file
 
 Empties (or any node) by exact name. The game reads their world position; a pistol's `ap_sight`, `ap_under` and
-`ap_muzzle` may carry a uniform scale, which sizes the attachment fitted there (the stand-ins use 0.72 on pistols).
+`ap_muzzle` may carry a uniform scale, which sizes the attachment fitted there. (The two pistol files carry none:
+their parts are real-size files of their own. A stand-in part on a pistol is built at 0.72 unless the node says
+otherwise.)
 
 | Node | Where | Used for |
 |---|---|---|
@@ -71,7 +91,7 @@ Empties (or any node) by exact name. The game reads their world position; a pist
 | `ap_muzzle` | the muzzle crown, on the bore line | flash hider, suppressor, brake; the muzzle flash and the round start here (moved forward by the device) |
 | `ap_mag` | where the magazine sits in the well | the reload: the left hand goes here |
 | `ap_grip_r` | the right wrist when holding the pistol grip | (reserved: today the hand is placed from the origin) |
-| `ap_grip_l` | the point the left palm presses on (handguard, or the bottom of a pistol's grip) | the left hand, unless a grip is fitted |
+| `ap_grip_l` | the point the left palm presses on (handguard, or the bottom of a pistol's grip) | the left hand of a long gun, unless a grip is fitted (a pistol's two wrists are `wristR` and `wristL` in `MODELS`: the node is there for the record) |
 | `ap_eject` | the ejection port | spent cases |
 | `ap_eye` | **the sight line**: where the eye is when aiming over the iron sights, on the line from the rear sight to the front sight tip | aiming without an optic |
 
@@ -86,7 +106,11 @@ Meshes and parts:
   sight slot holds something, and at the far level.
 - One material, one texture set (base colour, normal, occlusion-roughness-metal) for all of it.
 - The muzzle is bare: threads under a thread protector 17 mm across and about 15 mm long, its front face at `ap_muzzle`.
-  Muzzle devices are built with a rear collar that reaches back over it (below).
+  Muzzle devices are built with a rear collar that reaches back over it (below). A pistol's protector is smaller
+  (16.4 mm across on the USP .45, 15 mm on the Glock 17, 12 mm long) and the pistol-sized devices' collars fit it.
+- A pistol's fixed sights: the rear notch is the `irons` (an optic takes its place: `ap_sight` is where it stood);
+  the front blade is part of the gun and stays, low in the window of a fitted sight. `ap_eye` is 0.4 m behind the
+  origin, on the sight line: arm's length. A sight fitted to a pistol keeps the eye at that distance.
 
 ## Nodes in an attachment file
 
@@ -123,8 +147,12 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
   the centre dot is illuminated.
 - (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 36% for a
   1x window, 30 to 60% for a lens.)
-- **1x cobra** (pistols, SMGs): open sight, one tall rectangular window frame on a squat body. Chevron.
-- **1x reflex** (pistols, SMGs): small dot sight with a rounded lens hood. Dot.
+- **1x cobra** (pistols, SMGs): open sight, one tall rectangular window (30 x 27 mm) in a frame braced by two side
+  plates, on a squat body with a battery cap and two buttons. Chevron.
+- **1x reflex** (pistols, SMGs): micro dot sight, a low body and a small rounded hood over a 22 x 17 mm window. Dot.
+- Both are built so that everything behind the window stays under the line from the eye to the window's lower edge,
+  at a rifle's eye relief and at a pistol's arm's length. On a pistol the window takes 5 to 9% of the aimed view's
+  height (the file check wants 4 to 15% there): small, and right for a sight at arm's length.
 
 ## Size budgets (PROPOSED, in line with docs/MODELS.md "HERO first-person rifle")
 
@@ -140,8 +168,8 @@ Mobile copies go through `tools/mobile/build.py -- --weapons`: textures halved, 
 people and cosmetics files, which lose `_lod0`: the one first-person gun is drawn from the near level on a phone too,
 and the geometry is a small part of the file). `guns.js` picks the tier with `assetTier()`.
 
-As built in run 3b (`node tools/tests/gunfiles.node.mjs --table`; triangles of the gun body, then with magazine and
-iron sights in brackets):
+As built in runs 3b and 3c (`node tools/tests/gunfiles.node.mjs --table`; triangles of the gun body, then with
+magazine and iron sights in brackets):
 
 | File | near | mid | far | Textures | File | Small copy (m/) |
 |---|---|---|---|---|---|---|
@@ -157,9 +185,18 @@ iron sights in brackets):
 | `fhider` | 908 | 408 | | 3 x 512 | 56 KB | 3 x 256, 29 KB |
 | `supp` | 1,248 | 560 | | 3 x 512 | 52 KB | 3 x 256, 30 KB |
 | `brake` | 808 | 362 | | 3 x 512 | 35 KB | 3 x 256, 19 KB |
+| `usp45` | 6,268 (6,668) | 1,880 (1,998) | 400 (452) | 3 x 1024 | 297 KB | 3 x 512, 149 KB |
+| `glock17` | 5,242 (5,598) | 1,572 (1,678) | 400 (452) | 3 x 1024 | 268 KB | 3 x 512, 129 KB |
+| `cobra` | 1,092 | 490 | | 3 x 1024 | 136 KB | 3 x 512, 62 KB |
+| `reflex` | 988 | 444 | | 3 x 1024 | 98 KB | 3 x 512, 47 KB |
+| `p_laser` | 1,068 | 480 | | 3 x 512 | 62 KB | 3 x 256, 35 KB |
+| `p_light` | 1,196 | 538 | | 3 x 512 | 67 KB | 3 x 256, 38 KB |
+| `p_supp` | 1,248 | 560 | | 3 x 512 | 56 KB | 3 x 256, 31 KB |
+| `p_brake` | 1,948 | 876 | | 3 x 512 | 65 KB | 3 x 256, 37 KB |
 
-All twelve: 2.81 MB, and 1.33 MB for the small copies. A battle asks only for what is carried: one side's rifle is
-about 1 MB, a sight 0.14 to 0.21 MB. Each attachment has its own small texture set (not a shared atlas), so a part
+The twelve of run 3b: 2.81 MB, and 1.33 MB for the small copies. The eight of run 3c: 1.02 MB, and 0.52 MB for the
+small copies. All twenty: 3.85 MB and 1.85 MB. A battle asks only for what is carried: one side's rifle is
+about 1 MB, its pistol 0.3 MB, a sight 0.1 to 0.21 MB. Each attachment has its own small texture set (not a shared atlas), so a part
 that is not fitted costs nothing.
 
 ## How a gun is put together (guns.js `buildGun`)
@@ -176,6 +213,27 @@ Numbers that live with the stand-in and move into the file's nodes: the attach p
 sits in the shoulder; for a pistol a point half a metre behind it, so the arms are held out), `hip`, the left hand's
 hold. `hip` and `butt` have no node: they stay in `MODELS` in guns.js (add an entry for every new gun, even when its
 model is a file).
+
+**The hold (`MODELS` in guns.js; all of it can be tried live on a gun's `userData` in the first-person scene).**
+- `wristR`: the firing hand's wrist. `file: { ... }` in a gun's entry holds the numbers used while its FILE is drawn
+  (`wristR`, `wristL`, `hip`, `butt`, `cradle`, `back`); the entry's own are the stand-in's, so the fallback still fits.
+- A long gun's left hand presses on the file's `ap_grip_l` (or on a fitted grip's). `cradle` (radians) turns that hold
+  about the barrel so the palm comes up from underneath a handguard or an angled grip; a vertical grip is taken from
+  the side (no turn). `back` (metres): with a laser or flashlight hung where the hand would hold, the hand moves that
+  far back behind it.
+- A pistol is held in two hands: `hand: { r, l, thumb }` gives both hands' turn in the gun's frame (they lie along
+  the barrel, tipped down by the grip's rake) and the thumbs' turn, `wristR` / `wristL` both wrists, `armsZ` where the
+  shoulders are in first person. `human.js` reads them as `userData.handR`, `handL`, `thumb` (`solve`, `holdRifle`).
+- **Aiming in third person, the sight comes to the eye:** `human.js` lifts the gun until `userData.sight` (the gun's
+  or the fitted sight's `ap_eye`) is level with the figure's right eye (pose key `eye`, set by `aimUpper`): a long
+  gun's butt rides higher in the shoulder whatever the height of its sights, a pistol comes up to eye level.
+
+**One mesh for a figure's gun.** For a figure (never the player's first-person gun) at the mid and far levels,
+`assemble` welds the file's body, magazine, iron sights and fitted parts into ONE geometry (`mergedGeometry`, kept per
+gun + fit + level) drawn with the stand-ins' vertex-colour material: each vertex takes the colour its file's texture
+has there, so no texture is bound and every merged gun shares one material. The magazine stays in the gun through a
+reload seen from that far; at the near level it is its own mesh and comes out. `guns.setMerge(false)` puts every part
+back as its own mesh (for measuring, see "Draw cost" above).
 
 ## To look
 
@@ -197,14 +255,18 @@ the repo folder (Blender 5.1; the scripts use `tools/cosmetics/kit.py` for mater
 
     blender -b --python tools/weapons/m4a1.py                       -> assets/weapons/m4a1.glb
     blender -b --python tools/weapons/aug.py                        -> assets/weapons/aug.glb
-    blender -b --python tools/weapons/attachments.py [-- holo acog] -> assets/weapons/att/<id>.glb (no ids: all ten)
+    blender -b --python tools/weapons/usp45.py                      -> assets/weapons/usp45.glb
+    blender -b --python tools/weapons/glock17.py                    -> assets/weapons/glock17.glb
+    blender -b --python tools/weapons/attachments.py [-- holo acog] -> assets/weapons/att/<id>.glb (no ids: all sixteen,
+                                                                       the pistol-sized ones as p_laser, p_light, p_supp, p_brake)
     blender -b --python tools/mobile/build.py -- --weapons          -> assets/weapons/m/ (the small copies)
     node tools/tests/gunfiles.node.mjs --table                      the contract check and the size table
     blender -b --python tools/weapons/fitcheck.py -- <folder>       pictures of each rifle fitted and aimed
 
 Options after `--`: `--probe` (geometry and unbaked materials only: two quick pictures, nothing written),
 `--preview <folder>` (where the pictures go; default the system's temporary folder), `--tex <pixels>`, `--fast`
-(a quick, noisy bake). A rifle takes about a minute and a half, an attachment 20 to 40 seconds.
+(a quick, noisy bake). A rifle takes about a minute and a half, a pistol a minute, an attachment 20 to 40 seconds.
+(`fitcheck.py` knows the two rifles only: the pistols were checked in the game.)
 
 - **`gunkit.py`** is the library. Parts are authored in the game's frame (this file's axes), mostly as outlines:
   `side(name, [(f, y), ...], width)` is a side outline made thick (f = metres FORWARD of the origin, so a drawing
@@ -213,6 +275,12 @@ Options after `--`: `--probe` (geometry and unbaked materials only: two quick pi
   `rail` a slotted rail at the real 10 mm pitch on any side of an axis, `box`, `band` (a strip along a path: trigger
   guards), `cut` (a boolean, done before the bevel). `add(part, 'body' | 'mag' | 'irons', small=True)` gives the
   part its bevel and files it; `small` parts are dropped from the far level.
+- **For pistols** (run 3c): `shell` a moulded grip from level rounded sections going down the grip (front strap, back
+  strap, half width), `paint` gives some of a part's faces another material (stippled side panels, checkered straps:
+  the grip texture is in the normal map, `studs` and `checker`), `prebevel` puts a part's bevel on early so later
+  cuts stay crisp (slide serrations are cut, not drawn), `pistol_sights` and `pistol_muzzle`.
+- **Cut one cutter at a time when cutters touch each other:** `cut` joins its cutters into one mesh, and two that
+  overlap (a bore and a guide-rod hole) leave nothing of the part. No error is raised: the part is just gone.
 - **Materials** (`surface` in gunkit.py) are procedural and baked: a base colour with large handling blotches,
   bright wear where the Bevel node finds a convex edge (never in crevices), streaks of rubbing along the gun, pale
   dust in the crevices, a fine grain and an optional relief (ribs, stippling) in the normal. Anodised aluminium,
@@ -221,8 +289,9 @@ Options after `--`: `--probe` (geometry and unbaked materials only: two quick pi
   metal in Cycles (kit.bake), splits body / magazine / iron sights, makes the detail levels (near: weighted
   normals; mid: 40% by collapse; far: small parts dropped, then collapse to a target), writes the `.glb` (Draco,
   WebP) with the `ap_*` empties, and renders two pictures of the baked near level.
-- **A new gun:** copy `m4a1.py`, change the parts and `NODES`, add its id to `assets/weapons/index.json`, give it a
-  `MODELS` entry in guns.js (`hip`, `butt`, `wristR`, `len`; the stand-in `build` stays as the fallback), run the
-  mobile build and the file check, then look at it in the game.
+- **A new gun:** copy `m4a1.py` (or `usp45.py` for a handgun), change the parts and `NODES`, add its id to
+  `assets/weapons/index.json`, give it a `MODELS` entry in guns.js (`hip`, `butt`, `wristR`, `len`; the stand-in
+  `build` stays as the fallback; the hold, above), run the mobile build and the file check, then look at it in the
+  game: the hands from outside the first-person scene, the sights from the eye, a figure aiming it.
 - **Edge wear comes from real edges:** a part without a bevel (`bevel=0`) gets hard edges and little wear; give
   visible parts a bevel of 0.5 to 3 mm. Thin overlapping parts must not rely on the wear mask.

@@ -48,6 +48,6 @@ or markings.
 
 ## Marine weapons
 
-The rifles and attachments in `assets/weapons/` are made for this game by the scripts in `tools/weapons/` (Blender
+The rifles, pistols and attachments in `assets/weapons/` are made for this game by the scripts in `tools/weapons/` (Blender
 5.1): shapes, materials and baked maps are all generated there. No outside model, texture or HDRI is used, so there
 is nothing to credit, and the models carry no maker's names, logos, roll marks, serial numbers or text.
