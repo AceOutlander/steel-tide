@@ -10,6 +10,7 @@ import { weapons } from './weapons.js';
 import { surfaceBelow } from './surface.js';
 import { wrecks } from './wreck.js';
 import { begin, tick, heliBlock, LOG, logTouchdown, logLanded, logEvent } from './rearm.js';
+import { shuttleNote } from './ai.js';
 
 const _a = new V3(), _b = new V3(), _f = new V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const surf = { y: 0, ship: null, type: 'water', localY: 0 };
@@ -92,6 +93,7 @@ export class Heli extends Unit {
   }
   rearm() { for (const k in this.fw) this.fw[k].ammo = this.fw[k].def.ammo ?? Infinity; for (const m of this.mounts) m.refill(); this.flares = this.def.flares; this.hp = this.maxHp; }
   onKilled(by) {
+    if (this.type === 'transport' && this.ai) shuttleNote(this, 'lost', `${this.crashInto ? 'crashed into the ' + this.crashInto : by ? 'shot down by ' + by.label : 'destroyed'}, ${this.passengers.length} marines aboard, while ${this.ai.state}`);
     for (const s of [...this.passengers]) { s.aboard = null; s.kill(by); } this.passengers.length = 0;
     if (this.pilot) { const s = this.pilot; this.pilot = null; s.aboard = null; s.kill(by); }
     wrecks.destroy(this, by, this.crashInto || 'shot'); // breaks up and falls: see wreck.js

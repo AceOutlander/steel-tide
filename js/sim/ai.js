@@ -256,8 +256,19 @@ class JetAI {
 }
 
 // ---- helicopter crews ------------------------------------------------------------------------------------------------------
+// The marine shuttle's numbers. padR: how near the island pad (metres) a landing on the ground counts as "arrived".
+// unload: seconds on the island while the marines get out. load: seconds on the carrier before the next trip [least, most].
+// liftoff: seconds allowed for the rotor to spool up and the wheels to leave before "still landed" means anything.
+const SHUTTLE_CFG = { padR: 80, unload: 7, load: [14, 22], liftoff: 8 };
+// The shuttle log (a developer check: dev.shuttleLog() in js/debug.js). Off in normal play; when on, every leg of every
+// computer-flown shuttle is noted: { t, id, unit, nation, what, note }. The newest SHUTTLE.max are kept.
+export const SHUTTLE = { on: false, max: 400, list: [] };
+export function shuttleNote(u, what, note = '') {
+  if (!SHUTTLE.on) return;
+  SHUTTLE.list.push({ t: Math.round(world.t * 10) / 10, id: u.id, unit: `${u.nation} ${u.type} ${u.name}`, nation: u.nation, what, note }); if (SHUTTLE.list.length > SHUTTLE.max) SHUTTLE.list.shift();
+}
 class HeliAI {
-  constructor(u) { this.u = u; this.think = rand(0, 1); this.goal = new V3(); this.alt = 110; this.target = null; this.state = u.type === 'transport' ? 'load' : 'patrol'; this.wait = rand(8, 16); this.face = null; this.cruise = 1; this.goal.copy(u.pos); this.padShip = null; this.padLocal = new V3(); this.padPrev = new V3(); this.padSeen = null; }
+  constructor(u) { this.u = u; this.think = rand(0, 1); this.goal = new V3(); this.alt = 110; this.target = null; this.state = u.type === 'transport' ? 'load' : 'patrol'; this.wait = rand(8, 16); this.face = null; this.cruise = 1; this.goal.copy(u.pos); this.padShip = null; this.padLocal = new V3(); this.padPrev = new V3(); this.padSeen = null; this.legT = 0; this.strayT = 0; this.trips = 0; }
   update(dt) {
     const u = this.u, c = u.ctl; this.think -= dt;
     if (this.think <= 0) { this.think = 0.5; if (u.type === 'transport') this.planTransport(); else this.planAttack(); }
@@ -315,18 +326,24 @@ class HeliAI {
       if (u.state !== 'landed') { this.state = 'return'; return; }
       // marines waiting on the deck climb in
       if (u.on) for (const m of world.units) { if (m.kind === 'soldier' && m.alive && m.nation === u.nation && !m.isPlayer && !m.aboard && !m.gun && m.on === u.on && u.passengers.length < u.def.seats && m.pos.distanceTo(u.pos) < 40) { m.board(u, false); } }
-      if (this.wait <= 0 && !u.service) { this.state = 'outbound'; this.alt = 140; this.landing = false; this.goal.set(pad.x, pad.y, pad.z); world.onHeliDepart && world.onHeliDepart(u); }
+      if (this.wait <= 0 && !u.service) { this.state = 'outbound'; this.alt = 140; this.landing = false; this.goal.set(pad.x, pad.y, pad.z); this.legT = world.t; this.strayT = 0; world.onHeliDepart && world.onHeliDepart(u); shuttleNote(u, 'takeoff', `${u.passengers.length} marines aboard`); }
     } else if (this.state === 'outbound') {
       const d = Math.hypot(pad.x - u.pos.x, pad.z - u.pos.z); this.goal.set(pad.x, pad.y, pad.z); this.landing = d < 260;
-      if (u.state === 'landed' && u.pos.y > 2) { this.state = 'unload'; this.wait = 7; for (const m of [...u.passengers]) { if (!m.isPlayer) { m.alight(u); m.pos.x += rand(-4, 4); m.pos.z += rand(-4, 4); } } }
+      // Down at the landing zone: on the ground (not on a deck) and near the pad. The old test was only "landed and more
+      // than 2 m up", which the carrier's own deck (22 m up) met while the rotor was still spooling up for the lift-off:
+      // the marines were put straight back on the deck and the shuttle never left the ship.
+      if (u.state === 'landed' && !u.on && d < SHUTTLE_CFG.padR) { this.state = 'unload'; this.wait = SHUTTLE_CFG.unload; let n = 0; for (const m of [...u.passengers]) { if (!m.isPlayer) { m.alight(u); m.pos.x += rand(-4, 4); m.pos.z += rand(-4, 4); n++; } } shuttleNote(u, 'landed at the island', `${n} marines off, ${Math.round(d)} m from the pad, ${Math.round(world.t - this.legT)} s flight`); }
+      // down somewhere else on the way (a deck under it, a slope short of the pad): noted once; the rotor is kept turning
+      // (update below) so it lifts off again and carries on to the pad
+      else if (u.state === 'landed' && u.on !== home && world.t - this.legT > SHUTTLE_CFG.liftoff && !this.strayT) { this.strayT = world.t; shuttleNote(u, 'landed short', `${Math.round(d)} m from the pad: lifting off again`); }
+      if (u.state !== 'landed') this.strayT = 0;
     } else if (this.state === 'unload') {
-      if (this.wait <= 0) { this.state = 'return'; this.landing = false; this.alt = 140; }
+      if (this.wait <= 0) { this.state = 'return'; this.landing = false; this.alt = 140; this.legT = world.t; shuttleNote(u, 'leaving the island'); }
     } else if (this.state === 'return') {
-      if (!home || !home.alive) { this.goal.set(pad.x + 60, pad.y, pad.z); this.landing = true; if (u.state === 'landed') this.state = 'idle'; return; }
+      if (!home || !home.alive) { this.goal.set(pad.x + 60, pad.y, pad.z); this.landing = true; if (u.state === 'landed' && world.t - this.legT > SHUTTLE_CFG.liftoff) { this.state = 'idle'; shuttleNote(u, 'no carrier left', 'waiting at the island'); } return; }
       const hp = home.model.helipads[0]; home.toWorld(hp.pos, _a); const d = Math.hypot(_a.x - u.pos.x, _a.z - u.pos.z); this.goal.copy(_a); this.padShip = home; this.padLocal.copy(hp.pos); this.landing = d < 300;
-      if (u.state === 'landed' && u.on === home) { this.state = 'load'; this.wait = rand(14, 22); }   // the deck crew rearm it while it loads (heli.js), and it does not leave before they have finished
-      else if (u.state === 'landed') { this.state = 'outbound2'; }
-    } else if (this.state === 'outbound2') { this.state = 'return'; }
+      if (u.state === 'landed' && u.on === home) { this.state = 'load'; this.wait = rand(SHUTTLE_CFG.load[0], SHUTTLE_CFG.load[1]); shuttleNote(u, 'back on the carrier', `${Math.round(world.t - this.legT)} s flight, trip ${++this.trips}`); }   // the deck crew rearm it while it loads (heli.js), and it does not leave before they have finished
+    }
   }
 }
 

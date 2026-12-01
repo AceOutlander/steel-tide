@@ -15,6 +15,7 @@ import { fx } from './gfx/effects.js';
 import { world } from './world/world.js';
 import { menus } from './ui/menus.js';
 import { LOG as LANDINGS } from './sim/rearm.js';
+import { SHUTTLE } from './sim/ai.js';
 
 const S = () => window.__steelTide;
 const _look = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3(), _m3 = new THREE.Matrix3();
@@ -347,6 +348,10 @@ export const dev = {
   // the deck (rel), vertical speed, what held the deck crew back (block), and when the work started, ended, or was left.
   // The first call switches the log on (it is off in normal play). rearmLog(n): the last n; rearmLog('clear'): empty it.
   rearmLog(n = 40) { LANDINGS.on = true; if (n === 'clear') { LANDINGS.list.length = 0; return 0; } return LANDINGS.list.slice(-n); },
+  // The marine shuttle (the transport helicopter flown by its own crew): every leg of every trip, both nations:
+  // takeoff, landed at the island, leaving the island, back on the carrier, landed short, lost. The first call switches
+  // the log on (it is off in normal play). shuttleLog(n): the last n lines; shuttleLog('clear'): empty it.
+  shuttleLog(n = 60) { SHUTTLE.on = true; if (n === 'clear') { SHUTTLE.list.length = 0; return 0; } return SHUTTLE.list.slice(-n); },
   tapKey(code, hold = 0.12) { const s = S(); s.input._press(code); s.app.advance(hold); s.input._release(code); },
   spawn(type, nation = 'aethia', opts = {}) { const s = S(); s.app.play(nation, type, opts); s.app.advance(0.5); return s.player.unit; },
   // put a freshly spawned jet in the air: taxi, launch, climb away for `secs`

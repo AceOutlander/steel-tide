@@ -95,7 +95,8 @@ export const battle = {
       else { const cat = cv.model.catapults[Math.random() < 0.5 ? 0 : 1]; u.park(cv, cat.pos, cat.yaw); u.launch(cat); }
     } else {
       if (airborne || !cv || !cv.alive) { u.pos.set(x, alt, s * 2600); u.yaw = facing(n); u.state = 'fly'; u.rpm = 1; }
-      else { u.place(cv, cv.model.helipads[1].pos, 0); }
+      // (a replacement marine shuttle takes the shuttle's own pad when it is free: that is where the marines wait to board)
+      else { const pads = cv.model.helipads; u.place(cv, pads[type === 'transport' && this.spotFree(cv, pads[0].pos, 'heli', 16) ? 0 : 1].pos, 0); }
     }
     attachAI(u); world.add(u); return u;
   },
