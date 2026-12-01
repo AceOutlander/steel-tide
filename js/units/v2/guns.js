@@ -55,7 +55,7 @@ const MODELS = {
   m4a1: {
     len: 0.94, k: 1, ap: { sight: [0, 0.075, -0.04], under: [0, 0.01, -0.3], muzzle: [0, 0.038, -0.6] }, eye: [0, 0.135, 0.185], butt: [0, 0.008, 0.316], eject: [0.024, 0.042, -0.06],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.036, -0.3], mag: [0, 0, -0.105], hip: [0.108, -0.168, -0.4],
-    file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6 },
+    file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.085 },
     build(P, M, hi, optic) {
       const mt = K.metal, pl = K.poly, dk = K.dark;
       P.box(0.044, 0.074, 0.235, 0, 0.03, -0.055, mt); P.box(0.038, 0.05, 0.072, 0, -0.022, -0.105, mt);      // receiver, magazine well
@@ -94,7 +94,7 @@ const MODELS = {
   aug: {
     len: 0.82, k: 1, ap: { sight: [0, 0.105, 0.015], under: [0, 0.005, -0.17], muzzle: [0, 0.05, -0.41] }, eye: [0, 0.147, 0.27], butt: [0, 0.02, 0.386], eject: [0.027, 0.07, 0.2],
     wristR: [0.031, -0.0895, 0.118], hold: [0, 0.012, -0.17], mag: [0, -0.008, 0.19], hip: [0.1, -0.175, -0.3],
-    file: { wristR: [0.031, -0.085, 0.103], cradle: 0.45 },
+    file: { wristR: [0.031, -0.085, 0.103], cradle: 0.45, back: 0.075 },
     build(P, M, hi, optic) {
       const mt = K.metal, gr = K.olive, dk = K.dark;
       P.box(0.05, 0.085, 0.5, 0, 0.035, 0.155, gr);                                                          // the one-piece stock that houses the action behind the grip
@@ -472,7 +472,9 @@ function assemble(id, fit, o) {
   }
   // where the hands go: numbers that live with the model (the file's own when the file is drawn). A pistol is held in two
   // hands its own way: both wrists and the hands' turn are given (hand); a long gun's left hand presses on its handguard or grip
-  const N = file && D.file ? D.file : D, wl = N.wristL || D.wristL, turn = !wl && f.under !== 'vgrip' ? N.cradle || 0 : 0, cr = turn ? cradle(I.hold, turn) : null, hold = wl ? V(wl) : cr ? cr.w : wristFor(I.hold), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
+  const N = file && D.file ? D.file : D, wl = N.wristL || D.wristL, turn = !wl && f.under !== 'vgrip' ? N.cradle || 0 : 0,
+    hp = N.back && ATT[f.under] && (ATT[f.under].laser || ATT[f.under].light) ? [I.hold[0], I.hold[1], I.hold[2] + N.back] : I.hold,   // a laser or flashlight hangs where the hand would hold: the hand moves back
+    cr = turn ? cradle(hp, turn) : null, hold = wl ? V(wl) : cr ? cr.w : wristFor(hp), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
   const hand = D.hand || null;
   r.userData = {
     id, fit: f, mag, magPos: mp, butt: V(N.butt || D.butt), muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(N.wristR || D.wristR), wristL: hold,

@@ -1075,7 +1075,7 @@ function solve(rig, P) {
     _rp.set(P.rpx, P.rpy, P.rpz).applyMatrix4(M[CHEST]); _t.copy(ud.butt).applyQuaternion(_rq); _rp.sub(_t);
     // aiming: the gun comes up until its sight line meets the aiming eye (ud.sight is where the gun wants the eye): a
     // long gun's butt rides higher in the shoulder, whatever the height of its sights; a pistol comes up to eye level
-    if (P.eye > 0.001) { _t.copy(EYE).applyMatrix4(M[HEAD]); _w.copy(ud.sight).applyQuaternion(_rq).add(_rp); const mx = ud.pistol ? 0.1 : 0.022; _rp.y += clamp(_t.y - _w.y, -0.03, 0.11) * P.eye; _rp.x += clamp(_t.x - _w.x, -mx, mx) * P.eye; }
+    if (P.eye > 0.001) { _t.copy(EYE).applyMatrix4(M[HEAD]); _w.copy(ud.sight).applyQuaternion(_rq).add(_rp); const mx = ud.pistol ? 0.1 : 0.022; _rp.y += clamp(_t.y - _w.y, -0.03, ud.pistol ? 0.24 : 0.11) * P.eye; _rp.x += clamp(_t.x - _w.x, -mx, mx) * P.eye; }
     if (P.sl > 0.001) { _qc.setFromRotationMatrix(M[CHEST]).multiply(QSLUNG); _t.set(0.03, 0.12, 0.185).applyMatrix4(M[CHEST]); _rp.lerp(_t, P.sl); _rq.slerp(_qc, P.sl); }
     rf.position.copy(_rp); rf.quaternion.copy(_rq); rf.visible = P.rv > 0.5;
     const mg = ud.mag, mp = ud.magPos; if (mg) { mg.visible = P.mag < 0.5; mg.position.set(mp.x + P.mgx, mp.y + P.mgy, mp.z + P.mgz); }
