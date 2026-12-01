@@ -336,6 +336,10 @@ export const guns = {
   /** ask for files ahead of need: guns.preload(['m4a1'], ['holo']) */
   preload(gunIds = [], attIds = []) { this.need(); for (const id of gunIds) want('guns', id); for (const id of attIds) want('att', id); return this.ready; },
   hasFile(kind, id) { return FILES[kind].has(id); },
+  // A figure's gun at the mid and far levels is ONE mesh (see mergedGeometry below). setMerge(false) puts every part back
+  // as its own mesh and rebuilds what holds a gun: for measuring what the merge saves, nothing else.
+  merge: true,
+  setMerge(on) { this.merge = !!on; this.version++; for (const fn of LISTEN) { try { fn(); } catch (e) { console.warn(e); } } },
   /** hand a loaded glTF scene in directly, in place of a fetch (the file check: tools/tests/gunfiles.node.mjs) */
   adopt(kind, id, scene) { FILES[kind].set(id, parse(scene)); ASKED[kind].add(id); this.version++; for (const fn of LISTEN) fn(); },
 };
@@ -343,6 +347,50 @@ const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // the detail level of a file nearest the one asked for (the small files may lack one)
 function pick(rec, lod) { for (let l = lod; l >= 0; l--) if (rec.lods[l] && rec.lods[l].body) return rec.lods[l]; for (let l = lod + 1; l < 3; l++) if (rec.lods[l] && rec.lods[l].body) return rec.lods[l]; return {}; }
 const meshOfFile = (src, shadow) => { const m = new THREE.Mesh(src.geometry, src.material); m.name = src.name; m.castShadow = shadow; src.matrixWorld.decompose(m.position, m.quaternion, m.scale); return m; };
+
+// ---- one mesh for a figure's gun --------------------------------------------------------------------------------------------------------
+// From a file, a gun is its body, its magazine, its iron sights and up to three fitted parts, each with its own texture
+// set: five or six draw calls a marine. Seen from across a deck that is waste, so for a figure (never the player's own
+// first-person gun, never the near level, where the magazine comes out in a reload) the parts are welded into one geometry
+// drawn with the stand-ins' vertex-colour material: each vertex takes the colour its file's texture has there (base colour,
+// a little darker where the baked occlusion is). One draw call a gun, and every merged gun shares one material. Kept per gun + fit + level.
+const SAMPLE = new WeakMap(), MERGED = new Map(), _n3 = new THREE.Matrix3(), SN = 96;
+function sampler(mat) {   // a file material's base colour at SN x SN, linear, or null (no picture to read: under Node)
+  if (!mat) return null; let t = SAMPLE.get(mat); if (t !== undefined) return t; t = null;
+  const img = mat.map && mat.map.image;
+  if (img && typeof document !== 'undefined') try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = SN; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.imageSmoothingQuality = 'high';
+    cx.drawImage(img, 0, 0, SN, SN); const d = cx.getImageData(0, 0, SN, SN).data, ai = mat.aoMap && mat.aoMap.image; let ao = null;
+    if (ai) { cx.clearRect(0, 0, SN, SN); cx.drawImage(ai, 0, 0, SN, SN); ao = cx.getImageData(0, 0, SN, SN).data; }
+    t = new Float32Array(SN * SN * 3);
+    // (occlusion is the red of the occlusion-roughness-metal picture, metal its blue. The shared material is 45% metal, which
+    // dims a plastic's own colour: plastic is lifted to make up for it, so an olive stock stays olive)
+    for (let i = 0; i < SN * SN; i++) { const k = ao ? (0.7 + 0.3 * ao[i * 4] / 255) * (1.82 - 0.82 * ao[i * 4 + 2] / 255) : 1; for (let c = 0; c < 3; c++) t[i * 3 + c] = Math.pow(d[i * 4 + c] / 255, 2.2) * k; }
+  } catch { t = null; }
+  SAMPLE.set(mat, t); return t;
+}
+// parts: [{ src: a file's Mesh, m: Matrix4 or null (where an attachment sits on the gun) }]
+function mergedGeometry(key, parts) {
+  let g = MERGED.get(key); if (g) return g;
+  let nv = 0, ni = 0; for (const p of parts) { const sg = p.src.geometry; nv += sg.attributes.position.count; ni += sg.index ? sg.index.count : sg.attributes.position.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), ix = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v0 = 0, i0 = 0;
+  for (const p of parts) {
+    const sg = p.src.geometry, pos = sg.attributes.position, nor = sg.attributes.normal, uv = sg.attributes.uv, t = sampler(p.src.material), n = pos.count;
+    _m.copy(p.src.matrixWorld); if (p.m) _m.premultiply(p.m); _n3.getNormalMatrix(_m);
+    for (let i = 0; i < n; i++) {
+      const o = (v0 + i) * 3; _v.fromBufferAttribute(pos, i).applyMatrix4(_m); P[o] = _v.x; P[o + 1] = _v.y; P[o + 2] = _v.z;
+      if (nor) _v.fromBufferAttribute(nor, i).applyMatrix3(_n3).normalize(); else _v.set(0, 1, 0); N[o] = _v.x; N[o + 1] = _v.y; N[o + 2] = _v.z;
+      if (t && uv) { const a = (Math.min(SN - 1, Math.max(0, Math.floor(uv.getY(i) * SN))) * SN + Math.min(SN - 1, Math.max(0, Math.floor(uv.getX(i) * SN)))) * 3; C[o] = t[a]; C[o + 1] = t[a + 1]; C[o + 2] = t[a + 2]; }
+      else C[o] = C[o + 1] = C[o + 2] = 0.03;
+    }
+    if (sg.index) { const a = sg.index.array; for (let i = 0; i < a.length; i++) ix[i0 + i] = a[i] + v0; i0 += a.length; } else { for (let i = 0; i < n; i++) ix[i0 + i] = v0 + i; i0 += n; }
+    v0 += n;
+  }
+  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  MERGED.set(key, g); if (MERGED.size > 160) { const k0 = MERGED.keys().next().value; MERGED.get(k0).dispose(); MERGED.delete(k0); }
+  return g;
+}
 
 // ---- putting a gun together ----------------------------------------------------------------------------------------------------------
 // The left hand's hold: the wrist for a palm pressed on `c` from below-left (the same hand pose human.js uses on a handguard).
@@ -436,7 +484,13 @@ function assemble(id, fit, o) {
   r.name = 'gun_' + id;
   want('guns', id); for (const s in f) if (f[s] && ATT[f[s]]) want('att', partFile(D, f[s]));
   let mag = null, reticle = null;
-  if (file) { // the file: one detail level, its magazine free to move, its iron sights taken off under an optic
+  const merged = !!file && !o.fp && lod >= 1 && guns.merge;   // a figure's gun at the mid and far levels: one mesh
+  if (merged) {
+    const L = pick(file, lod), parts = []; if (L.body) parts.push({ src: L.body, m: null }); if (L.irons && !f.sight) parts.push({ src: L.irons, m: null }); if (L.mag) parts.push({ src: L.mag, m: null });
+    if (lod < 2) for (const a of I.fileAtt) { const La = pick(FILES.att.get(a.file), 1); if (La.body) parts.push({ src: La.body, m: new THREE.Matrix4().compose(a.pos, _q.identity(), new THREE.Vector3(a.k, a.k, a.k)) }); }
+    const mm = new THREE.Mesh(mergedGeometry(id + '|' + fitKey(f) + '|' + lod + '|' + guns.version + '|' + (assetTier() || ''), parts), kit.rifle()); mm.name = id + '_lod' + lod; mm.castShadow = lod < 2; r.add(mm);
+    mag = new THREE.Object3D(); mag.name = 'mag'; r.add(mag);   // (the magazine is part of the one mesh: it stays in the gun through a reload seen from this far)
+  } else if (file) { // the file: one detail level, its magazine free to move, its iron sights taken off under an optic
     const L = pick(file, lod); if (L.body) r.add(meshOfFile(L.body, lod < 2)); if (L.irons && !f.sight) r.add(meshOfFile(L.irons, lod < 1));
     mag = L.mag ? meshOfFile(L.mag, lod < 1) : new THREE.Object3D(); mag.name = 'mag'; r.add(mag);
   } else {
@@ -444,7 +498,7 @@ function assemble(id, fit, o) {
     mag = G.mag ? meshOf(G.mag, lod) : new THREE.Object3D(); mag.castShadow = lod < 1; mag.position.set(D.mag[0], D.mag[1], D.mag[2]); r.add(mag);
   }
   if (G.att) r.add(meshOf(G.att, lod));
-  if (lod < 2) for (const a of I.fileAtt) {
+  if (lod < 2 && !merged) for (const a of I.fileAtt) {
     const rec = FILES.att.get(a.file), L = pick(rec, Math.min(lod, 1)), c = new THREE.Group(); c.name = 'att_' + a.id; c.position.copy(a.pos); c.scale.setScalar(a.k);
     if (L.body) c.add(meshOfFile(L.body, lod < 1)); for (const e of rec.extras) c.add(meshOfFile(e, false));
     // the reticle plane (first person only: nobody else can see into a sight); a scope's lens is drawn first and hides the gun behind it

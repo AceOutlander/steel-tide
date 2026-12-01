@@ -5,7 +5,8 @@
 // files handed in (guns.adopt): every way to fit the four guns at every detail level, the eye on the sight's axis (a
 // pistol's stays at arm's length), the reticle in front of the eye, the muzzle moved by a device, the left hand on a
 // grip, iron sights off under an optic, the pistols taking their own pistol-sized parts (att/p_<id>.glb) and their
-// two-handed hold, and how much of the aimed view each sight takes.
+// two-handed hold, a figure's gun welded into one mesh at the mid and far levels, and how much of the aimed view each
+// sight takes.
 // It does NOT draw anything: the look is checked in the game (dev.gun, dev.aim) and with tools/weapons/fitcheck.py.
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -87,13 +88,17 @@ for (const id of list.guns) {
       const r = G.buildGun(id, { sight, under, muzzle }, { lod, fp, ret: 'red' }), u = r.userData; r.updateMatrixWorld(true); built++;
       const names = []; r.traverse((o) => names.push(o.name)); const hasN = (re) => names.some((n) => re.test(n)), fail = (why) => { if (!bad) bad = `${sight}|${under}|${muzzle}|lod${lod}|fp${+fp}: ${why}`; };
       if (!hasN(new RegExp(`^${id}_lod${lod}$`))) fail('wrong detail level');
-      if (hasN(/^irons/) !== (!sight && lod < 2)) fail('iron sights shown or hidden wrongly');
+      // a figure's gun (not first person) at the mid and far levels is ONE mesh: body, magazine, iron sights and fitted parts welded
+      const one = !fp && lod >= 1, nFit = [sight, under, muzzle].filter(Boolean).length;
+      if (one) { const ms = []; r.traverse((o) => { if (o.isMesh && !/^(lamp|lampglow|laser)$/.test(o.name)) ms.push(o); }); const want = 12 * (2 + (lod < 2 ? nFit + (sight ? 0 : 1) : 0));
+        if (ms.length !== 1 || ms[0].geometry.index.count / 3 !== want || !ms[0].geometry.attributes.color || ms[0].material.map) fail('not one welded mesh of ' + want + ' triangles: ' + ms.map((o) => o.name + ' ' + o.geometry.index.count / 3).join(', ')); }
+      if (hasN(/^irons/) !== (!sight && lod < 2 && !one)) fail('iron sights shown or hidden wrongly');
       if (u.mag.name !== 'mag' || !u.mag.parent) fail('no magazine to move');
-      if (hasN(/^att_/) !== (lod < 2 && !!(sight || under || muzzle))) fail('attachments at the wrong level');
+      if (hasN(/^att_/) !== (lod < 2 && !one && nFit > 0)) fail('attachments at the wrong level');
       if (!near(u.eye.x, 0)) fail('eye off the centre line');
       if (!sight && u.eye.distanceTo(ap('ap_eye')) > 1e-4) fail('iron sight eye is not ap_eye');
       if (sight) { const e = new THREE.Vector3().fromArray(D.att[sight].nodes.ap_eye.translation).add(ap('ap_sight')); if (pistol) e.z = ap('ap_eye').z; if (u.eye.distanceTo(e) > 1e-4) fail('eye is not the sight\'s ap_eye'); if (u.zoom !== A.ATT[sight].zoom) fail('zoom'); }
-      for (const a of [under, muzzle]) if (a && lod < 2 && !hasN(new RegExp('^' + partOf(a) + '_lod' + Math.min(lod, 1) + '$'))) fail('the wrong file for ' + a);
+      for (const a of [under, muzzle]) if (a && lod < 2 && !one && !hasN(new RegExp('^' + partOf(a) + '_lod' + Math.min(lod, 1) + '$'))) fail('the wrong file for ' + a);
       if (pistol !== !!(u.handR && u.handL && u.thumb) || pistol !== u.pistol) fail('the two-handed hold');
       if (fp && sight && lod < 2) { const c = new THREE.Box3().setFromObject(u.reticle).getCenter(new THREE.Vector3()); if (!u.reticle || !near(c.x, 0, 2e-4) || !near(c.y, u.eye.y, 2e-4) || c.z > u.eye.z - 0.04) fail('reticle not on the sight line in front of the eye'); if (u.reticle.material.type !== 'ShaderMaterial') fail('reticle shader'); }
       if (!fp && hasN(/^reticle$/)) fail('reticle drawn outside first person');
@@ -119,6 +124,8 @@ for (const [id, sight, f] of views) { const one = A.ATT[sight].zoom === 1, far =
   const warn = console.warn; let said = 0, r = null, threw = ''; console.warn = () => said++; try { r = G.buildGun('m4a1', { under: 'vgrip' }, { lod: 0 }); } catch (e) { threw = e.message; } console.warn = warn;
   const names = []; if (r) r.traverse((o) => names.push(o.name));
   ok('a file the code cannot use: the stand-in is drawn instead, with one warning, and the gun is still built', !!r && !threw && said === 1 && !G.guns.hasFile('att', 'vgrip') && !names.includes('att_vgrip') && G.guns.hasFile('guns', 'm4a1') && names.includes('m4a1_lod0'), threw || names.join(' ')); }
+{ G.guns.setMerge(false); const a = []; G.buildGun('aug', { sight: 'holo', muzzle: 'supp' }, { lod: 1 }).traverse((o) => a.push(o.name)); G.guns.setMerge(true); const b = []; G.buildGun('aug', { sight: 'holo', muzzle: 'supp' }, { lod: 1 }).traverse((o) => b.push(o.name));
+  ok('guns.setMerge(false) puts every part back as its own mesh (for measuring)', a.includes('att_holo') && a.includes('supp_lod1') && !b.includes('att_holo') && b.includes('aug_lod1'), a.join(' ') + ' / ' + b.join(' ')); }
 const bad = out.filter((r) => !r[1]);
 for (const r of out) console.log(`${r[1] ? 'pass' : 'FAIL'}  ${r[0]}${r[2] && !r[1] ? '  [' + r[2] + ']' : ''}`);
 if (process.argv.includes('--table')) { console.log('\nfile | triangles near / mid / far | texture px | bytes | small texture px | small bytes'); let a = 0, b = 0; for (const t of table) { console.log(t.join(' | ')); a += t[3]; b += t[5]; } console.log(`all files: ${a} bytes, small copies ${b} bytes`); }
