@@ -9,7 +9,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { QUALITY } from '../core/config.js';
 import { save } from '../core/save.js';
 import { initMaterials, setTextureQuality, setEnvIntensity, TEX } from './materials.js';
-import { device, guard } from './perf.js';
+import { device, guard, useSave } from './perf.js';
 
 const FOG_COLOR = new THREE.Color(0x9fbdd4);
 const BASE_FOG = 0.000085;
@@ -47,6 +47,7 @@ export const gfx = {
   fogColor: FOG_COLOR.clone(), w: 1, h: 1, gpu: '', pr: 1, lost: false, lostCount: 0, caps: null,
 
   init(canvas) {
+    useSave(save); // (js/gfx/perf.js reads the settings through the save from here on)
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     // what this browser's WebGL can do with the half-float pictures the sky, the reflections and the effects are drawn into
     // (iPhones: check, never assume). Without them the sky cube is drawn in 8 bits and the effects chain is never built.

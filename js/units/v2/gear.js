@@ -113,6 +113,7 @@ let standard = Promise.resolve();
 export function loadGear() {
   if (started) return standard; started = true;
   const wait = [], later = [];
+  loading.parts.delete('reserve:gear'); // (js/boot.js held their place on the loading bar)
   for (const key in GEAR_ITEMS) { if (GEAR_ITEMS[key].standard) wait.push(loadItem(key, true)); else if (assetTier()) later.push(key); else loadItem(key); }
   standard = Promise.all(wait);
   // the small-files tier: everything else arrives behind the game, one file at a time, so it never competes with start-up

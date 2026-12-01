@@ -49,7 +49,8 @@
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2688x1242.png">
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="./assets/icons/splash-1792x828.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="./assets/icons/splash-1334x750.png">
-<!-- Early start (must stay after the import map): loading bar, people files, the ?diag page. See js/boot.js. -->
+<!-- Early start (must stay after the import map): loading bar, people files, the ?diag page. See js/boot.js. The three files it needs are fetched ahead of the engine. -->
+<link rel="modulepreload" href="./js/core/loading.js"><link rel="modulepreload" href="./js/gfx/perf.js"><link rel="modulepreload" href="./js/units/v2/people.js">
 <script type="module" src="./js/boot.js"></script>
 </head>
 <body>
@@ -64,7 +65,7 @@
   var uaMobile = uad || /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && tp > 1);
   var mobile = tp > 0 && ((mm('(pointer: coarse)') && mm('(hover: none)')) || uaMobile);
   if (q.has('mobile')) mobile = q.get('mobile') !== '0';
-  var sw = screen.width || 0, sh = screen.height || 0, c = document.documentElement.classList;
+  var sw = screen.width || innerWidth, sh = screen.height || innerHeight, c = document.documentElement.classList; // (some embedded browsers report a 0 x 0 screen)
   if (mobile) { c.add('mobile'); if (sw > 0 && sh > 0 && Math.min(sw, sh) >= 600) c.add('tablet'); if (innerHeight > innerWidth) c.add('portrait'); }
 })();
 </script>

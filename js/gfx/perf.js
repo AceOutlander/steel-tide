@@ -1,7 +1,20 @@
 // Phones and tablets: how the game tells it is on one, which graphics preset and which asset files it starts with, and
 // the quality guard that lowers the graphics when the frame rate stays low. No rendering code here (renderer.js uses it).
-import { QUALITY } from '../core/config.js';
-import { save } from '../core/save.js';
+// This file imports NOTHING, on purpose: js/boot.js runs it while the engine (three.js and a hundred modules) is still
+// arriving, and one import of config.js or save.js would make it wait for all of that.
+
+// Settings: the game's live ones once the renderer starts (renderer.js hands the save over with useSave); before that,
+// a read-only look at the stored save (the same key and shape as js/core/save.js).
+let live = null;
+export function useSave(save) { live = save; }
+let peek = null;
+function stored() {
+  if (peek) return peek; peek = { fast: false, quality: 'auto', resScale: 1, autoQuality: true, guardStep: 0 };
+  try { const d = JSON.parse(localStorage.getItem('steelTide.save.v1') || 'null'); if (d && d.v === 1 && d.settings) Object.assign(peek, d.settings); } catch { /* no storage: the defaults */ }
+  return peek;
+}
+const save = { get settings() { return live ? live.settings : stored(); }, write() { if (live) live.write(); } };
+const QUALITY = { mobile: 1, fast: 1, low: 1, medium: 1, high: 1, ultra: 1 }; // the preset names (the values are in js/core/config.js)
 
 const Q = new URLSearchParams(location.search);
 const mm = (q) => { try { return !!(window.matchMedia && matchMedia(q).matches); } catch { return false; } };
