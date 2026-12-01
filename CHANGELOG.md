@@ -1,5 +1,23 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.9.1 (callsigns, unit names, fairer rank XP, the marine shuttle flies)
+
+- **Callsigns.** You are no longer "You". On first play the game asks for a callsign (free, 3 to 16 characters, change
+  it any time in Settings); skip it and you stay "Sailor" with four digits. The kill feed, the score sheet, the
+  results and the Ranks screen show your callsign beside your rank badge. Offensive names are refused.
+- **Name your ships and aircraft.** A new **Names** tab in the Hangar: 5,000 Credits to give a unit type a name of
+  its own, 2,000 to rename it, one name per unit type and nation. Its kills read "Extro corvette Squall was
+  destroyed by DeathBringer!", and the name shows on the unit's card, the HUD and the results.
+- **Fairer rank XP.** Every unit now earns about 2,000 to 3,000 rank XP in a normal battle. Before, a Battlecruiser
+  earned about 6,000 and a Super Destroyer nearly 10,000 while a Recon Submarine or a marine earned about 1,150.
+  Credits pay is unchanged.
+- **The marine shuttle flies.** The computer-flown transport helicopter used to sit on its carrier all battle; it now
+  takes off, lands marines on the island and comes back, in every battle.
+- For the code: `js/core/namefilter.js` (rules and word list, imports nothing so a server can run it too),
+  `js/core/names.js`, `js/core/report.js` and `js/ui/reportbtn.js` (a "Report name" part, not placed anywhere yet
+  because no other player's name is shown in the game), the `XP` block in `js/core/ranks.js`, `NAME_PRICES`,
+  `dev.shuttleLog()`, tests `tools/tests/namecheck.js` and `rankcheck.js`.
+
 ## Beta 0.9.0 (phones and tablets: first build)
 
 This is the first build that runs on phones and tablets. It has been tested at phone size in an emulated browser
