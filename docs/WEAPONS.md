@@ -10,14 +10,17 @@ guns.js) exists for every gun and attachment; a file replaces it with no code ch
 `glock17`) and everything fitted to a pistol (`cobra`, `reflex`, and the pistols' own laser, flashlight, suppressor and
 brake: guns.js draws the stand-in part on a pistol even when a rifle file of the same id is loaded).
 
-**Not yet seen in the game.** Run 3b ended with the local test server down, so the files and the new loading code
-were checked only outside the browser: `tools/tests/gunfiles.node.mjs` (the contract, and guns.js building all 480
-fits of each rifle from the files' own nodes) and `tools/weapons/fitcheck.py` (Blender pictures from the side and
-through each sight with the first-person camera's numbers). Still to do before any push: look at both rifles in the
-game (first person at the hip and aimed through each sight, third person, the Gunsmith, a phone size), where the
-hands sit (`hip`, `wristR` in `MODELS`; `ap_grip_l` in the files), `guncheck.js` and the touch check in the browser,
-frame times in a marine battle, and whether the first arrival of the files hitches. To go back to the stand-ins in
-one step, make `assets/weapons/index.json` `{ "guns": [], "att": [] }`.
+**Seen in the game (Beta 0.10.1).** Both rifles and the ten attachments were looked at in first person at the hip and
+aimed through the irons and each sight, in third person, in the Gunsmith and at 740 x 360 with the small copies
+(`&assets=m`); `guncheck.js` 76 of 76 on both nations, the touch check 237 of 237, no console errors. One fault was
+found there and nowhere else: the two magnifying sights had a solid rubber plug modelled over the lens (a `cyl` where
+a ring was meant), so the eye saw black. **Nothing may lie between `ap_eye` and a sight's `reticle` plane**: model
+eyepieces and ocular rings as rings (`lathe` with both caps off), and look through every new sight in the game, since
+Blender's picture cannot show it. Still rough: where the hands sit (`hip`, `wristR` in `MODELS` are the stand-in's),
+and the AUG rides low on the chest when a figure aims in third person. A frame with the files costs about 4.3 ms
+against 2.6 ms with the stand-ins on the build PC at 1024 x 768 (each figure's gun is now several draw calls);
+merging a figure's gun parts is the first thing to try if phones struggle. To go back to the stand-ins in one step,
+make `assets/weapons/index.json` `{ "guns": [], "att": [] }`.
 
 ## Where files go, and how the game finds them
 
