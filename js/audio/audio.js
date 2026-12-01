@@ -752,22 +752,26 @@ const put = (a) => { [ctx, master, comp, limiter, clip, sfxBus, sfxLP, musicBus,
 
 function init() {
   try {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+    if (ctx) { wantRun = true; if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     graph(new AC(), false);
     loadSamples(ctx);
     loopTimer = setInterval(sweepLoops, 200);
     { const m = musicMode === 'off' ? scene : musicMode; musicMode = 'off'; music(m); } // menus have their own calm music from the first click
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    wantRun = true; if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch (e) { ctx = null; }
 }
+// iPhones: a call, the lock screen or another app leaves the sound 'interrupted' (not 'suspended'), and only a touch may
+// start it again. While the game wants sound, any touch or key on the page asks for it back.
+let wantRun = false;
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (wantRun && ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); }, { capture: true, passive: true });
 
 export const audio = {
   init,
   get ready() { return !!ctx; },
-  resume() { try { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { /* ignore */ } },
-  suspend() { try { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); } catch (e) { /* ignore */ } },
+  resume() { wantRun = true; try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); } catch (e) { /* ignore */ } },
+  suspend() { wantRun = false; try { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); } catch (e) { /* ignore */ } },
   setVolumes(sfx01, music01) {
     sfxVol = clamp(+sfx01 || 0, 0, 1);
     musicVol = clamp(+music01 || 0, 0, 1);

@@ -9,6 +9,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { QUALITY } from '../core/config.js';
 import { save } from '../core/save.js';
 import { initMaterials, setTextureQuality, setEnvIntensity, TEX } from './materials.js';
+import { device, guard } from './perf.js';
 
 const FOG_COLOR = new THREE.Color(0x9fbdd4);
 const BASE_FOG = 0.000085;
@@ -43,10 +44,18 @@ export const gfx = {
   shake(a) { if (a > 0) this.trauma = Math.min(1, this.trauma + a); },
   renderer: null, scene: null, camera: null, sun: null, hemi: null, sky: null, clouds: null, composer: null, bloom: null, renderPass: null,
   sunDir: new THREE.Vector3(), skyCube: null, q: QUALITY.medium, qName: 'medium', auto: 'medium', listeners: [], underwater: false,
-  fogColor: FOG_COLOR.clone(), w: 1, h: 1, gpu: '',
+  fogColor: FOG_COLOR.clone(), w: 1, h: 1, gpu: '', pr: 1, lost: false, lostCount: 0, caps: null,
 
   init(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    // what this browser's WebGL can do with the half-float pictures the sky, the reflections and the effects are drawn into
+    // (iPhones: check, never assume). Without them the sky cube is drawn in 8 bits and the effects chain is never built.
+    { const gl = r.getContext(), ex = (n) => !!gl.getExtension(n);
+      this.caps = { halfFloatTarget: ex('EXT_color_buffer_half_float') || ex('EXT_color_buffer_float'), maxTex: r.capabilities.maxTextureSize, maxSamples: r.capabilities.maxSamples || 0 }; }
+    // a phone may take the graphics context away while the page is in the background. Three.js builds its own state again
+    // when it comes back; what was drawn once at start-up (the sky cube, the reflection map) is drawn again here.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.lostCount++; });
+    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; try { this.disposePost(); this.buildEnvironment(); this.resize(); for (const fn of this.restoreFns) fn(); } catch (e) { console.error(e); } });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.5;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -70,14 +79,18 @@ export const gfx = {
     // so the ocean shader draws its own sun glitter instead
     const bare = mkSky(); bare.material.fragmentShader = bare.material.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '');
     const bareScene = new THREE.Scene(); bareScene.add(bare);
-    const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: this.caps.halfFloatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cubeCam = new THREE.CubeCamera(1, 1000000, cubeRT);
-    const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping; cubeCam.update(r, bareScene); r.toneMapping = tm;
-    this.skyCube = cubeRT.texture; bare.material.dispose(); bare.geometry.dispose();
-    const pmrem = new THREE.PMREMGenerator(r);
-    this.scene.environment = pmrem.fromScene(skyScene, 0.02).texture;
+    this.skyCube = cubeRT.texture;
+    // (run again after a lost graphics context: the same cube is drawn into, so the sea keeps its texture object)
+    this.buildEnvironment = () => {
+      const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping; cubeCam.update(r, bareScene); r.toneMapping = tm;
+      const pmrem = new THREE.PMREMGenerator(r), old = this.envRT;
+      this.envRT = pmrem.fromScene(skyScene, 0.02); this.scene.environment = this.envRT.texture;
+      pmrem.dispose(); if (old) old.dispose();
+    };
+    this.buildEnvironment();
     this.scene.environmentIntensity = 0.55;
-    pmrem.dispose();
 
     this.sun = new THREE.DirectionalLight(0xfff1dc, 3.6);
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.35;
@@ -86,20 +99,32 @@ export const gfx = {
     this.scene.add(this.hemi);
     this.scene.fog = new THREE.FogExp2(FOG_COLOR.getHex(), BASE_FOG);
 
-    initMaterials(1024, 4);
+    // textures are painted once, at the size of the preset the game starts on (not at 1024 first and then again smaller)
+    this._tex = this.texSize(QUALITY[this.presetName()]); this._aniso = 4;
+    initMaterials(this._tex, 4);
     this.makeClouds();
 
-    // post-processing chain (only used by presets with post: true)
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(r, rt);
+    addEventListener('resize', () => this.resize());
+    guard.onChange = () => this.applyQuality();
+    this.applyQuality();
+  },
+  // painted texture size: a phone or tablet never goes above 1024 (its browser limits the memory all canvases may hold)
+  texSize(q) { return device.mobile ? Math.min(q.tex, 1024) : q.tex; },
+  restoreFns: [], onRestore(fn) { this.restoreFns.push(fn); }, // fn() after a lost graphics context has come back
+  // post-processing chain: built the first time a preset with post: true is drawn (never on Mobile, Fast, Low or Medium,
+  // so a phone does not hold its half-float pictures in memory)
+  buildPost() {
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Math.min(4, this.caps.maxSamples) });
+    this.composer = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 6.5);
     this.trail = new TrailPass(); this.trail.enabled = false;
     this.composer.addPass(this.renderPass); this.composer.addPass(this.bloom); this.composer.addPass(this.trail); this.composer.addPass(new OutputPass());
-
-    addEventListener('resize', () => this.resize());
-    this.applyQuality();
+    this.composer.setPixelRatio(this.pr); this.composer.setSize(this.w, this.h);
   },
+  disposePost() { const c = this.composer; if (!c) return; try { c.renderTarget1.dispose(); c.renderTarget2.dispose(); this.bloom.dispose(); this.trail.a.dispose(); this.trail.b.dispose(); } catch { /* ignore */ } this.composer = null; },
+  // presets with post: true need half-float pictures that can be drawn into; a browser without them draws those presets plain
+  postOn() { return this.q.post && this.caps.halfFloatTarget; },
 
   makeClouds() {
     // a high layer of soft procedural cloud: cheap, and it breaks up the sky
@@ -141,17 +166,21 @@ export const gfx = {
     return 'medium';
   },
 
-  presetName() { const s = save.settings; if (s.fast) return 'fast'; return s.quality === 'auto' || !QUALITY[s.quality] || s.quality === 'fast' ? (this.auto === 'fast' ? 'low' : this.auto) : s.quality; },
+  // the preset drawn: what the settings ask for (on a phone or tablet Auto and Fast Graphics mean Mobile), lowered by the
+  // quality guard if the frame rate has stayed low (js/gfx/perf.js)
+  presetName() { return guard.preset(this.auto); },
 
   applyQuality() {
-    const name = this.presetName(), q = QUALITY[name], prev = this.q, first = !this._applied;
+    const name = this.presetName(), base = QUALITY[name];
+    // the guard's third notch: fewer people and particles, a shorter view, near models given up sooner
+    const q = guard.detail() ? { ...base, crew: base.crew * 0.6, particles: base.particles * 0.6, view: Math.round(base.view * 0.8), fog: base.fog * 1.2, lod: base.lod * 0.8, wakes: Math.max(2, Math.round(base.wakes * 0.6)) } : base;
     this.q = q; this.qName = name; this._applied = true;
     const r = this.renderer;
     const shadowsOn = q.shadows > 0;
     if (r.shadowMap.enabled !== shadowsOn) { r.shadowMap.enabled = shadowsOn; this.scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); }
     this.sun.castShadow = shadowsOn;
     if (shadowsOn && this.sun.shadow.mapSize.x !== q.shadows) { this.sun.shadow.mapSize.set(q.shadows, q.shadows); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
-    if (first || prev.tex !== q.tex || prev.aniso !== q.aniso) { if (!first || q.tex !== 1024 || q.aniso !== 4) setTextureQuality(q.tex, Math.min(q.aniso, r.capabilities.getMaxAnisotropy())); }
+    { const an = Math.min(q.aniso, r.capabilities.getMaxAnisotropy()); const ts = this.texSize(q); if (this._tex !== ts || this._aniso !== an) { this._tex = ts; this._aniso = an; setTextureQuality(ts, an); } }
     this.clouds.visible = q.clouds && !this.underwater;
     this.camera.far = q.view + 2000; this.camera.fov = save.settings.fov; this.camera.updateProjectionMatrix();
     if (!this.underwater) this.scene.fog.density = BASE_FOG * q.fog;
@@ -163,11 +192,15 @@ export const gfx = {
   resize() {
     const w = innerWidth, h = innerHeight, q = this.q;
     let pr = Math.min(devicePixelRatio || 1, Math.max(q.prCap, 1)); if (q.prCap < 1) pr *= q.prCap;
-    pr = Math.max(0.4, pr * (save.settings.resScale || 1));
-    this.w = w; this.h = h;
+    pr = Math.max(0.4, pr * (save.settings.resScale || 1) * guard.res());
+    // a hard limit on the pixels drawn a frame: the preset's own (Mobile), and on any phone or tablet about a 1080p picture
+    // whatever the preset (their screens have far more pixels than their graphics chips can fill)
+    const cap = q.px || (device.mobile ? 2200000 : 0);
+    if (cap && w * h * pr * pr > cap) pr = Math.max(0.3, Math.sqrt(cap / Math.max(1, w * h)));
+    this.w = w; this.h = h; this.pr = pr;
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    if (q.post) { this.composer.setPixelRatio(pr); this.composer.setSize(w, h); }
+    if (h > 0) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+    if (this.composer) { this.composer.setPixelRatio(pr); this.composer.setSize(w, h); }
   },
 
   // keep the shadow box centred on what the player is looking at
@@ -205,7 +238,8 @@ export const gfx = {
 
   render(scene = this.scene, camera = this.camera) {
     if (this.clouds && scene === this.scene) { this.clouds.position.x = camera.position.x; this.clouds.position.z = camera.position.z; this.cloudTex.offset.x += 0.00002; }
-    if (this.q.post && scene === this.scene) { const blur = !!save.settings.motionBlur; if (blur && !this.trail.enabled) this.trail.fresh = true; this.trail.enabled = blur;
+    if (this.lost) return; // no graphics context just now (a phone can take it while the page is in the background)
+    if (this.postOn() && scene === this.scene) { if (!this.composer) this.buildPost(); const blur = !!save.settings.motionBlur; if (blur && !this.trail.enabled) this.trail.fresh = true; this.trail.enabled = blur;
       this.renderPass.scene = scene; this.renderPass.camera = camera; this.composer.render(); }
     else this.renderer.render(scene, camera);
   },

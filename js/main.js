@@ -27,6 +27,8 @@ import { touch } from './ui/touch.js';
 import { phone } from './ui/phone.js';
 import { loadPeople } from './units/v2/people.js';
 import { loadGear } from './units/v2/gear.js';
+import { loading, breathe } from './core/loading.js';
+import { device, guard, assetTier } from './gfx/perf.js';
 
 const STEP = 1 / 60, _a = new V3(), _b = new V3();
 let last = 0, acc = 0, fpsT = 0, fpsN = 0, fpsWatch = 0, orbit = 0, deadT = 0;
@@ -38,16 +40,20 @@ export const app = {
   state: 'boot', // boot | menu | select | battle | paused | dead | over
   fps: 60,
   boot() {
-    const bar = el('boot-fill'), txt = el('boot-text'); const prog = (p, t) => { bar.style.width = p + '%'; txt.textContent = t; };
+    // the loading bar (js/core/loading.js): the code is in (js/boot.js counted it), the files stage follows the bytes of
+    // the people and standard cosmetics files, and each building step below reports itself and lets the bar be drawn
+    const txt = el('boot-text'); const prog = (p, t) => loading.set('build', p / 100, t);
     save.load();
     const canvas = el('game');
-    prog(15, 'Mustering the crew');
+    loading.mark('code'); loading.set('scripts', 1, 'Mustering the crew');
     // Blender-built cosmetics: the standard helmet every marine wears is waited for (at most 4 s), so crowds baked at the
     // start of a battle wear it too; the rest load in the background and figures wear the code-built look until they arrive
-    loadPeople().then(() => Promise.race([loadGear(), new Promise((r) => setTimeout(r, 4000))])).then(() => {
-      prog(25, 'Painting hulls');
+    // (a phone on a slow connection gets longer: its files are the small ones, and the title screen is worth the wait)
+    const people = loadPeople(), gear = loadGear();
+    people.then(() => Promise.race([gear, new Promise((r) => setTimeout(r, device.mobile ? 12000 : 4000))])).then(async () => {
+      loading.mark('files'); loading.set('files', 1); prog(2, 'Painting hulls'); await breathe();
       try {
-        gfx.init(canvas); prog(45, 'Filling the sea');
+        gfx.init(canvas); loading.mark('gfx'); prog(30, 'Filling the sea'); await breathe();
         fx.init(); ocean.init(); weapons.init(); world.buildIslands(); crew.init(); wrecks.init(BUILDERS); world.missiles = weapons.missiles; world.torps = weapons.torps;
         input.init(canvas); hud.init(); menus.init(app); touch.init(app); phone.init(app);
         // Credits: only the player's own kills (and assists where they did a fifth of the damage) pay
@@ -81,18 +87,30 @@ export const app = {
         input.onLockChange = (l) => { if (!l && this.state === 'battle') this.pause(); };
         document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'battle') this.pause(); audio.suspend(); } else { last = performance.now(); if (this.state !== 'paused') audio.resume(); } });
         addEventListener('keydown', (e) => { if (e.code === 'Escape') { if (this.state === 'battle' && input.noLock) this.pause(); else if (this.state === 'paused') menus.back(); } });
-        prog(80, 'Putting to sea');
+        // the quality guard (js/gfx/perf.js): one small notice the first time it lowers the graphics
+        guard.onNotice = () => menus.notice('Graphics lowered to keep the game smooth.', 'Keep quality', () => { save.settings.autoQuality = false; save.write(); guard.reset(); });
+        // the small people and cosmetics files are in use and the player has picked a higher quality: the full ones come with a restart
+        gfx.onQuality((q, name) => { if (assetTier() && name !== 'mobile' && name !== 'fast' && !this._tierTold && this.state !== 'boot' && !/[?&](devtest|debugtest)\b/.test(location.search)) { this._tierTold = true; menus.notice('Sharper people and uniforms load the next time the game starts.', 'Restart now', () => location.reload()); } });
+        loading.mark('world'); prog(40, 'Putting to sea'); await breathe();
+        // the longest step is building every model for the first time. Done here one class at a time (the builders keep
+        // what they make, so battle.start below only copies), the bar moves through it instead of standing still.
+        { const types = Object.keys(BUILDERS), nats = Object.keys(NATIONS); let i = 0; loading.models = {};
+          for (const t of types) { const t0 = performance.now(); for (const n of nats) { try { BUILDERS[t](n, 0); BUILDERS[t](n, 1); } catch (e) { console.warn('model ' + t + ': ' + e.message); } }
+            loading.models[t] = Math.round(performance.now() - t0); prog(40 + 50 * ++i / types.length, 'Putting to sea'); await breathe(); } }
+        loading.mark('models');
         battle.start(save.data.last.nation); world.playerKills = 0;
-        prog(100, 'Ready');
+        loading.mark('fleets'); prog(100, 'Ready'); loading.finish();
         this.state = 'menu'; menus.show('title'); el('boot').hidden = true;
         audio.setVolumes(save.settings.sfx, save.settings.music);
         const q = new URLSearchParams(location.search);
         // Ctrl is the plane's throttle-down key and Ctrl+W closes a browser tab: ask before leaving a battle
         addEventListener('beforeunload', (e) => { if (this.state === 'battle' && !input.noLock) { e.preventDefault(); e.returnValue = ''; } });
         if (q.has('devtest') || q.has('debugtest')) import('./debug.js').then((m) => { window.__steelTide.dev = m.dev; import('./ui/touchdev.js').then((t) => { m.dev.touch = t.touchdev; m.dev.uishot = t.uishot; }); });
+        // phones and tablets: the "Add to Home Screen" hint on the title screen (js/pwa.js; a PC never loads it)
+        if (device.mobile) import('./pwa.js').then((m) => { m.initPwa(() => this.state === 'menu' && !!document.querySelector('#screens [data-go="nation"]')); window.__steelTide.pwa = m.pwa; }).catch(() => {});
         if (q.has('auto')) this.play(q.get('nation') || save.data.last.nation, q.get('auto'), { dock: q.has('dock') });
         last = performance.now(); requestAnimationFrame((t) => this.frame(t));
-      } catch (e) { console.error(e); txt.textContent = 'Could not start: ' + e.message; }
+      } catch (e) { console.error(e); loading.done = true; loading.error = String((e && e.stack) || e); txt.textContent = 'Could not start: ' + e.message; }
     });
   },
 
@@ -107,7 +125,7 @@ export const app = {
     const u = battle.spawnPlayer(type, opts); player.soldier = null; player.setUnit(u);
     document.documentElement.style.setProperty('--nation', NATIONS[nation].color);
     econ.join(); if (econ.data.battles < 3 && !econ.b.tipped) { econ.b.tipped = true; world.say('Tip: sinking ships pays more than taking out soldiers.', 'info'); }
-    this.state = 'battle'; menus.hide(); hud.show(true); input.lock(); fpsWatch = 7; fpsT = 0; fpsN = 0; acc = 0;
+    this.state = 'battle'; menus.hide(); hud.show(true); input.lock(); fpsWatch = 7; fpsT = 0; fpsN = 0; acc = 0; guard.settle();
     hud.message(u.def.label.toUpperCase(), `${NATIONS[nation].classes[type]}${u.name ? ' · ' + u.name : ''}`, 3.5);
   },
   // The battle HUD and the menus are never on screen together: the HUD shows only during a battle (or while the player's
@@ -144,7 +162,7 @@ export const app = {
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
     let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1; if (dt <= 0) return;
-    fpsT += dt; fpsN++; if (fpsT >= 1) { this.fps = fpsN / fpsT; fpsT = 0; fpsN = 0; this.fpsTick(); }
+    fpsT += dt; fpsN++; if (fpsT >= 1) { this.fps = fpsN / fpsT; fpsT = 0; fpsN = 0; this.fpsTick(); guard.second(this.fps, this.state === 'battle' && !gfx.lost, gfx.auto); }
     // if the browser refused to give the mouse back (it does for a moment after Esc), fall back to the pause menu
     if (this.state === 'battle' && !input.locked) { this._noLock = (this._noLock || 0) + dt; if (this._noLock > 0.6) { this._noLock = 0; this.pause(); } } else this._noLock = 0;
     const sim = this.state !== 'paused' && this.state !== 'boot';
@@ -235,11 +253,12 @@ export const app = {
   },
   // low frame rate early in a battle: switch Fast Graphics on and say so
   fpsTick() {
-    if (this.state !== 'battle' || fpsWatch <= 0) return;
+    if (this.state !== 'battle' || fpsWatch <= 0 || device.mobile) return; // (a phone is on the Mobile preset already; the quality guard looks after it)
     fpsWatch -= 1; this._low = (this._low || 0) + (this.fps < 27 ? 1 : 0);
     if (fpsWatch <= 0) { if (this._low >= 4 && !save.settings.fast && !save.settings.fastAsked) { this.setFast(true, true); menus.notice('Frame rate was low, so Fast Graphics was turned on.', 'Turn it off', () => this.setFast(false)); } this._low = 0; }
   },
 };
 window.__steelTide = { app, world, player, gfx, battle, input, save, audio, hud, THREE };
 Object.assign(window.__steelTide, { touch, phone });
+Object.assign(window.__steelTide, { loading, guard, device });
 app.boot();

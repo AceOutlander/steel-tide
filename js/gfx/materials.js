@@ -90,6 +90,7 @@ function mottle(ctx, w, h, seed, cells, alpha, op = 'soft-light') {
   ctx.globalAlpha = alpha;
   ctx.drawImage(t, 0, 0);
   ctx.restore();
+  t.width = t.height = 0; // hand the scratch canvas's memory back at once (iOS Safari counts every canvas against one limit)
 }
 /** Per-pixel speckle (non-slip grit, fabric weave). */
 function grit(ctx, w, h, seed, alpha, op = 'overlay') {
@@ -140,7 +141,9 @@ function renderEntry(e) {
   const c = mk(w, h);
   const ctx = c.getContext('2d', { willReadFrequently: e.kind === 'normal' });
   e.draw(ctx, w, h);
-  return e.kind === 'normal' ? heightToNormal(c, e.strength) : c;
+  if (e.kind !== 'normal') return c;
+  const n = heightToNormal(c, e.strength); c.width = c.height = 0; // (the height picture is not needed again)
+  return n;
 }
 /**
  * Register a canvas-painted texture. opts: { aspect = 1 (w/h), scale = 1 (of the base size), size (fixed px
@@ -177,7 +180,8 @@ export function setTextureQuality(texSize, anisotropy = ANISO) {
   for (const e of REG) {
     if (sizeChanged && !e.size) {
       e.tex.dispose();
-      e.tex.image = renderEntry(e);
+      const old = e.tex.image; e.tex.image = renderEntry(e);
+      if (old && old.getContext && old !== e.tex.image) old.width = old.height = 0; // the old size's canvas goes back at once
     }
     e.tex.anisotropy = ANISO;
     e.tex.needsUpdate = true;
@@ -540,6 +544,7 @@ function drawConcrete(ctx, w, h) {
 /** Generate every texture and material once. Calling it again only applies the new quality. */
 export function initMaterials(texSize = 1024, anisotropy = 4) {
   if (READY) { setTextureQuality(texSize, anisotropy); return; }
+  if (REG.length) setTextureQuality(texSize, anisotropy); // textures registered before this (a cosmetics file that loaded first) take the size too
   READY = true;
   BASE = texSize;
   ANISO = anisotropy;

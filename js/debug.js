@@ -244,14 +244,16 @@ export const dev = {
   bench(frames = 240) {
     const s = S(), gl = gfx.renderer.getContext(), px = new Uint8Array(4), out = {}, keep = { q: save.settings.quality, f: save.settings.fast };
     let clk = performance.now();
-    for (const preset of ['fast', 'low', 'medium', 'high', 'ultra']) {
+    // (on a phone or tablet, or a page emulating one, Fast Graphics means Mobile: add ?mobile=0 to compare the two there)
+    for (const preset of ['mobile', 'fast', 'low', 'medium', 'high', 'ultra']) {
       save.settings.fast = preset === 'fast'; if (preset !== 'fast') save.settings.quality = preset; gfx.applyQuality();
       this.spawn('battlecruiser', 'aethia'); s.player.mode = 'chase';
       for (let i = 0; i < 180; i++) { clk += 1000 / 60; s.app.frame(clk); }
       const ts = [];
       for (let i = 0; i < frames; i++) { clk += 1000 / 60; const t0 = performance.now(); s.app.frame(clk); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t0); }
       ts.sort((a, b) => a - b); const info = gfx.renderer.info.render;   // with post-processing on, this counts only the last pass
-      out[preset] = { avgMs: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(2), p95Ms: +ts[Math.floor(ts.length * 0.95)].toFixed(2), calls: info.calls, triangles: info.triangles, units: world.units.length, size: gfx.w + 'x' + gfx.h };
+      const cv = gfx.renderer.domElement;
+      out[preset] = { avgMs: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(2), p95Ms: +ts[Math.floor(ts.length * 0.95)].toFixed(2), calls: info.calls, triangles: info.triangles, units: world.units.length, size: gfx.w + 'x' + gfx.h, drawn: gfx.qName, pixels: cv.width + 'x' + cv.height, textures: gfx.renderer.info.memory.textures, geometries: gfx.renderer.info.memory.geometries };
     }
     save.settings.quality = keep.q; save.settings.fast = keep.f; gfx.applyQuality();
     return out;

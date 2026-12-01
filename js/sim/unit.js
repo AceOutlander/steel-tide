@@ -248,7 +248,11 @@ export class Ship extends Unit {
   effects(dt, hpF) {
     for (const s of this.model.spinners) s.node.rotation[s.axis] += s.speed * dt * (s.prop ? this.throttle : 1);
     const near = (this.camDist || 0) < 3500;
-    if (this.parkedGroup) this.parkedGroup.visible = (this.camDist || 0) < 1700 * gfx.q.lod;
+    if (this.parkedGroup) {
+      const pg = this.parkedGroup, pk = gfx.q.parked ?? 1; pg.visible = (this.camDist || 0) < 1700 * gfx.q.lod;
+      // the Mobile preset draws every second parked aircraft (each is a full near model: twelve of them outweigh the carrier)
+      if (pg._pk !== pk) { pg._pk = pk; pg.children.forEach((c, i) => { c.visible = pk >= 1 || i % 2 === 0; }); }
+    }
     if (near) {
       this.smokeT -= dt;
       if (this.smokeT <= 0) {

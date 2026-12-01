@@ -18,10 +18,16 @@
 //   gear.material(key, part, nation)  the shared material for 'shell' or 'glass'
 // An item: { key, kind, def, lods: [{ shell, glass }] } where a part is { n, pos, nrm, uv, si (2 bones a vertex), sw (weight
 // of the second), col ({ '': default, <nation>: ... } linear RGB from the base colour texture, for baked crowds), idx }.
+//
+// Small copies (tools/mobile/build.py -> assets/cosmetics/m/): the same file without _lod0 and with 512 px textures. Phones,
+// tablets and Fast Graphics load those (assetTier() in js/gfx/perf.js): the mid level is then drawn up close as well, the
+// standard items come first and the Hangar items follow one at a time once the game is up.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { kit } from './humankit.js';
+import { loading } from '../../core/loading.js';
+import { assetTier, device } from '../../gfx/perf.js';
 
 // helmet key -> file. Items whose file is missing simply stay on the code-built look.
 //   glass: the visor's look; coat: clear coat on the item (a physical material; without it a plain standard one);
@@ -90,12 +96,15 @@ export const gear = {
     }
     return mats.get(key + ':' + part + ':' + nation) || mats.get(key + ':' + part + ':') || null; // part: 'shell', 'glass', 'camo' (uniforms)
   },
-  load(key) { return items.has(key) || !GEAR_ITEMS[key] ? Promise.resolve(items.get(key) || null) : loadItem(key); }, // (again, after a failure)
+  load(key) { return items.has(key) || !GEAR_ITEMS[key] ? Promise.resolve(items.get(key) || null) : loadItem(key); }, // (again after a failure, or ahead of its turn)
+  get tier() { return assetTier(); },
 };
 
 function getLoader() {
   if (loader) return loader;
-  const draco = new DRACOLoader(); draco.setDecoderPath(ROOT + 'vendor/three/addons/libs/draco/gltf/'); draco.setDecoderConfig({ type: 'wasm' });
+  // (a browser without WebAssembly, an iPhone in Lockdown Mode for one, takes the plain JavaScript decoder beside it)
+  const draco = new DRACOLoader(); draco.setDecoderPath(ROOT + 'vendor/three/addons/libs/draco/gltf/'); draco.setDecoderConfig({ type: typeof WebAssembly === 'object' ? 'wasm' : 'js' });
+  if (device.mobile) draco.setWorkerLimit(2);
   loader = new GLTFLoader(); loader.setDRACOLoader(draco); return loader;
 }
 
@@ -103,16 +112,27 @@ function getLoader() {
 let standard = Promise.resolve();
 export function loadGear() {
   if (started) return standard; started = true;
-  const wait = [];
-  for (const key in GEAR_ITEMS) { const p = loadItem(key); if (GEAR_ITEMS[key].standard) wait.push(p); }
-  return (standard = Promise.all(wait));
+  const wait = [], later = [];
+  for (const key in GEAR_ITEMS) { if (GEAR_ITEMS[key].standard) wait.push(loadItem(key, true)); else if (assetTier()) later.push(key); else loadItem(key); }
+  standard = Promise.all(wait);
+  // the small-files tier: everything else arrives behind the game, one file at a time, so it never competes with start-up
+  if (later.length) standard.then(async () => { await new Promise((r) => setTimeout(r, 3000)); for (const key of later) { if (!items.has(key)) await loadItem(key); } });
+  return standard;
 }
 
-async function loadItem(key) {
+const pending = new Map();
+function loadItem(key, counted = false) { // (asked for again while it is on its way: the same load)
+  let p = pending.get(key); if (!p) { p = fetchItem(key, counted); pending.set(key, p); p.then(() => pending.delete(key)); }
+  return p;
+}
+async function fetchItem(key, counted) {
   const def = GEAR_ITEMS[key];
   try {
-    const base = ROOT + 'assets/cosmetics/' + def.file, tl = new THREE.TextureLoader();
-    const [gltf, ...extra] = await Promise.all([getLoader().loadAsync(base + '.glb'), ...(def.nations || []).map((n) => tl.loadAsync(base + '_' + n + '.webp').catch((e) => { console.warn('Colourway ' + n + ' of ' + key + ' did not load.', e); return null; }))]);
+    const tier = assetTier(), base = ROOT + 'assets/cosmetics/' + (tier ? tier + '/' : '') + def.file, tl = new THREE.TextureLoader();
+    // a standard item is part of start-up: its bytes are counted on the loading bar
+    if (counted) loading.track(base, 0, tier ? 200000 : 500000);
+    const prog = counted ? (e) => loading.track(base, e.loaded, e.lengthComputable ? e.total : 0) : undefined, fin = () => { if (counted) { const q = loading.parts.get(base); loading.track(base, q.total || 1, q.total || 1); } };
+    const [gltf, ...extra] = await Promise.all([getLoader().loadAsync(base + '.glb', prog).finally(fin), ...(def.nations || []).map((n) => tl.loadAsync(base + '_' + n + '.webp').catch((e) => { console.warn('Colourway ' + n + ' of ' + key + ' did not load.', e); return null; }))]);
     const nat = {}; (def.nations || []).forEach((n, i) => { if (extra[i]) nat[n] = extra[i]; });
     const item = extract(key, def, gltf, nat);
     items.set(key, item);
@@ -153,7 +173,9 @@ function extract(key, def, gltf, nat) {
     const L = lods[lod] || (lods[lod] = {});
     L[glass ? 'glass' : extra || 'shell'] = { n, pos: P, nrm: N, uv: U, cu: CU, si, sw, idx, col: null };
   });
-  for (let i = 0; i < lods.length; i++) if (!lods[i]) lods[i] = lods[i - 1];
+  // a level the file does not hold takes the next coarser one (the small files have no near level), else the finer one
+  for (let i = lods.length - 2; i >= 0; i--) if (!lods[i]) lods[i] = lods[i + 1];
+  for (let i = 1; i < lods.length; i++) if (!lods[i]) lods[i] = lods[i - 1];
   makeMaterials(key, def, shellMat, glassMat, nat);
   if (!shellMat) console.warn('Cosmetic item ' + key + ' has no base material.');
   // vertex colours for baked crowd figures: the base colour (times the baked occlusion) under each vertex, per colourway;
@@ -184,7 +206,7 @@ function sampler(tex, raw = false, size = 256) {
   const img = tex && tex.image;
   if (!img) return () => [raw ? 1 : 0.5, 0.5, 0.5];
   const W = size, H = size, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data; c.width = c.height = 0; // (the pixels are kept, the canvas is handed back)
   const lin = (b) => (raw ? b / 255 : Math.pow(b / 255, 2.2));
   return (u, v) => { const px = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), py = Math.min(H - 1, Math.max(0, Math.floor((v - Math.floor(v)) * H))), o = (py * W + px) * 4; return [lin(d[o]), lin(d[o + 1]), lin(d[o + 2])]; };
 }

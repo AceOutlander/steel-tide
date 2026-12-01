@@ -1,6 +1,7 @@
 // Menus: title, nation select, the 3D unit showroom, settings (with key remapping), how to play, pause, notices.
 import * as THREE from 'three';
 import { gfx } from '../gfx/renderer.js';
+import { device as gfxDevice, guard as gfxGuard } from '../gfx/perf.js';
 import { audio } from '../audio/audio.js';
 import { input } from '../core/input.js';
 import { save } from '../core/save.js';
@@ -71,10 +72,11 @@ const SCREENS = {
     return `<div class="screen center"><div class="panel" style="width:46em"><h2>Settings</h2>
       <h3>Graphics</h3>
       <div class="row"><label>Fast Graphics<br><small style="color:var(--dim)">No shadows or effects, simpler water, lower resolution</small></label><button class="switch" role="switch" data-fast aria-checked="${s.fast}" aria-label="Fast Graphics"></button></div>
-      <div class="row"><label>Quality <small style="color:var(--dim)" id="q-note"></small></label><div class="seg" id="q-seg">${['auto', 'low', 'medium', 'high', 'ultra'].map((k) => `<button data-q="${k}" class="${q === k ? 'on' : ''}">${k === 'auto' ? 'Auto' : QUALITY[k].label}</button>`).join('')}</div></div>
+      <div class="row"><label>Quality <small style="color:var(--dim)" id="q-note"></small></label><div class="seg" id="q-seg">${['auto', ...(gfxDevice.mobile || q === 'mobile' ? ['mobile'] : []), 'low', 'medium', 'high', 'ultra'].map((k) => `<button data-q="${k}" class="${q === k ? 'on' : ''}">${k === 'auto' ? 'Auto' : QUALITY[k].label}</button>`).join('')}</div></div>
       ${slider('resScale', 'Render resolution', 0.5, 1.5, 0.05, s.resScale, (v) => Math.round(v * 100) + '%')}
       ${slider('fov', 'Field of view', 55, 100, 1, s.fov, (v) => v + '°')}
       ${slider('shake', 'Camera shake', 0, 1, 0.05, s.shake ?? 0.5, (v) => Math.round(v * 100) + '%')}
+      <div class="row"><label>Auto-adjust graphics<br><small style="color:var(--dim)">Lowers the graphics a step if the frame rate stays low during a battle</small></label><button class="switch" role="switch" data-toggle="autoQuality" aria-checked="${s.autoQuality !== false}" aria-label="Auto-adjust graphics"></button></div>
       <div class="row"><label>Motion blur<br><small style="color:var(--dim)">Blends each frame into the next. High and Ultra quality only</small></label><button class="switch" role="switch" data-toggle="motionBlur" aria-checked="${!!s.motionBlur}" aria-label="Motion blur"></button></div>
       <h3>Gameplay</h3>
       <div class="row"><label>Aim assistance<br><small style="color:var(--dim)">Full: guns set range and lead on the target under the reticle, and a marker shows the aim-off. Partial: range only. Off: aim by eye</small></label><div class="seg">${['full', 'partial', 'off'].map((k) => `<button data-opt="aimAssist" data-val="${k}" class="${(s.aimAssist || 'full') === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
@@ -362,7 +364,7 @@ export const menus = {
   back() { if (cur === 'pause') { app.resume(); return; } const prev = stack.pop(); if (prev) { const s = stack.slice(); this.show(prev, opts); stack = s; } else if (cur === 'nation' || cur === 'units') this.show(cur === 'units' ? 'nation' : 'title'); else this.show(app.state === 'paused' ? 'pause' : 'title'); },
   syncFast() {
     root.querySelectorAll('[data-fast]').forEach((b) => b.setAttribute('aria-checked', String(save.settings.fast)));
-    const seg = el('q-seg'), note = el('q-note'); if (seg) { seg.style.opacity = save.settings.fast ? 0.4 : 1; note.textContent = save.settings.fast ? '(Fast Graphics is on)' : save.settings.quality === 'auto' ? `(auto: ${QUALITY[gfx.qName].label})` : ''; }
+    const seg = el('q-seg'), note = el('q-note'); if (seg) { seg.style.opacity = save.settings.fast ? 0.4 : 1; note.textContent = (save.settings.fast ? '(Fast Graphics is on)' : save.settings.quality === 'auto' ? `(auto: ${QUALITY[gfx.qName].label})` : '') + (gfxGuard.level > 0 ? ' (lowered to keep the game smooth)' : ''); }
   },
   notice(text, btn, fn) { const n = el('notice'); n.innerHTML = `<span>${text}</span>${btn ? `<button class="btn small" data-act="1">${btn}</button>` : ''}<button class="btn small">OK</button>`; n.hidden = false; this._noticeFn = fn; clearTimeout(this._nt); this._nt = setTimeout(() => { n.hidden = true; }, 12000); },
   click(e) {

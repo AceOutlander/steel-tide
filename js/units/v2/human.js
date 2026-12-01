@@ -896,7 +896,7 @@ export function buildSoldier(nation, opts = {}) {
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
   SEED++; rig.S = base;
   const pendHelmet = !arms && !gear.has(helmet) && GEAR_KEYS.has(helmet), pendUniform = !gear.has('uniform.' + ukey) && GEAR_KEYS.has('uniform.' + ukey);
-  if (people.ready && (pendHelmet || pendUniform)) WAITING.add(new WeakRef(root)); // (first-person arms wait for their uniform too)
+  if (people.ready && (pendHelmet || pendUniform)) { WAITING.add(new WeakRef(root)); if (pendHelmet) gear.load(helmet); if (pendUniform) gear.load('uniform.' + ukey); } // (first-person arms wait for their uniform too; an item still queued behind others is fetched now)
   root.userData.rig2 = rig; root.userData.attach = attach; root.userData.rifle = rifle; root.userData.shadow = shadow; root.userData.uniform = opts.uniform || ukey; root.userData.helmet = opts.helmet || helmet; root.userData.acc = base.acc;
   root.userData.tris = tris; root.userData.size = 2.6;
   if (!arms) animateSoldier(root, rifle ? 'idle' : 'stand', 0, 0, 0, { snap: true });

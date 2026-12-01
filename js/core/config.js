@@ -100,7 +100,11 @@ export const REARM = {
   ship: { range: 1500, pause: 10, rate: { mg: 5, ciws: 15, deckgun: 3, heavy: 0.25, sam: 0.2 } },
 };
 
+// prCap: the most device pixels drawn per CSS pixel (under 1: that fraction of the CSS size). px: a hard limit on the
+// pixels drawn a frame, whatever the screen (Mobile only). lod: how far the near models are kept (x each unit's own
+// distance). parked: the share of a carrier's parked aircraft that is drawn. `mobile` is the floor: phones and tablets start on it (js/gfx/perf.js) and the quality guard stops at it.
 export const QUALITY = {
+  mobile: { label: 'Mobile', shadows: 0, post: false, tex: 256, aniso: 2, prCap: 0.75, px: 420000, ocean: 40, view: 6500, fog: 2.2, particles: 0.25, crew: 0.2, lod: 0.3, wakes: 3, water: 0, simpleWater: true, clouds: false, parked: 0.5 },
   fast: { label: 'Fast', shadows: 0, post: false, tex: 256, aniso: 4, prCap: 0.8, ocean: 44, view: 7500, fog: 2.0, particles: 0.35, crew: 0.3, lod: 0.45, wakes: 4, water: 0, simpleWater: true, clouds: false },
   low: { label: 'Low', shadows: 0, post: false, tex: 512, aniso: 8, prCap: 1, ocean: 80, view: 13000, fog: 1.25, particles: 0.6, crew: 0.5, lod: 0.75, wakes: 8, water: 1, simpleWater: false, clouds: true },
   medium: { label: 'Medium', shadows: 1024, post: false, tex: 1024, aniso: 16, prCap: 1.25, ocean: 112, view: 18000, fog: 1, particles: 0.85, crew: 0.8, lod: 1, wakes: 12, water: 2, simpleWater: false, clouds: true },
