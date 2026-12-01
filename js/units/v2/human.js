@@ -911,7 +911,7 @@ export function buildSoldier(nation, opts = {}) {
 const KEYS = ['hy', 'gnd', 'hx', 'hz', 'hrx', 'hry', 'hrz', 'srx', 'sry', 'srz', 'crx', 'cry', 'crz', 'nrx', 'nry', 'nrz', 'erx', 'ery', 'erz', 'ndy',
   'txL', 'tyL', 'tzL', 'knL', 'anL', 'txR', 'tyR', 'tzR', 'knR', 'anR',
   'axL', 'ayL', 'azL', 'elL', 'fwL', 'wxL', 'wzL', 'fcL', 'axR', 'ayR', 'azR', 'elR', 'fwR', 'wxR', 'wzR', 'fcR',
-  'ikL', 'ikR', 'rpx', 'rpy', 'rpz', 'rrx', 'rry', 'rrz', 'sl', 'rv', 'lhx', 'lhy', 'lhz', 'mag', 'gk', 'glx', 'gly', 'glz', 'grx', 'gry', 'grz', 'ghx', 'shd'];
+  'ikL', 'ikR', 'rpx', 'rpy', 'rpz', 'rrx', 'rry', 'rrz', 'sl', 'rv', 'lhx', 'lhy', 'lhz', 'mag', 'gk', 'glx', 'gly', 'glz', 'grx', 'gry', 'grz', 'ghx', 'shd', 'eye'];
 const DEF = { gnd: 1, tzL: 0.03, tzR: 0.03, knL: 0.04, knR: 0.04, tyL: 0.1, tyR: 0.1, axL: 0.03, axR: 0.03, azL: 0.13, azR: 0.13, elL: 0.22, elR: 0.22, fcL: 0.35, fcR: 0.35, rpx: 0.085, rpy: 0.235, rpz: -0.075, ghx: 1.57, shd: 1 };
 function newPose() { const P = {}; for (const k of KEYS) P[k] = DEF[k] || 0; return P; }
 function resetPose(P) { for (let i = 0; i < KEYS.length; i++) { const k = KEYS[i]; P[k] = DEF[k] || 0; } return P; }
@@ -938,7 +938,7 @@ function aimUpper(P, pitch, blade = 1, low = 0) {
   const pc = clamp(pitch, -1.25, 1.25);
   P.hry += -0.26 * blade; P.sry += -0.08 * blade; P.cry += -0.1 * blade; P.nry = 0.18 * blade; P.ery = 0.26 * blade;
   P.srx += -0.08 + pc * 0.2; P.crx += -0.07 + pc * 0.18; P.nrx = pc * 0.22 - 0.1; P.erx = pc * 0.26 + 0.06; P.erz = -0.13; P.nrz = -0.06; P.ndy = -0.022;
-  P.ikL = P.ikR = 1; P.rv = 1; P.rrx = pc - low; P.fcR = 1; P.fcL = 0.85;
+  P.ikL = P.ikR = 1; P.rv = 1; P.rrx = pc - low; P.fcR = 1; P.fcL = 0.85; P.eye = blade;
 }
 const RATE = { walk: 9.7, run: 10.4, jog: 10.4, crouchwalk: 8.2, patrol: 8.3 };
 const POSES = {
@@ -1044,7 +1044,7 @@ function armIK(rig, s, wrist, hq, w, poleX) {
   _qd.copy(_qa).invert().multiply(_qb); Lw.quaternion.slerp(_qd, w);
   _qd.copy(_qb).invert().multiply(hq); H.quaternion.slerp(_qd, w);
 }
-const _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hp = new THREE.Vector3();
+const _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hp = new THREE.Vector3(), EYE = new THREE.Vector3(0.031, 0.078, -0.085);   // the right eye, in the head's frame
 // A gun may bring its own way of being held (guns.js userData): handR / handL, the hands' turn in the gun's frame in place of
 // the rifle's QGR / QGL (a pistol: both palms on the sides of the grip), and thumb [x, y, z], the turn of both thumbs.
 function solve(rig, P) {
@@ -1073,6 +1073,9 @@ function solve(rig, P) {
   if (rf) {
     const ud = rf.userData; _rq.setFromEuler(_e.set(P.rrx, P.rry, P.rrz, 'YXZ')); _e.order = 'XYZ';
     _rp.set(P.rpx, P.rpy, P.rpz).applyMatrix4(M[CHEST]); _t.copy(ud.butt).applyQuaternion(_rq); _rp.sub(_t);
+    // aiming: the gun comes up until its sight line meets the aiming eye (ud.sight is where the gun wants the eye): a
+    // long gun's butt rides higher in the shoulder, whatever the height of its sights; a pistol comes up to eye level
+    if (P.eye > 0.001) { _t.copy(EYE).applyMatrix4(M[HEAD]); _w.copy(ud.sight).applyQuaternion(_rq).add(_rp); const mx = ud.pistol ? 0.1 : 0.022; _rp.y += clamp(_t.y - _w.y, -0.03, 0.11) * P.eye; _rp.x += clamp(_t.x - _w.x, -mx, mx) * P.eye; }
     if (P.sl > 0.001) { _qc.setFromRotationMatrix(M[CHEST]).multiply(QSLUNG); _t.set(0.03, 0.12, 0.185).applyMatrix4(M[CHEST]); _rp.lerp(_t, P.sl); _rq.slerp(_qc, P.sl); }
     rf.position.copy(_rp); rf.quaternion.copy(_rq); rf.visible = P.rv > 0.5;
     const mg = ud.mag, mp = ud.magPos; if (mg) { mg.visible = P.mag < 0.5; mg.position.set(mp.x + P.mgx, mp.y + P.mgy, mp.z + P.mgz); }

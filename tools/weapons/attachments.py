@@ -1,7 +1,10 @@
-# Steel Tide: the ten rifle attachments -> assets/weapons/att/<attachment id>.glb
-#   blender -b --python tools/weapons/attachments.py [-- holo acog ... --probe --preview <folder>]      (no ids: all ten)
-# Sights: holo (1x holographic), acog (1.5x prism sight), scope3 (3x telescopic). Under the barrel: vgrip, agrip, laser,
-# light. On the muzzle: fhider, supp, brake. Frame and nodes: docs/WEAPONS.md. An attachment's origin is its mounting
+# Steel Tide: the attachments -> assets/weapons/att/<file id>.glb
+#   blender -b --python tools/weapons/attachments.py [-- holo acog ... --probe --preview <folder>]      (no ids: all sixteen)
+# For the rifles: sights holo (1x holographic), acog (1.5x prism sight), scope3 (3x telescopic); under the barrel vgrip,
+# agrip, laser, light; on the muzzle fhider, supp, brake. For the pistols (and later the SMGs): sights cobra (1x open
+# sight with a tall window) and reflex (1x micro dot sight); and pistol-sized makes of four parts the rifles also take,
+# kept under their own file ids p_laser, p_light, p_supp, p_brake (the attachment ids in js/core/arsenal.js stay laser,
+# light, supp, brake: js/units/v2/guns.js takes the p_ file when the gun is a pistol). Frame and nodes: docs/WEAPONS.md. An attachment's origin is its mounting
 # point: the top of the rail under a sight's clamp, the rail face above an under-barrel part, the muzzle crown for a
 # muzzle device (whose rear collar reaches 15 mm back over the gun's thread protector). No marks, no text.
 import os, sys, math
@@ -85,6 +88,45 @@ def scope3():
     zr = 0.0988
     return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.085)}, extras=[gk.reticle((0, cy, zr), r=0.0172, mask=True)], size=0.32, at=(0, 0.03, 0))
 
+def cobra():
+    """1x open sight: a squat body on a low base, one tall rectangular window frame braced by two side plates. Chevron.
+    Everything behind the window is kept under the line from the eye to the window's lower edge."""
+    cy = 0.0325
+    add(box('base', (0.03, 0.006, 0.054), (0, 0.003, 0.002), mat='anod', bevel=0.0012))
+    add(side('body', [(-0.028, 0.006), (-0.028, 0.0125), (-0.022, 0.016), (0.014, 0.016), (0.014, 0.006)], 0.03, mat='anod', bevel=0.0018, seg=2))
+    for s in (-1, 1):
+        add(box('post', (0.0034, 0.033, 0.0075), (s * 0.0167, 0.0325, -0.0178), mat='anod', bevel=0.001))
+        add(side('brace', [(0.0145, 0.0478), (0.0205, 0.0478), (0.0205, 0.016), (-0.024, 0.0125), (-0.024, 0.016)], 0.0022, s * 0.0173, mat='anod', bevel=0.0007))
+        add(cyl('brace_screw', 0.002, s * 0.0184, s * 0.0191, (0.02, -0.0178), 'x', 6, 'steel', bevel=0), small=True)
+    add(box('sill', (0.0368, 0.0038, 0.0075), (0, 0.0171, -0.0178), mat='anod', bevel=0.0008))
+    add(box('top_bar', (0.0368, 0.0034, 0.0075), (0, 0.0478, -0.0178), mat='anod', bevel=0.001))
+    add(box('emitter', (0.007, 0.0026, 0.007), (0, 0.0168, 0.014), mat='lens', bevel=0.0006), small=True)
+    add(cyl('battery', 0.0066, 0.015, 0.0196, (0.0105, 0.004), 'x', 14, 'knurl', bevel=0.0008), small=True)
+    add(box('battery_slot', (0.0007, 0.0014, 0.009), (0.0196, 0.0105, 0.004), mat='steel', bevel=0), small=True)
+    for z in (0.008, 0.019): add(cyl('button', 0.0034, -0.0172, -0.015, (0.0108, z), 'x', 10, 'rubber', bevel=0.0007), small=True)
+    add(cyl('adjust_top', 0.0034, 0.016, 0.0172, (0, -0.004), 'y', 10, 'steel', bevel=0.0004), small=True)
+    for x, z in ((-0.0095, 0.024), (0.0095, 0.024)): add(cyl('screw', 0.0022, 0.0125, 0.0133, (x, z), 'y', 6, 'steel', bevel=0), small=True)
+    ex = [gk.reticle((0, cy, -0.0168), w=0.03, h=0.0272), glass('glass', 0.03, 0.0272, (0, cy, -0.0185))]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.14)}, extras=ex, size=0.17, at=(0, 0.024, 0))
+
+def reflex():
+    """1x micro dot sight: a low body on a flat base and a small rounded hood over the window. Dot."""
+    cy = 0.0195
+    add(box('base', (0.027, 0.005, 0.046), (0, 0.0025, 0), mat='anod', bevel=0.001))
+    add(side('body', [(-0.0225, 0.005), (-0.0225, 0.0078), (-0.0195, 0.0096), (-0.004, 0.0096), (-0.004, 0.005)], 0.027, mat='anod', bevel=0.0012, seg=2))
+    add(box('deck', (0.027, 0.0056, 0.02), (0, 0.0078, -0.013), mat='anod', bevel=0.0008))
+    hood = [(-0.0124, 0.0085), (-0.0124, 0.0245)] + gk.arc((-0.0074, 0.0245), 0.005, 180, 90, 6)[1:] + gk.arc((0.0074, 0.0245), 0.005, 90, 0, 6) + [(0.0124, 0.0085)]
+    add(extrude('hood', band(hood, 0.0024), -0.0225, -0.0085, 'xy', mat='anod', bevel=0.0007))
+    for s in (-1, 1): add(side('cheek', [(0.0085, 0.0235), (0.0085, 0.0096), (-0.002, 0.0096)], 0.002, s * 0.0124, mat='anod', bevel=0.0005), small=True)
+    add(box('emitter', (0.006, 0.002, 0.005), (0, 0.0098, 0.012), mat='lens', bevel=0.0005), small=True)
+    for s in (-1, 1): add(box('button', (0.0014, 0.0034, 0.008), (s * 0.0139, 0.0068, 0.011), mat='rubber', bevel=0.0005), small=True)
+    add(cyl('adjust_top', 0.0026, 0.0294, 0.0302, (0, -0.0155), 'y', 10, 'steel', bevel=0.0003), small=True)
+    add(cyl('adjust_side', 0.0026, 0.0134, 0.0142, (0.0072, -0.0155), 'x', 10, 'steel', bevel=0.0003), small=True)
+    for x in (-0.0085, 0.0085): add(cyl('screw', 0.002, 0.0094, 0.0101, (x, 0.004), 'y', 6, 'steel', bevel=0), small=True)
+    add(box('battery_tray', (0.0012, 0.0036, 0.016), (0.0138, 0.0052, -0.012), mat='steel', bevel=0.0004), small=True)
+    ex = [gk.reticle((0, cy, -0.0145), w=0.0224, h=0.0175), glass('glass', 0.0224, 0.0175, (0, cy, -0.0165))]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.14)}, extras=ex, size=0.13, at=(0, 0.014, 0))
+
 # ------------------------------------------------------------------ under the barrel
 def under_clamp(length, width=0.03, mat='poly'):
     add(box('base', (width, 0.01, length), (0, -0.005, 0), mat=mat, bevel=0.0015))
@@ -148,7 +190,56 @@ def brake():
     add(cyl('collar', 0.0108, 0.0, 0.0152, (0, 0), 'z', 16, 'steel', bevel=0.0008))
     return dict(tex=512, nodes={'ap_muzzle': (0, 0, -0.046)}, size=0.12, at=(0, 0, -0.015))
 
-BUILD = dict(holo=holo, acog=acog, scope3=scope3, vgrip=vgrip, agrip=agrip, laser=laser, light=light, fhider=fhider, supp=supp, brake=brake)
+# ------------------------------------------------------------------ pistol-sized parts (their own files: p_<attachment id>)
+def pistol_clamp(length, width=0.0262):
+    """a small clamp for a pistol's dust-cover rail: its top face is the mounting point"""
+    add(box('base', (width, 0.0062, length), (0, -0.0031, 0), mat='anod', bevel=0.0012))
+    add(cyl('clamp_bolt', 0.0036, -width / 2 - 0.0024, width / 2 + 0.0012, (-0.0034, 0), 'x', 10, 'steel', bevel=0.0006), small=True)
+    add(box('bolt_slot', (0.0005, 0.001, 0.0062), (-width / 2 - 0.0024, -0.0034, 0), mat='steel', bevel=0), small=True)
+
+def p_laser():
+    gk.surface('redglass', (0.16, 0.01, 0.008), 0.08, 0.0, wearcol=(0.3, 0.02, 0.02), wear=0.0, wear_metal=0.0, grain=(300, 0.0), mottle=0.9, dust=0.0, scuff=0.0)
+    cy = -0.0145
+    pistol_clamp(0.03)
+    add(box('body', (0.027, 0.0185, 0.038), (0, cy, -0.004), mat='anod', bevel=0.0034, seg=3))
+    add(lathe('bezel', [(-0.022, 0.0056), (-0.0252, 0.0056), (-0.0252, 0.0038), (-0.024, 0.0038)], 16, (0, cy), 'z', 'steel', bevel=0.0004))
+    add(cyl('window', 0.0038, -0.0242, -0.0238, (0, cy), 'z', 16, 'redglass', bevel=0))
+    for s in (-1, 1): add(box('paddle', (0.0034, 0.0085, 0.0075), (s * 0.0118, cy, 0.0185), mat='rubber', bevel=0.001), small=True)
+    add(cyl('adjust_side', 0.0024, 0.0135, 0.0146, (cy + 0.002, -0.012), 'x', 8, 'steel', bevel=0.0003), small=True)
+    add(cyl('adjust_under', 0.0024, cy - 0.0103, cy - 0.0092, (0.004, -0.012), 'y', 8, 'steel', bevel=0.0003), small=True)
+    add(cyl('battery', 0.0058, 0.015, 0.0178, (-0.0045, cy - 0.0015), 'z', 12, 'knurl', bevel=0.0006), small=True)
+    return dict(tex=512, nodes={'ap_emit': (0, cy, -0.0254)}, size=0.11, at=(0, -0.012, 0))
+
+def p_light():
+    cy = -0.0172
+    pistol_clamp(0.03)
+    add(box('body', (0.0275, 0.021, 0.034), (0, cy + 0.0012, 0.004), mat='anod', bevel=0.0034, seg=3))
+    add(lathe('head', [(-0.011, 0.0118), (-0.016, 0.0136), (-0.04, 0.0136), (-0.0445, 0.0128), (-0.0445, 0.0108), (-0.0438, 0.0108)], 20, (0, cy), 'z', 'anod', True, False, bevel=0.0005))
+    add(lathe('reflector', [(-0.0438, 0.0108), (-0.04, 0.009), (-0.036, 0.0038)], 20, (0, cy), 'z', 'mirror', False, True))
+    add(cyl('bulb', 0.002, -0.0375, -0.0358, (0, cy), 'z', 8, 'white', bevel=0), small=True)
+    add(cyl('head_band', 0.0141, -0.032, -0.024, (0, cy), 'z', 20, 'knurl', bevel=0.0005))
+    for s in (-1, 1): add(box('paddle', (0.0045, 0.0105, 0.0075), (s * 0.0122, cy + 0.001, 0.0228), mat='rubber', bevel=0.0012), small=True)
+    add(cyl('battery_cap', 0.0078, 0.0205, 0.0228, (0, cy + 0.001), 'z', 14, 'knurl', bevel=0.0006), small=True)
+    return dict(tex=512, nodes={'ap_emit': ((0, cy, -0.0446), {'lamp': 0.0106})}, size=0.13, at=(0, -0.014, -0.008))
+
+def p_supp():
+    gk.surface('can', (0.017, 0.017, 0.018), 0.6, 0.7, wearcol=(0.3, 0.3, 0.31), wear=0.35, grain=(1000, 0.18), mottle=0.9)
+    add(lathe('body', [(0.013, 0.0092), (0.013, 0.0108), (0.002, 0.0108), (0.0, 0.0138), (-0.136, 0.0138), (-0.14, 0.012), (-0.14, 0.0052), (-0.128, 0.0052)], 24, (0, 0), 'z', 'can', bevel=0.0007))
+    add(cyl('collar', 0.0114, 0.003, 0.0132, (0, 0), 'z', 24, 'knurl', bevel=0.0005))
+    for z in (-0.01, -0.126): add(cyl('band', 0.0141, z - 0.008, z, (0, 0), 'z', 24, 'knurl', bevel=0.0004))
+    return dict(tex=512, nodes={'ap_muzzle': (0, 0, -0.14)}, size=0.3, at=(0, 0, -0.064))
+
+def p_brake():
+    b = extrude('body', [(-0.0118, -0.0105), (0.0118, -0.0105), (0.0118, 0.0062), (0.0082, 0.0112), (-0.0082, 0.0112), (-0.0118, 0.0062)], -0.032, 0.0, 'xy', mat='steel', bevel=0.0014, seg=2)
+    cut(b, [box('top_port', (0.0125, 0.02, 0.0062), (0, 0.011, z), mat='steel', bevel=0) for z in (-0.0095, -0.0215)])
+    cut(b, cyl('bore', 0.006, -0.04, 0.002, (0, 0), 'z', 14, 'steel', bevel=0))
+    cut(b, [box('side_port', (0.04, 0.0052, 0.0052), (0, 0.001, z), mat='steel', bevel=0) for z in (-0.0095, -0.0215)])
+    add(b)
+    add(cyl('collar', 0.0104, 0.0, 0.0132, (0, 0), 'z', 16, 'steel', bevel=0.0007))
+    return dict(tex=512, nodes={'ap_muzzle': (0, 0, -0.032)}, size=0.1, at=(0, 0, -0.012))
+
+BUILD = dict(holo=holo, acog=acog, scope3=scope3, cobra=cobra, reflex=reflex, vgrip=vgrip, agrip=agrip, laser=laser, light=light, fhider=fhider, supp=supp, brake=brake,
+             p_laser=p_laser, p_light=p_light, p_supp=p_supp, p_brake=p_brake)
 ids = [a for a in gk.ARGS if a in BUILD] or list(BUILD)
 for i in ids:
     gk.reset(); o = BUILD[i]()

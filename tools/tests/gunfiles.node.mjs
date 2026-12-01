@@ -2,9 +2,10 @@
 //   node tools/tests/gunfiles.node.mjs            (add --table for triangles, textures and bytes per file)
 // What it checks: every file assets/weapons/index.json lists exists (and its small copy in m/), carries the detail levels
 // and the ap_* nodes its kind needs, sights have a reticle plane (mask only on magnifying ones); then buildGun() with the
-// files handed in (guns.adopt): every way to fit both rifles at every detail level, the eye on the sight's axis, the
-// reticle in front of the eye, the muzzle moved by a device, the left hand on a grip, iron sights off under an optic,
-// the pistols still on their stand-in parts, and how much of the aimed view each sight takes.
+// files handed in (guns.adopt): every way to fit the four guns at every detail level, the eye on the sight's axis (a
+// pistol's stays at arm's length), the reticle in front of the eye, the muzzle moved by a device, the left hand on a
+// grip, iron sights off under an optic, the pistols taking their own pistol-sized parts (att/p_<id>.glb) and their
+// two-handed hold, and how much of the aimed view each sight takes.
 // It does NOT draw anything: the look is checked in the game (dev.gun, dev.aim) and with tools/weapons/fitcheck.py.
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,7 +54,7 @@ const GUN_NODES = ['ap_sight', 'ap_under', 'ap_muzzle', 'ap_mag', 'ap_grip_r', '
 for (const kind of ['guns', 'att']) for (const id of list[kind]) {
   const p = join(W, kind === 'att' ? 'att' : '', id + '.glb'), pm = join(W, 'm', kind === 'att' ? 'att' : '', id + '.glb');
   if (!existsSync(p)) { ok(`${id}: the file is there`, false, p); continue; }
-  const d = D[kind][id] = describe(p), names = Object.keys(d.nodes), has = (n) => names.includes(n), a = A.ATT[id];
+  const d = D[kind][id] = describe(p), names = Object.keys(d.nodes), has = (n) => names.includes(n), a = A.ATT[id.replace(/^p_/, '')];   // (p_<id>: the pistol-sized file of an attachment)
   ok(`${id}: the arsenal knows it`, kind === 'guns' ? !!A.GUN[id] : !!a);
   if (kind === 'guns') {
     ok(`${id}: three detail levels, a magazine at each, iron sights at the two near ones`, [0, 1, 2].every((l) => has(`${id}_lod${l}`) && has(`mag_lod${l}`)) && has('irons_lod0') && has('irons_lod1'), names.join(' '));
@@ -76,10 +77,11 @@ for (const kind of ['guns', 'att']) for (const id of list[kind]) {
 ok('before a file arrives every gun is a stand-in', G.gunSource('m4a1') === 'stand-in' && !!G.buildGun('m4a1', { sight: 'holo' }, { lod: 0, fp: true }).userData.reticle);
 let bumps = 0; G.guns.onLoad(() => bumps++);
 for (const kind of ['guns', 'att']) for (const id in D[kind]) G.guns.adopt(kind, id, sceneOf(D[kind][id]));
-ok('files handed in: the version moves and holders are told', G.guns.version === bumps && bumps === list.guns.length + list.att.length && G.gunSource('m4a1') === 'file' && G.gunSource('usp45') === 'stand-in');
+ok('files handed in: the version moves and holders are told', G.guns.version === bumps && bumps === list.guns.length + list.att.length && list.guns.every((g) => G.gunSource(g) === 'file'));
 const P = (o) => o.getWorldPosition(new THREE.Vector3()), near = (a, b, e = 1e-4) => Math.abs(a - b) < e, FOV = 46, views = [];
 for (const id of list.guns) {
-  const g = A.GUN[id], d = D.guns[id], ap = (n) => new THREE.Vector3().fromArray(d.nodes[n].translation); let built = 0, bad = '';
+  const g = A.GUN[id], d = D.guns[id], ap = (n) => new THREE.Vector3().fromArray(d.nodes[n].translation), pistol = g.class === 'pistol', partOf = (a) => (pistol && D.att['p_' + a] ? 'p_' + a : a); let built = 0, bad = '';
+  const ways = (1 + g.slots.sight.length) * (1 + g.slots.under.length) * (1 + g.slots.muzzle.length) * 6;
   for (const sight of ['', ...g.slots.sight]) for (const under of ['', ...g.slots.under]) for (const muzzle of ['', ...g.slots.muzzle]) for (const lod of [0, 1, 2]) for (const fp of [false, true]) {
     try {
       const r = G.buildGun(id, { sight, under, muzzle }, { lod, fp, ret: 'red' }), u = r.userData; r.updateMatrixWorld(true); built++;
@@ -90,7 +92,9 @@ for (const id of list.guns) {
       if (hasN(/^att_/) !== (lod < 2 && !!(sight || under || muzzle))) fail('attachments at the wrong level');
       if (!near(u.eye.x, 0)) fail('eye off the centre line');
       if (!sight && u.eye.distanceTo(ap('ap_eye')) > 1e-4) fail('iron sight eye is not ap_eye');
-      if (sight) { const e = new THREE.Vector3().fromArray(D.att[sight].nodes.ap_eye.translation).add(ap('ap_sight')); if (u.eye.distanceTo(e) > 1e-4) fail('eye is not the sight\'s ap_eye'); if (u.zoom !== A.ATT[sight].zoom) fail('zoom'); }
+      if (sight) { const e = new THREE.Vector3().fromArray(D.att[sight].nodes.ap_eye.translation).add(ap('ap_sight')); if (pistol) e.z = ap('ap_eye').z; if (u.eye.distanceTo(e) > 1e-4) fail('eye is not the sight\'s ap_eye'); if (u.zoom !== A.ATT[sight].zoom) fail('zoom'); }
+      for (const a of [under, muzzle]) if (a && lod < 2 && !hasN(new RegExp('^' + partOf(a) + '_lod' + Math.min(lod, 1) + '$'))) fail('the wrong file for ' + a);
+      if (pistol !== !!(u.handR && u.handL && u.thumb) || pistol !== u.pistol) fail('the two-handed hold');
       if (fp && sight && lod < 2) { const c = new THREE.Box3().setFromObject(u.reticle).getCenter(new THREE.Vector3()); if (!u.reticle || !near(c.x, 0, 2e-4) || !near(c.y, u.eye.y, 2e-4) || c.z > u.eye.z - 0.04) fail('reticle not on the sight line in front of the eye'); if (u.reticle.material.type !== 'ShaderMaterial') fail('reticle shader'); }
       if (!fp && hasN(/^reticle$/)) fail('reticle drawn outside first person');
       const mz = ap('ap_muzzle'); if (muzzle ? !(u.muzzle.z < mz.z - 0.02 && near(u.muzzle.y, mz.y)) : u.muzzle.distanceTo(mz) > 1e-4) fail('muzzle point');
@@ -100,11 +104,13 @@ for (const id of list.guns) {
       if (fp && sight && lod === 0 && !under && !muzzle) { const b = new THREE.Box3().setFromObject(u.reticle), h = b.max.y - b.min.y, dist = u.eye.z - b.max.z; views.push([id, sight, h / (2 * dist * Math.tan((FOV / 2) * Math.PI / 180))]); }
     } catch (e) { if (!bad) bad = `${sight}|${under}|${muzzle}|lod${lod}|fp${+fp}: ${e.message}`; }
   }
-  ok(`${id}: ${built} ways to build it (every fit, level, first and third person) come out right`, built === 480 && !bad, bad);
+  ok(`${id}: ${built} ways to build it (every fit, level, first and third person) come out right`, built === ways && !bad, bad);
 }
-for (const [id, sight, f] of views) { const one = A.ATT[sight].zoom === 1; ok(`${id} + ${sight}: the ${one ? 'window' : 'lens'} takes ${(f * 100).toFixed(0)}% of the aimed view's height`, one ? f > 0.2 && f < 0.36 : f > 0.3 && f < 0.6); }
+// (a pistol's sight is at arm's length: its window is small in the view, and that is right)
+for (const [id, sight, f] of views) { const one = A.ATT[sight].zoom === 1, far = A.GUN[id].class === 'pistol'; ok(`${id} + ${sight}: the ${one ? 'window' : 'lens'} takes ${(f * 100).toFixed(0)}% of the aimed view's height`, far ? f > 0.04 && f < 0.15 : one ? f > 0.2 && f < 0.36 : f > 0.3 && f < 0.6); }
 { const r = G.buildGun('usp45', { sight: 'reflex', under: 'laser', muzzle: 'supp' }, { lod: 0, fp: true }), names = []; r.traverse((o) => names.push(o.name));
-  ok('the pistols keep their stand-in parts (their files come in the next run)', !names.some((n) => /^att_/.test(n)) && !!r.userData.reticle && !!r.userData.beam, names.join(' ')); }
+  const m = []; G.buildGun('m4a1', { under: 'laser', muzzle: 'supp' }, { lod: 0 }).traverse((o) => m.push(o.name));
+  ok('a pistol takes the pistol-sized files of the parts a rifle also takes', ['att_reflex', 'reflex_lod0', 'att_laser', 'p_laser_lod0', 'att_supp', 'p_supp_lod0'].every((n) => names.includes(n)) && !names.includes('laser_lod0') && m.includes('laser_lod0') && m.includes('supp_lod0') && !m.includes('p_laser_lod0') && !!r.userData.reticle && !!r.userData.beam, names.join(' ')); }
 
 { const badScene = sceneOf(D.att.vgrip); badScene.traverse((o) => { if (o.isMesh) Object.defineProperty(o, 'geometry', { get() { throw new Error('made to fail'); } }); }); G.guns.adopt('att', 'vgrip', badScene);
   const warn = console.warn; let said = 0, r = null, threw = ''; console.warn = () => said++; try { r = G.buildGun('m4a1', { under: 'vgrip' }, { lod: 0 }); } catch (e) { threw = e.message; } console.warn = warn;
