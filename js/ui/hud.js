@@ -115,7 +115,8 @@ export const hud = {
     u.hitFlash = Math.max(0, (u.hitFlash || 0) - dt * 1.5); E.vig.style.opacity = Math.min(0.8, u.hitFlash + (u.hp < u.maxHp * 0.25 ? 0.25 : 0));
     E.black.style.opacity = jet && u.alive ? clamp((u.gSmooth - 6.5) / 3, 0, 0.92) : 0;
     this.rankBar(dt);
-    E.prompt.hidden = !player.prompt; if (player.prompt && E.prompt._t !== player.prompt) { E.prompt.innerHTML = player.prompt; E.prompt._t = player.prompt; }
+    // (on touch the prompt names the on-screen buttons instead of keys: js/ui/touch.js sets promptFilter)
+    E.prompt.hidden = !player.prompt; if (player.prompt && (E.prompt._t !== player.prompt || E.prompt._m !== input.mode)) { E.prompt.innerHTML = this.promptFilter ? this.promptFilter(player.prompt) : player.prompt; E.prompt._t = player.prompt; E.prompt._m = input.mode; }
     if (input.tap('radarIn')) this.radarZoom(veh, -1); else if (input.tap('radarOut')) this.radarZoom(veh, 1);
     this.pal();
     { const open = input.on('map'); if (E.map.hidden === open) { E.map.hidden = !open; racc = 1; } }
@@ -184,7 +185,7 @@ export const hud = {
         for (const th of [50, 25]) if (pct <= th && c.alive && (c._alerted || 100) > th) { c._alerted = th; world.say(mine ? `Our carrier ${c.name} is down to ${th}%` : `Enemy carrier ${c.name} is down to ${th}%`, mine ? 'bad' : 'good'); if (mine) audio.play('warning'); }
       }
       const flash = c && c._hudFlash > world.t ? ' flash' : '', low = pct <= 25 ? ' low' : pct <= 50 ? ' mid' : '';
-      return `<div class="side ${mine ? 'me' : 'en'}"><b class="nm" style="color:${NATIONS[n].color}">${NATIONS[n].name.toUpperCase()}${mine ? ' (YOU)' : ''}</b><span class="kl">${ICON.kill}${world.kills[n]} KILLS</span><span class="cvl${flash}${low}">${ICON.carrier}CARRIER ${pct}%<i><u style="width:${pct}%;background:${NATIONS[n].color}"></u></i></span></div>`;
+      return `<div class="side ${mine ? 'me' : 'en'}"><b class="nm" style="color:${NATIONS[n].color}">${NATIONS[n].name.toUpperCase()}${mine ? ' (YOU)' : ''}</b><span class="kl">${ICON.kill}${world.kills[n]}<span class="w"> KILLS</span></span><span class="cvl${flash}${low}">${ICON.carrier}<span class="w">CARRIER </span>${pct}%<i><u style="width:${pct}%;background:${NATIONS[n].color}"></u></i></span></div>`;
     };
     const sh = side(me, true) + '<div class="goal">SINK THE ENEMY CARRIER</div>' + side(en, false); if (E.score._h !== sh) { E.score.innerHTML = sh; E.score._h = sh; }
     racc += step; if (racc > 0.18) { racc = 0; this.radar(veh); if (!E.map.hidden) this.bigMap(veh); }
@@ -323,9 +324,15 @@ export const hud = {
     if (Math.floor(performance.now() / 180) % 2) { c.fillStyle = P.foe; for (const m of world.missiles || []) { if (m.nation === u.nation) continue; const [x, y] = tx(m.pos.x, m.pos.z); c.beginPath(); c.arc(x, y, m.target === u ? 3.4 : 2.2, 0, 7); c.fill(); } } // incoming missiles flash
     this.blip(c, { isPlayer: true }, R, R, 1, '#fff', 0);
     c.restore(); c.strokeStyle = 'rgba(160,200,230,.5)'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R - 2, 0, 7); c.stroke();
-    const lbl = `RADAR ${range / 1000} KM   - / + ZOOM`; if (E.rlbl._t !== lbl) { E.rlbl.textContent = lbl; E.rlbl._t = lbl; }
+    const lbl = input.mode === 'touch' ? `RADAR ${range / 1000} KM · TAP` : `RADAR ${range / 1000} KM   - / + ZOOM`; if (E.rlbl._t !== lbl) { E.rlbl.textContent = lbl; E.rlbl._t = lbl; }
     const st = save.stats, showLeg = !!save.settings.radarLegend || (st.battlesWon + st.battlesLost) < 3;
     if (E.rleg.hidden === showLeg) { E.rleg.hidden = !showLeg; if (showLeg) E.rleg.innerHTML = '<span><b style="color:#fff">▲</b> you</span><span><b style="color:var(--ally)">■</b> your side</span><span><b style="color:var(--foe)">■</b> enemy</span><span>▮ ship</span><span>◆ submarine</span><span>✈ plane</span><span>✕ helicopter</span><span>? lost contact</span>'; }
+  },
+  // touch: a tap on the radar steps through the four ranges and round again
+  radarTap() {
+    const p = player.unit; if (!p) return; const u = p.kind === 'soldier' && p.aboard ? p.aboard : p;
+    const zk = u.kind === 'ship' && u.type === 'patrol' ? 'patrol' : u.kind, cur = save.settings.radarZoom[zk] ?? (u.kind === 'soldier' ? 0 : u.kind === 'jet' ? 3 : zk === 'patrol' ? 1 : 2);
+    this.radarZoom(u, cur >= 3 ? -3 : 1);
   },
   radarZoom(u, step) {
     const zk = u.kind === 'ship' && u.type === 'patrol' ? 'patrol' : u.kind, cur = save.settings.radarZoom[zk] ?? (u.kind === 'soldier' ? 0 : u.kind === 'jet' ? 3 : zk === 'patrol' ? 1 : 2);
@@ -358,10 +365,10 @@ export const hud = {
       <div class="stat"><span>Your kills this battle</span><span>${world.playerKills || 0}</span></div>
       <div class="stat"><span>Our ships / aircraft</span><span>${count(me, (x) => x.kind === 'ship' || x.kind === 'sub')} / ${count(me, (x) => x.isAir)}</span></div>
       <div class="stat"><span>Enemy contacts held</span><span>${world.units.filter((x) => x.alive && x.nation === en && x.seen).length}</span></div>
-      <h3 style="margin-top:1.2em">Service record</h3>
+      <div class="sbmore"><h3 style="margin-top:1.2em">Service record</h3>
       <div class="stat"><span>Ships sunk</span><span>${st.sinkings}</span></div><div class="stat"><span>Aircraft shot down</span><span>${st.aircraft}</span></div>
-      <div class="stat"><span>Battles won / lost</span><span>${st.battlesWon} / ${st.battlesLost}</span></div>
-      <p style="color:var(--dim);font-size:.8em;margin-top:1.4em">Hold Tab to keep this open. White marker: you. Hull shapes: ships (carriers boxed, a Super Destroyer outlined). Diamonds: submarines. Planes: aircraft. X: helicopters.</p>`;
+      <div class="stat"><span>Battles won / lost</span><span>${st.battlesWon} / ${st.battlesLost}</span></div></div>
+      <p class="sbhelp" style="color:var(--dim);font-size:.8em;margin-top:1.4em">${input.mode === 'touch' ? 'Tap SCORE again to close.' : 'Hold Tab to keep this open.'} White marker: you. Hull shapes: ships (carriers boxed, a Super Destroyer outlined). Diamonds: submarines. Planes: aircraft. X: helicopters.</p>`;
   },
 };
 function hdgOf(yaw) { return String(Math.round(((((-yaw * 180) / Math.PI) % 360) + 360) % 360)).padStart(3, '0'); }

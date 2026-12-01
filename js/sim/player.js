@@ -40,7 +40,9 @@ export const player = {
   // ------------------------------------------------------------------------------------------------------------------------
   update(dt) {
     const u = this.unit; if (!u) return;
-    const s = save.settings, sens = 0.0021 * s.sens * (1 - this.zoom * 0.7);
+    const s = save.settings, zk = 1 - this.zoom * 0.7, sens = 0.0021 * s.sens * zk;
+    // look: the mouse (counts times its sensitivity) plus what the touch layer adds, which is already an angle (drag, gyro, aim assist)
+    const lx = input.mx * sens + input.tx * zk, ly = (input.my * sens + input.ty * zk) * (s.invertY ? -1 : 1);
     this.prompt = ''; this.showBomb = false; this.lockDef = null;
     if (!u.alive) return;
     if (u.kind === 'soldier' && u.inside) this.mode = 'first';
@@ -48,9 +50,9 @@ export const player = {
     this.zoom = damp(this.zoom, input.rmb ? 1 : 0, 10, dt);
     const heli = u.kind === 'heli' && u.state === 'fly';
     if (u.kind === 'jet' && u.state === 'fly') {
-      if (input.mx || input.my) { this.lookIdle = 2.5; this.lookYaw = clamp(this.lookYaw - input.mx * sens, -2.7, 2.7); this.lookPitch = clamp(this.lookPitch - input.my * sens * (s.invertY ? -1 : 1), -1.2, 1.2); }
+      if (lx || ly) { this.lookIdle = 2.5; this.lookYaw = clamp(this.lookYaw - lx, -2.7, 2.7); this.lookPitch = clamp(this.lookPitch - ly, -1.2, 1.2); }
       else if ((this.lookIdle -= dt) <= 0) { this.lookYaw = damp(this.lookYaw, 0, 3.5, dt); this.lookPitch = damp(this.lookPitch, 0, 3.5, dt); }
-    } else if (!heli) { this.yaw = wrapPi(this.yaw - input.mx * sens); this.pitch = clamp(this.pitch - input.my * sens * (s.invertY ? -1 : 1), -1.45, 1.45); }
+    } else if (!heli) { this.yaw = wrapPi(this.yaw - lx); this.pitch = clamp(this.pitch - ly, -1.45, 1.45); }
     // weapon selection: number keys and the wheel
     const keys = u.kind === 'jet' || u.kind === 'heli' ? u.def.weapons : u.kind === 'sub' ? (u.tubes ? ['torpedo'] : []) : u.kind === 'soldier' ? ['rifle'] : u.weaponKeys();
     for (let i = 0; i < 4; i++) if (input.tap('weapon' + (i + 1)) && keys[i]) { u.selKey = keys[i]; audio.play('click'); }
@@ -133,7 +135,8 @@ export const player = {
   jet(u, dt) {
     const c = u.ctl, s = save.settings, F = FEEL[u.type] || FEEL.fighter;
     c.throttle = clamp(c.throttle + input.axis('jetThrottleDown', 'jetThrottleUp') * dt * 0.7, 0, 1);
-    c.ab = u.type === 'fighter' && input.on('jetThrottleUp') && c.throttle >= 0.995; // keep holding past 100%
+    if (input.thr !== null) c.throttle = input.thr; // the touch throttle slider sets it outright while it is being moved
+    c.ab = u.type === 'fighter' && (input.on('jetThrottleUp') || input.ab) && c.throttle >= 0.995; // keep holding past 100% (touch: the slider left at the top)
     if (input.tap('gear') && u.state === 'fly') { u.gearDown = !u.gearDown; world.say(u.gearDown ? 'Gear down' : 'Gear up', 'info'); }
     if (input.tap('flares')) weapons.dropFlares(u);
     if (input.tap('cloak') && u.def.cloak) { u.toggleCloak(); world.say(u.cloaked ? 'Cloak on' : u.cloakCd > 0 ? 'Cloak recharging' : 'Cloak off', 'info'); }
@@ -179,11 +182,15 @@ export const player = {
   // ---- helicopters -----------------------------------------------------------------------------------------------------------
   heli(u, dt) {
     const c = u.ctl, s = save.settings;
-    c.collective = input.axis('throttleDown', 'throttleUp');
+    const touch = input.mode === 'touch'; // the joystick is then the tilt, so it must not also work the collective or the pedals
+    c.collective = clamp((touch ? input.held('throttleUp') - input.held('throttleDown') : input.axis('throttleDown', 'throttleUp')) + input.coll, -1, 1); // (the touch collective slider stays where it is put)
     if (u.state === 'fly') {
       const k = 0.0032 * s.sens; this.stick.x = clamp(this.stick.x + input.mx * k, -1, 1); this.stick.y = clamp(this.stick.y + input.my * k * (s.invertY ? -1 : 1), -1, 1);
       if (input.key('Space')) { this.stick.x = damp(this.stick.x, 0, 8, dt); this.stick.y = damp(this.stick.y, 0, 8, dt); }
-      c.pitch = -this.stick.y; c.roll = this.stick.x; c.yaw = input.axis('right', 'left');
+      // touch: the joystick is the tilt (let go and it levels out), and dragging on the right turns the nose
+      if (touch) { this.stick.x = damp(this.stick.x, input.stickOn ? input.sx : 0, input.stickOn ? 12 : 6, dt); this.stick.y = damp(this.stick.y, input.stickOn ? -input.sy : 0, input.stickOn ? 12 : 6, dt); }
+      this.tyaw = touch && dt > 0 ? damp(this.tyaw || 0, clamp(-input.tx / dt / 1.6, -1, 1), 14, dt) : 0;
+      c.pitch = -this.stick.y; c.roll = this.stick.x; c.yaw = clamp((touch ? input.held('left') - input.held('right') : input.axis('right', 'left')) + this.tyaw, -1, 1);
       this.yaw = u.yaw; this.pitch = -0.08;
     } else { this.stick.x = this.stick.y = 0; c.pitch = c.roll = c.yaw = 0; u.spool = c.collective > 0 || u.spool; this.prompt = u.service ? serviceText(u) + '  (lifting off stops it)' : u.rpm < 0.9 ? 'Hold <kbd>W</kbd> to spin up and lift off' : ''; if (u.pilot) { this.prompt += (this.prompt ? '  ' : '') + '<kbd>E</kbd> Get out'; if (input.tap('use')) { this.leaveHeli(u); return; } } }
     if (input.tap('flares')) weapons.dropFlares(u);

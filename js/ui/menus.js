@@ -17,6 +17,7 @@ import { rankBadgeUrl } from './insignia.js';
 import { applyEmblem } from '../gfx/emblem.js';
 import { battle } from '../world/battle.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
+import { touch } from './touch.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -53,7 +54,7 @@ const SCREENS = {
       ${store.enabled ? `<div class="storerow"><button class="btn small" data-go="store">Get Credits</button><button class="btn small" data-go="account">${store.signedIn ? 'Account' : 'Sign in'}</button></div>` : '<div class="soon">Store coming soon</div>'}
       ${fastRow()}
       <a class="homelink" href="/">← Back to HunterAceDev</a>
-    </div><div class="ver">${VERSION} · PC · keyboard &amp; mouse</div></div>`,
+    </div><div class="ver">${VERSION} · PC and phone</div></div>`,
   nation: () => `<div class="screen center"><div><div class="topbar" style="position:static;margin-bottom:1.5em"><h1>Choose your nation</h1><button class="btn small" data-back>Back</button></div>
       <div class="nations">${['aethia', 'extro'].map((n) => `<button class="nation-card" data-nation="${n}">${insignia(n)}<h3 style="color:${NATIONS[n].color}">${NATIONS[n].name}</h3><p>${NATIONS[n].blurb}</p></button>`).join('')}</div>
       <p style="color:var(--dim);margin-top:1.4em;text-align:center">Both nations field the same unit types with identical performance. Only the look and the names differ.</p></div></div>`,
@@ -80,6 +81,7 @@ const SCREENS = {
       <div class="row"><label>Difficulty<br><small style="color:var(--dim)">How accurately and how quickly the other side shoots</small></label><div class="seg">${['easy', 'normal', 'hard'].map((k) => `<button data-opt="difficulty" data-val="${k}" class="${(s.difficulty || 'normal') === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
       <div class="row"><label>Colour-blind colours<br><small style="color:var(--dim)">Blue for your side and orange for the enemy, instead of green and red</small></label><button class="switch" role="switch" data-toggle="colorblind" aria-checked="${!!s.colorblind}" aria-label="Colour-blind colours"></button></div>
       <div class="row"><label>Radar legend<br><small style="color:var(--dim)">Always show what the radar shapes mean (it shows by itself for your first three battles)</small></label><button class="switch" role="switch" data-toggle="radarLegend" aria-checked="${!!s.radarLegend}" aria-label="Radar legend"></button></div>
+      ${touchSettings()}
       <h3>Controls</h3>
       ${slider('sens', 'Mouse sensitivity', 0.3, 3, 0.05, s.sens, (v) => Number(v).toFixed(2))}
       <div class="row"><label>Invert Y</label><button class="switch" role="switch" data-toggle="invertY" aria-checked="${s.invertY}" aria-label="Invert Y"></button></div>
@@ -87,11 +89,14 @@ const SCREENS = {
       <h3>Sound</h3>
       ${slider('sfx', 'Effects volume', 0, 1, 0.05, s.sfx, (v) => Math.round(v * 100) + '%')}
       ${slider('music', 'Music volume', 0, 1, 0.05, s.music, (v) => Math.round(v * 100) + '%')}
-      <h3>Keys <small style="color:var(--dim);text-transform:none;letter-spacing:0">click a key, then press the new one</small></h3>
-      <div class="keys">${Object.keys(KEY_LABELS).map((a) => `<span>${KEY_LABELS[a]}</span><button class="kb" data-key="${a}">${save.keysFor(a).map(keyName).join(' / ')}</button>`).join('')}</div>
-      <div class="actions"><button class="btn small" data-resetkeys>Reset keys</button><button class="btn primary" data-back>Done</button></div></div></div>`;
+      ${noKeys() ? '' : `<h3>Keys <small style="color:var(--dim);text-transform:none;letter-spacing:0">click a key, then press the new one</small></h3>
+      <div class="keys">${Object.keys(KEY_LABELS).map((a) => `<span>${KEY_LABELS[a]}</span><button class="kb" data-key="${a}">${save.keysFor(a).map(keyName).join(' / ')}</button>`).join('')}</div>`}
+      <div class="actions">${noKeys() ? '' : '<button class="btn small" data-resetkeys>Reset keys</button>'}<button class="btn primary" data-back>Done</button></div></div></div>`;
   },
-  howto: () => `<div class="screen center"><div class="panel"><h2>How to Play</h2><div class="howto">
+  // Customize controls: the touch layer itself goes into its editing mode under this small panel (js/ui/touch.js)
+  customize: () => touch.customizeHtml(),
+  // How to Play: the touch controls on a touch device, keyboard and mouse on a PC, with a switch between the two
+  howto: () => (howtoMode() === 'touch' ? howtoTouch() : `<div class="screen center"><div class="panel"><h2>How to Play</h2>${howtoSwitch()}<div class="howto">
       <div><h3>The battle</h3><p>Two fleets meet in one sea. <b>Sink the enemy carrier to win</b>; lose yours and the battle is lost. Your side's ships, aircraft, submarines and marines fight alongside you the whole time.</p><p>If your unit is destroyed you pick a new one and go straight back in.</p>
         <h3>Everywhere</h3><p><b>Mouse</b> look and aim · <b>Left click</b> fire · <b>Right click</b> zoom · <b>Wheel / 1-4</b> weapons</p><p><b>E</b> get in or out, take a gun · <b>V</b> camera · <b>Tab</b> score and map · <b>Esc</b> pause</p>
         <h3>Ships</h3><p><b>W / S</b> throttle (it stays where you set it) · <b>A / D</b> rudder. Ships gather way slowly and turn wide: plan ahead.</p><p>Aim with the mouse and the turrets follow. AA guns and SAM launchers are worked by the crew.</p><p><b>Battlecruiser and Super Destroyer:</b> <b>U</b> boards the docked submarine and launches it; your crew keeps fighting the ship. In the submarine, <b>B</b> takes you back to the ship and the sub's own crew brings it home to dock.</p><p><b>Super Destroyer</b> (unlocked with Credits): twelve heavy turrets, and its SAM launchers and AA guns can be picked with <b>2</b> and <b>3</b> and fired by hand. It has a helipad, decks a marine can walk through, and a dock under the waterline: the submarine leaves and returns through doors in the stern, about 9 m down.</p></div>
@@ -101,7 +106,7 @@ const SCREENS = {
         <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: drop flares (<b>X</b>), turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier (gear down, onto the strip from astern); the deck crew rearm, refuel and repair in 20 to 40 s, then taxi to the catapult. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> the four tubes reload from 12 torpedoes carried aboard; when those are gone, dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p></div>
-    </div><div class="actions"><button class="btn" data-go="pay">Pay: how Credits are earned</button><button class="btn primary" data-back>Back</button></div></div></div>`,
+    </div><div class="actions"><button class="btn" data-go="pay">Pay: how Credits are earned</button><button class="btn primary" data-back>Back</button></div></div></div>`),
   pay: () => `<div class="screen center"><div class="panel" style="width:40em"><h2>Pay</h2>
       <p style="color:var(--dim);line-height:1.5">Credits (${CREDIT}) are earned in battle and spent on looks in the Hangar. Only your own kills pay; an assist pays half.</p>
       <table class="paytable"><tr><th>Destroyed</th><th>Pays</th></tr>${PAY_TABLE.map((r) => `<tr><td>${r[0]}</td><td>${fmtCredits(r[1])}</td></tr>`).join('')}
@@ -171,7 +176,7 @@ const SCREENS = {
       <h3>Rank XP</h3>
       ${xrow('Kills and assists', x.kills)}${xrow('Participation', x.participation)}${xrow('Win bonus', x.win)}
       <div class="stat total"><span>This battle${x.mult > 1 ? ` <em>includes +${Math.round((x.mult - 1) * 100)}% XP</em>` : ''}</span><span>+${fmtXp(x.total)} XP</span></div>
-      <div class="xpanim" id="xpanim" title="Click to skip">${badge(p0.rank.n, 3.6)}<div><b id="xa-name">${p0.rank.name}</b><i><u id="xa-fill" style="width:${(p0.frac * 100).toFixed(1)}%"></u></i><span id="xa-text">${xpLine(p0, x.from)}</span></div></div>
+      <div class="xpanim" id="xpanim">${badge(p0.rank.n, 3.6)}<div><b id="xa-name">${p0.rank.name}</b><i><u id="xa-fill" style="width:${(p0.frac * 100).toFixed(1)}%"></u></i><span id="xa-text">${xpLine(p0, x.from)}</span></div></div>
       <div class="prows">${ups}</div>
       <div class="actions"><button class="btn primary" data-continue>Next battle</button></div></div></div>`;
   },
@@ -179,6 +184,37 @@ const SCREENS = {
       <div class="menu" style="width:100%;margin:0"><button class="btn primary" data-resume>Resume</button><button class="btn" data-change>Change unit</button><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="howto">How to Play</button><button class="btn" data-menu>Main menu</button></div>
       <div style="margin-top:1em;text-align:left">${fastRow().replace('width:24em', '')}</div></div></div>`,
 };
+
+// ---- touch: the Settings section, and How to Play written for thumbs ----
+const sw = (attr, on, label) => `<button class="switch" role="switch" ${attr} aria-checked="${!!on}" aria-label="${label}"></button>`;
+const dimNote = (t) => `<br><small style="color:var(--dim)">${t}</small>`;
+// a phone or tablet with no keyboard seen has no use for the key list
+const noKeys = () => document.documentElement.classList.contains('mobile') && !input.sawKey;
+const touchSettings = () => {
+  if (!touch.supported) return ''; const o = touch.opts, na = '<span class="val" style="min-width:0">Not available on this device</span>';
+  return `<h3>Touch controls</h3>
+      <div class="row"><label>Touch look sensitivity</label><span><input type="range" data-tset="sens" min="0.4" max="2.5" step="0.05" value="${o.sens}"> <span class="val" id="v-tsens">${Number(o.sens).toFixed(2)}</span></span></div>
+      <div class="row"><label>Gyro aiming${dimNote('Tilt the phone to fine-tune your aim')}</label>${touch.gyroOk ? sw('data-gyro', o.gyro, 'Gyro aiming') : na}</div>
+      <div class="row"><label>Aim assist on touch${dimNote('Slows the view near a target and pulls slightly toward it. Touch only, never the mouse')}</label>${sw('data-topt="assist"', o.assist, 'Aim assist on touch')}</div>
+      <div class="row"><label>Vibration${dimNote('On hits and while firing')}</label>${touch.hapticsOk ? sw('data-topt="haptics"', o.haptics, 'Vibration') : na}</div>
+      <div class="row"><label>Button layout${dimNote('Move, resize and fade the on-screen buttons')}</label><button class="btn small" data-go="customize">Customize controls</button></div>
+      <p class="hmsg" id="t-msg" style="min-height:0"></p>`;
+};
+let howtoPick = '';
+const howtoMode = () => howtoPick || (input.mode === 'touch' ? 'touch' : 'keys');
+const howtoSwitch = () => `<div class="seg" style="margin:-.2em 0 .6em">${[['touch', 'Touch'], ['keys', 'Keyboard and mouse']].map((k) => `<button data-howto="${k[0]}" class="${howtoMode() === k[0] ? 'on' : ''}">${k[1]}</button>`).join('')}</div>`;
+const howtoTouch = () => `<div class="screen center"><div class="panel"><h2>How to Play</h2>${howtoSwitch()}<div class="howto">
+      <div><h3>The battle</h3><p>Two fleets meet in one sea. <b>Sink the enemy carrier to win</b>; lose yours and the battle is lost. Your side's ships, aircraft, submarines and marines fight alongside you the whole time.</p><p>If your unit is destroyed you pick a new one and go straight back in.</p>
+        <h3>Everywhere</h3><p><b>Left thumb:</b> the joystick appears where your thumb lands, anywhere on the left side. <b>Right thumb:</b> drag anywhere on the right side to look and aim.</p><p><b>FIRE</b> shoots; keep your thumb on it and drag to aim while firing · <b>AIM</b> zooms (tap again to zoom out) · <b>WEAPON</b> changes weapon · <b>VIEW</b> changes camera · <b>SCORE</b> opens the score and map · the pause button is at the top · tap the <b>radar</b> to change its range.</p><p>A button such as <b>USE</b> appears when there is something to get into, take or board. Every button can be moved, resized or faded: Settings, Customize controls.</p>
+        <h3>Ships</h3><p>Joystick <b>left / right</b> is the rudder. Push it firmly <b>up / down</b>, or hold <b>AHEAD / ASTERN</b>, to change the throttle: it stays where you set it. Ships gather way slowly and turn wide: plan ahead.</p><p>Aim by dragging and the turrets follow. The numbered buttons pick a turret group. AA guns and SAM launchers are worked by the crew.</p><p><b>Battlecruiser and Super Destroyer:</b> <b>SUB</b> boards the docked submarine and launches it; your crew keeps fighting the ship. In the submarine, <b>SHIP</b> takes you back and the sub's own crew brings it home to dock.</p></div>
+      <div><h3>Submarines</h3><p>Steer like a ship. Hold <b>DIVE</b> or <b>SURFACE</b> to change depth · <b>SCOPE</b> raises the periscope (works at periscope depth, about 13 m) · <b>PING</b> is the active sonar: it shows contacts but gives your position away.</p><p>Attack sub: <b>TORPEDO</b> fires along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or tap <b>DOCK</b>.</p>
+        <h3>Planes</h3><p>On the catapult push the <b>throttle slider</b> (right edge) to the top to launch. The joystick flies the plane: <b>up</b> nose down · <b>down</b> nose up · <b>left / right</b> bank and turn (let go and the wings level). On the fighter, leave the slider in the <b>AB</b> zone at the top for afterburner. Dragging on the right only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going.</p><p><b>GEAR</b> · <b>FLARES</b> · <b>LOCK</b> takes the next guided missile: hold the target near the nose until it says LOCKED, then FIRE. Hard turns bleed speed. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>CLOAK</b> (time limited). The yellow ring shows where bombs will fall.</p>
+        <h3>Helicopters</h3><p>The <b>collective slider</b> (right edge): above the middle climbs, below descends, the middle holds your height. The joystick tilts the helicopter and it levels out when you let go. Drag on the right to turn the nose. <b>FLARES</b> · <b>WEAPON</b>.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p></div>
+      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
+        <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: tap <b>FLARES</b>, turn hard across the missile, or get low.</p>
+        <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier; the deck crew rearm, refuel and repair in 20 to 40 s, then tap <b>TAXI</b>. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p>
+        <h3>Options</h3><p>Settings has touch sensitivity, gyro aiming (tilt the phone to fine-tune your aim), aim assist and vibration. A keyboard and mouse work at the same time as the touch controls.</p></div>
+    </div><div class="actions"><button class="btn" data-go="pay">Pay: how Credits are earned</button><button class="btn primary" data-back>Back</button></div></div></div>`;
 
 // ---- store and account screens ----
 const st = { msg: '', email: '', sent: false, del: false, fresh: false };
@@ -226,7 +262,7 @@ function hangarInfo() {
     ${it.pair && !own ? `<p>Comes with: ${ITEM[it.pair].name} (${ITEM[it.pair].kind}).</p>` : ''}
     <div class="stat"><span>Price</span><span>${cosmetics.priceText(it)}</span></div><div class="stat"><span>Status</span><span>${eq ? 'Equipped' : own ? 'Owned' : na ? 'Not owned' : 'Preview only'}</span></div><div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>
     <p class="hmsg">${hg.msg || (it.kind === 'emblem' ? (own ? 'Worn where the nation insignia is painted: hull, turrets, wings and fin. Only your own units wear it.' : 'You are looking at it on your unit. Looks only.') : na ? `${ONLY_AIR}: the ${UNITS[hg.unit].label} cannot wear it, so it is shown as it is.` : own ? '' : 'You are trying it on. Looks only: nothing here changes how a unit performs.')}</p>
-    <div class="hact">${act}</div><p class="hnote">Drag to turn, wheel to zoom. Equipped looks are saved for ${NATIONS[hg.nation].name}.</p>`;
+    <div class="hact">${act}</div><p class="hnote">${input.mode === 'touch' ? 'Drag to turn, pinch to zoom' : 'Drag to turn, wheel to zoom'}. Equipped looks are saved for ${NATIONS[hg.nation].name}.</p>`;
 }
 
 function unitInfo() {
@@ -283,9 +319,15 @@ export const menus = {
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
     store.onChange = () => { if (cur === 'title' || cur === 'units' || cur === 'hangar' || cur === 'ranks') this.refresh(); };
     root.addEventListener('click', (e) => { if (cur === 'results' && xa.on) xpAnimStop(true); this.click(e); }); // any click finishes the XP bar
-    root.addEventListener('pointerdown', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') { hg.drag = true; hg.px = e.clientX; e.target.setPointerCapture(e.pointerId); } });
-    root.addEventListener('pointermove', (e) => { if (hg.drag && show.pivot) { show.pivot.rotation.y += (e.clientX - hg.px) * 0.01; hg.px = e.clientX; } });
-    root.addEventListener('pointerup', () => { hg.drag = false; }); root.addEventListener('pointercancel', () => { hg.drag = false; });
+    const pts = new Map(), spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+    root.addEventListener('pointerdown', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); hg.drag = true; hg.px = e.clientX; if (pts.size === 2) hg.pinch = spread(); try { e.target.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } } });
+    root.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (p) { p.x = e.clientX; p.y = e.clientY; }
+      if (pts.size === 2 && hg.pinch) { const d = spread(); hg.zoom = clamp(hg.zoom * hg.pinch / d, 0.35, 1.6); hg.pinch = d; }   // fingers apart: closer
+      else if (hg.drag && show.pivot) { show.pivot.rotation.y += (e.clientX - hg.px) * 0.01; hg.px = e.clientX; }
+    });
+    const lift = (e) => { pts.delete(e.pointerId); hg.pinch = 0; hg.drag = pts.size > 0; if (hg.drag) hg.px = [...pts.values()][0].x; };
+    root.addEventListener('pointerup', lift); root.addEventListener('pointercancel', lift);
     root.addEventListener('wheel', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') hg.zoom = clamp(hg.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.6); }, { passive: true });
     root.addEventListener('change', (e) => { if (e.target.dataset.hunit !== undefined) { hg.unit = e.target.value; this.refresh(); } });
     root.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); if (b && b !== this._hov) { this._hov = b; audio.play('hover'); } else if (!b) this._hov = null; }); root.addEventListener('input', (e) => this.inputEv(e));
@@ -293,12 +335,14 @@ export const menus = {
     nation = save.data.last.nation; unit = save.data.last.unit;
   },
   show(name, o = {}) {
-    if (cur && name !== cur && (name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
+    if (cur && name !== cur && (name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
     if (name === 'hangar' && !hg.sel) { hg.nation = world.playerNation || nation; hg.sel = ITEMS.find((i) => i.kind === hg.tab).id; }
     xpAnimStop(false);
+    if (cur === 'customize' && name !== 'customize') touch.customizeClose();
     cur = name; root.innerHTML = SCREENS[name]();
+    if (name === 'customize') touch.customizeOpen();
     if (name === 'results') xpAnimStart(); this.showroomActive = name === 'units' || name === 'hangar';
     if (app) app.syncHud(); // a menu is open: the battle HUD goes
     if (name === 'hangar') { hangarPreview(); hangarInfo(); }
@@ -313,7 +357,7 @@ export const menus = {
   // the XP bar on the results screen (checks): finish it now, or draw it part-way (0 to 1)
   xpAnim: { skip: () => xpAnimStop(true), at: (k) => { xpAnimStop(false); xpAnimDraw(xa.from + (xa.to - xa.from) * k); }, get on() { return xa.on; } },
   get showing() { return { unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')) }; },
-  hide() { cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
+  hide() { if (cur === 'customize') touch.customizeClose(); cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
   // (the list is copied before show(): show() adds the screen being left to it, which would make Back go forward again)
   back() { if (cur === 'pause') { app.resume(); return; } const prev = stack.pop(); if (prev) { const s = stack.slice(); this.show(prev, opts); stack = s; } else if (cur === 'nation' || cur === 'units') this.show(cur === 'units' ? 'nation' : 'title'); else this.show(app.state === 'paused' ? 'pause' : 'title'); },
   syncFast() {
@@ -326,6 +370,16 @@ export const menus = {
     if (d.fast !== undefined) { app.setFast(!save.settings.fast, true); return; }
     if (d.go === 'account' && !store.signedIn && store.goSignIn()) return; // the site's sign-in page, then back
     if (d.go) { this.show(d.go); return; }
+    // touch options (kept per device by js/ui/touch.js, not in the save)
+    if (d.topt) { touch.setOpt(d.topt, !touch.opts[d.topt]); t.setAttribute('aria-checked', String(touch.opts[d.topt])); return; }
+    if (d.gyro !== undefined) { // (an iPhone asks the player for motion access here, inside the tap)
+      const want = !touch.opts.gyro;
+      touch.setGyro(want).then((on) => { if (!t.isConnected) return; t.setAttribute('aria-checked', String(on)); const m = el('t-msg'); if (m) m.textContent = want && !on ? 'Motion access was refused. Allow motion and orientation access for this site in the browser, then switch this on again.' : ''; });
+      return;
+    }
+    if (d.howto) { howtoPick = d.howto; return this.refresh(); }
+    if (d.czk) { touch.customizeOpen(d.czk); t.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); return; }
+    if (d.czreset !== undefined) { touch.customizeReset(); return; }
     if (d.back !== undefined) return this.back();
     if (d.nation) { nation = d.nation; this.show('units'); return; }
     if (d.unit) { unit = d.unit; ul.confirm = false; ul.msg = ''; root.querySelectorAll('.unitbtn').forEach((b) => b.classList.toggle('on', b.dataset.unit === unit)); showroomSet(); unitInfo(); return; }
@@ -368,7 +422,10 @@ export const menus = {
     if (d.resetkeys !== undefined) { save.settings.keys = {}; save.write(); const s = stack; this.show('settings'); stack = s; }
   },
   inputEv(e) {
-    const id = e.target.dataset.set; if (!id) return; const v = Number(e.target.value), s = save.settings; s[id] = v; save.write();
+    const ds = e.target.dataset;
+    if (ds.tset) { const v = Number(e.target.value); touch.setOpt(ds.tset, v); const o = el('v-t' + ds.tset); if (o) o.textContent = v.toFixed(2); return; }
+    if (ds.cz) { touch.customizeSet(ds.cz, Number(e.target.value)); return; }
+    const id = ds.set; if (!id) return; const v = Number(e.target.value), s = save.settings; s[id] = v; save.write();
     const out = el('v-' + id); if (out) out.textContent = id === 'fov' ? v + '°' : id === 'sens' ? v.toFixed(2) : Math.round(v * 100) + '%';
     if (id === 'resScale') gfx.resize(); if (id === 'fov') { gfx.camera.fov = v; gfx.camera.updateProjectionMatrix(); } if (id === 'sfx' || id === 'music') audio.setVolumes(s.sfx, s.music);
   },

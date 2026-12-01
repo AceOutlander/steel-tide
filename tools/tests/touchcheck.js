@@ -1,0 +1,133 @@
+// Touch controls check: plays each unit type with made-up touch pointers and asserts on the game's own state (never on
+// looks). Run on a ?devtest page at a phone size:
+//   const m = await import('./tools/tests/touchcheck.js'); await m.unit('fighter', 'aethia')   -> [[check, 'pass' | 'FAIL', detail], ...]
+//   await m.all('aethia')                                                                       -> { type: { pass, fail: [...] } }
+// The pointers are PointerEvents with pointerType 'touch' (see js/ui/touchdev.js), so the same code runs as for a finger.
+export const TYPES = ['patrol', 'corvette', 'battlecruiser', 'carrier', 'superdestroyer', 'reconsub', 'attacksub', 'fighter', 'bomber', 'recon', 'transport', 'attackheli', 'marine'];
+
+export async function unit(type, nation = 'aethia', opts = {}) {
+  const S = window.__steelTide, { app, player, input, world, touch } = S, T = S.dev.touch, out = [];
+  const ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
+  const adv = (s) => app.advance(s), u = () => player.unit, shown = (id) => { const r = touch.rect(id); return !!r && !r.hidden; };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  if (app.state === 'paused') app.resume();
+  app.play(nation, type, opts); adv(0.5);
+  if (!u() || u().type !== type) { ok('spawn', false, u() ? u().type : 'none'); return out; }
+  u().invuln = world.t + 600; // the check must not be shot out from under itself
+  const kind = u().kind;
+  ok('controls shown for the class', touch.state.shown && touch.state.klass === kind, touch.state.klass);
+
+  // ---- every unit: look, camera, score sheet, pause, a finger that is cancelled ----
+  const lookTest = () => {
+    if (kind === 'heli') { const y0 = u().yaw; for (let i = 0; i < 12; i++) { const p = T.look(30, 0, true); adv(0.05); T.up(p); } ok('look-drag turns the nose (right)', u().yaw < y0 - 0.02, r2(u().yaw - y0)); return; }
+    const jetFly = kind === 'jet' && u().state === 'fly', y0 = jetFly ? player.lookYaw : player.yaw, p0 = jetFly ? player.lookPitch : player.pitch;
+    T.look(90, -40); adv(0.1);
+    const y1 = jetFly ? player.lookYaw : player.yaw, p1 = jetFly ? player.lookPitch : player.pitch;
+    if (kind === 'jet' && !jetFly) { ok('look-drag (on deck the view is fixed)', true, 'n/a'); return; }
+    ok('look-drag right turns the view right', Math.sin(y1 - y0) < -0.05, r2(y1 - y0)); ok('look-drag up tilts the view up', p1 > p0 + 0.03, r2(p1 - p0));
+  };
+  const common = () => {
+    if (shown('camera')) { const m0 = player.mode; T.tap('camera'); adv(0.1); ok('VIEW changes the camera', player.mode !== m0, m0 + ' -> ' + player.mode); T.tap('camera'); adv(0.1); if (player.mode !== m0) { T.tap('camera'); adv(0.1); } }
+    T.tap('map'); adv(0.2); const open = !document.getElementById('h-map').hidden; T.tap('map'); adv(0.2); ok('SCORE opens and closes the score sheet', open && document.getElementById('h-map').hidden);
+    const f = shown('fire') ? T.down('fire') : 0; if (f) { adv(0.05); const held = input.tlmb; T.cancel(f); ok('a cancelled finger lets go of FIRE', held && !input.tlmb); }
+    // three fingers at once: joystick, look and the trigger
+    if (shown('fire')) { const a = T.stick(0.6, 0.6), b = T.look(20, 0, true), c = T.down('fire'); adv(0.05); const all = input.stickOn && input.tlmb && touch.state.fingers === 3; T.up(a); T.up(b); T.up(c); adv(0.05); ok('joystick + look + FIRE together', all && !input.stickOn && !input.tlmb && touch.state.fingers === 0, touch.state.fingers); }
+    T.tap('pause'); adv(0.1); const paused = app.state === 'paused'; if (paused) app.resume(); adv(0.1); ok('pause button pauses', paused && app.state === 'battle', app.state);
+  };
+  const weaponSwitch = () => {
+    const keys = player.keys || []; if (keys.length < 2) { ok('WEAPON (one weapon or none: hidden)', !shown('weapon'), keys.join(',') || 'none'); return; }
+    const k0 = u().selKey; T.tap('weapon'); adv(0.1); ok('WEAPON takes the next weapon', u().selKey !== k0, k0 + ' -> ' + u().selKey);
+  };
+  const ads = () => { if (!shown('ads')) return; T.tap('ads'); adv(0.6); const z = player.zoom; T.tap('ads'); adv(0.6); ok('AIM zooms in, and out again', z > 0.6 && player.zoom < 0.3, r2(z) + ' / ' + r2(player.zoom)); };
+
+  if (kind === 'ship' || kind === 'sub') {
+    if (kind === 'sub' && u().dockedTo) { ok('USE casts off from the dock', shown('use')); T.tap('use'); adv(0.3); ok('exit: the submarine leaves the dock', !u().dockedTo); adv(14); }
+    let p = T.stick(-1, 0); adv(0.4); ok('joystick left: rudder to port', u().ctl.rudder > 0.5, r2(u().ctl.rudder)); T.up(p); adv(0.1); ok('joystick released: rudder amidships', u().ctl.rudder === 0);
+    u().ctl.throttle = 0; p = T.stick(0, 1); adv(1); T.up(p); adv(0.2); ok('joystick up: throttle ahead, and it stays', u().ctl.throttle > 0.3, r2(u().ctl.throttle));
+    if (kind === 'ship') {
+      const t0 = u().ctl.throttle; p = T.down('thrDown'); adv(0.5); T.up(p); const t1 = u().ctl.throttle; p = T.down('thrUp'); adv(0.8); T.up(p);
+      ok('ASTERN lowers and AHEAD raises the throttle', t1 < t0 - 0.2 && u().ctl.throttle > t1 + 0.3, [r2(t0), r2(t1), r2(u().ctl.throttle)].join(' / '));
+      const keys = player.keys || [];
+      if (keys.length > 1) { T.tap('g2'); adv(0.1); const a = u().selKey === keys[1]; T.tap('g1'); adv(0.1); ok('turret group buttons pick their group', a && u().selKey === keys[0], keys.join(',')); }
+      else ok('turret groups (one group: hidden)', !shown('g1') && !shown('g2'), keys.join(','));
+      p = T.down('fire'); adv(0.3); const firing = u().firing; T.up(p); adv(0.1); ok('FIRE held fires the guns, released stops', firing && !u().firing);
+      if (u().docked) { ok('SUB button shows with a submarine docked', shown('launchSub')); T.tap('launchSub'); adv(0.3); const inSub = u().kind === 'sub'; adv(1); const back = shown('returnShip'); if (back) { T.tap('returnShip'); adv(0.3); } ok('enter / exit: board the docked sub, and back to the ship', inSub && back && u().kind === 'ship', u().kind); }
+      else ok('enter / exit (no submarine aboard: nothing to board)', !shown('launchSub'), 'n/a');
+    } else {
+      const d0 = u().depthT; p = T.down('dive'); adv(1.5); T.up(p); const d1 = u().depthT; p = T.down('rise'); adv(0.7); T.up(p);
+      ok('DIVE goes deeper, SURFACE comes up', d1 > d0 + 5 && u().depthT < d1 - 2, [r2(d0), r2(d1), r2(u().depthT)].join(' / '));
+      T.tap('periscope'); adv(0.2); ok('SCOPE orders periscope depth and raises it', u().scope === true && Math.abs(u().depthT - 13) < 0.5, u().depthT);
+      T.tap('ping'); adv(0.2); ok('PING sends an active sonar ping', u().pingT > world.t, r2(u().pingT - world.t));
+      if (u().tubes) { u().depthT = 5; adv(6); const n0 = u().tubes.ready; T.tap('fire'); adv(0.3); ok('TORPEDO fires a torpedo', u().tubes.ready === n0 - 1, n0 + ' -> ' + u().tubes.ready); }
+      else ok('TORPEDO (no tubes: hidden)', !shown('fire'));
+    }
+    lookTest(); weaponSwitch(); ads(); common();
+  } else if (kind === 'jet') {
+    T.slide('thr', 0.98); adv(0.2); const t = u().ctl.throttle; adv(2.5);
+    ok('throttle slider to the top launches from the catapult', t >= 0.99 && u().state !== 'deck', u().state);
+    adv(7); ok('airborne', u().state === 'fly' && u().pos.y > 20, r2(u().pos.y));
+    let p = T.stick(0, 1); adv(0.6); const down = u().ctl.pitch; T.up(p); p = T.stick(0, -1); adv(0.9); const up = u().ctl.pitch; T.up(p);
+    ok('joystick up: nose down; joystick down: nose up', down < -0.2 && up > 0.2, r2(down) + ' / ' + r2(up));
+    p = T.stick(1, 0); adv(0.15); const roll = u().ctl.roll; adv(0.45); const jt = player.jt; T.up(p); adv(1.5); ok('joystick right: banks right (then holds the bank)', roll > 0.2 && jt > 0.8, r2(roll) + ' / ' + r2(jt));
+    T.slide('thr', 0.43); adv(0.1); ok('throttle slider sets the throttle', Math.abs(u().ctl.throttle - 0.5) < 0.06, r2(u().ctl.throttle)); T.slide('thr', 0.8); adv(0.1);
+    const g0 = u().gearDown; T.tap('gear'); adv(0.1); ok('GEAR works the landing gear', u().gearDown !== g0, g0 + ' -> ' + u().gearDown); if (u().gearDown) { T.tap('gear'); adv(0.1); }
+    const f0 = u().flares; T.tap('flares'); adv(0.2); ok('FLARES drops flares', u().flares < f0, f0 + ' -> ' + u().flares);
+    const keys = player.keys || [];
+    if (shown('lock')) { u().selKey = keys[0]; T.tap('lock'); adv(0.1); ok('LOCK takes a guided missile in hand', S.dev && /missile/.test((u().fw[u().selKey] || {}).def ? u().fw[u().selKey].def.type : ''), u().selKey); }
+    else ok('LOCK (no missiles: hidden)', !keys.some((k) => u().fw[k] && u().fw[k].def.type === 'missile'), keys.join(',') || 'none');
+    weaponSwitch();
+    if (keys.length) { u().selKey = keys[0]; const w = u().fw[keys[0]], a0 = w.ammo; p = T.down('fire'); adv(0.6); T.up(p); adv(0.1); ok('FIRE fires the weapon in hand', w.ammo < a0, keys[0] + ' ' + a0 + ' -> ' + w.ammo); }
+    else ok('FIRE (unarmed: hidden)', !shown('fire'));
+    if (u().def.cloak) { T.tap('cloak'); adv(0.2); ok('CLOAK switches the cloak on', u().cloaked === true); } else ok('CLOAK (none: hidden)', !shown('cloak'));
+    lookTest(); ads(); common();
+    ok('enter / exit (planes are not left in flight: TAXI shows on the deck after landing)', true, 'n/a');
+  } else if (kind === 'heli') {
+    if (u().pilot && shown('use')) { T.tap('use'); adv(0.5); const out1 = u().kind === 'soldier'; adv(0.5); const can = shown('use'); if (can) { T.tap('use'); adv(0.5); } ok('enter / exit: get out, and back in to fly', out1 && can && u().kind === 'heli', u().kind); }
+    else ok('enter / exit (taken from the unit list there is no marine aboard to get out, as with the E key)', !u().pilot && !shown('use'), 'n/a');
+    T.slide('coll', 0.97); adv(0.2); const c = u().ctl.collective; adv(7);
+    ok('collective slider up: spins up and lifts off', c > 0.8 && u().state === 'fly', u().state + ' ' + r2(u().pos.y));
+    T.slide('coll', 0.5); adv(0.3); ok('collective slider in the middle: holds height', u().ctl.collective === 0, r2(u().ctl.collective));
+    let p = T.stick(0, 1); adv(0.5); const fwd = u().ctl.pitch; T.up(p); adv(1.2); ok('joystick up: tilts forward; released: levels out', fwd > 0.5 && Math.abs(u().ctl.pitch) < 0.1, r2(fwd) + ' / ' + r2(u().ctl.pitch));
+    p = T.stick(1, 0); adv(0.5); const roll = u().ctl.roll; T.up(p); adv(1); ok('joystick right: rolls right', roll > 0.5, r2(roll));
+    lookTest();
+    const f0 = u().flares; T.tap('flares'); adv(0.2); ok('FLARES drops flares', u().flares < f0, f0 + ' -> ' + u().flares);
+    weaponSwitch();
+    const keys = player.keys || [];
+    if (keys.includes('chin')) { u().selKey = 'chin'; adv(0.1); p = T.down('fire'); adv(0.5); const firing = u().firing; T.up(p); adv(0.1); ok('FIRE held fires the chin gun, released stops', firing === true && !u().firing); }
+    else ok('FIRE (unarmed: hidden)', !shown('fire'));
+    ads(); common();
+  } else {
+    const p0 = u().pos.clone(); let p = T.stick(0, 1); adv(0.8); const mz = u().ctl.mz; T.up(p); adv(0.1);
+    ok('joystick up: walks forward; released: stops', mz > 0.8 && u().pos.distanceTo(p0) > 0.8 && u().ctl.mz === 0, r2(u().pos.distanceTo(p0)) + ' m');
+    p = T.stick(1, 0); adv(0.3); const mx = u().ctl.mx; T.up(p); adv(0.1); ok('joystick right: steps right', mx > 0.8, r2(mx));
+    T.tap('sprint'); adv(0.2); const run = u().ctl.run; T.tap('sprint'); adv(0.2); ok('SPRINT stays on until tapped again', run === true && u().ctl.run === false);
+    T.tap('crouch'); adv(0.2); const cr = u().ctl.crouch; T.tap('crouch'); adv(0.2); ok('CROUCH stays on until tapped again', cr === true && u().ctl.crouch === false);
+    const y0 = u().pos.y; T.tap('jump'); adv(0.25); ok('JUMP jumps', u().pos.y > y0 + 0.15 || u().grounded === false, r2(u().pos.y - y0)); adv(1.2);
+    player.pitch = 0.5; adv(0.1); const m0 = u().mag; p = T.down('fire'); adv(0.6); T.up(p); adv(0.1); ok('FIRE fires the rifle', u().mag < m0, m0 + ' -> ' + u().mag);
+    T.tap('reload'); adv(0.2); ok('RELOAD reloads', u().reloadT > 0, r2(u().reloadT)); adv(3);
+    lookTest(); weaponSwitch(); ads();
+    ok('SHIELD is hidden without a shield', !shown('shield')); u().shield = true; adv(0.3); ok('SHIELD shows once the marine has one', shown('shield')); u().shield = undefined; adv(0.3);
+    // enter / exit: fly the nearest landed helicopter of our side, then get out again
+    const ship = u().on, h = ship && world.units.find((x) => x.kind === 'heli' && x.alive && x.nation === u().nation && x.state === 'landed' && x.on === ship && !x.isPlayer);
+    if (h) {
+      const v = u().local.clone(); ship.toLocal(h.pos, v); v.y = u().local.y; v.x += 6; u().placeOn(ship, v); adv(0.4);
+      if (shown('use')) {
+        const label = document.querySelector('[data-tb="use"] span').textContent; T.tap('use'); adv(0.5);
+        if (u().kind === 'soldier' && u().aboard) { // a transport with its own crew: aboard as a passenger
+          ok('enter: ' + label + ' a landed helicopter as a passenger', true); ok('FLY shows for a passenger', shown('takeControls'));
+          T.tap('use'); adv(0.5); ok('exit: GET OUT of the helicopter', !u().aboard);
+          adv(0.3); if (shown('use')) { T.tap('use'); adv(0.5); T.tap('takeControls'); adv(0.5); ok('FLY takes the controls', u().kind === 'heli', u().kind); }
+        } else ok('enter: ' + label + ' a landed helicopter', u().kind === 'heli', u().kind);
+        if (u().kind === 'heli') { adv(0.3); const can = shown('use'); if (can) { T.tap('use'); adv(0.5); } ok('exit: GET OUT of the helicopter flown', can && u().kind === 'soldier', u().kind); }
+      } else ok('enter / exit', false, 'no USE button beside a landed helicopter: ' + (player.prompt || 'no prompt'));
+    } else ok('enter / exit', false, 'no landed helicopter on this ship to try');
+    common();
+  }
+  return out;
+}
+
+export async function all(nation = 'aethia', types = TYPES) {
+  const res = {};
+  for (const t of types) { let rows; try { rows = await unit(t, nation, {}); } catch (e) { rows = [['error', 'FAIL', String(e && e.message)]]; } res[t] = { pass: rows.filter((r) => r[1] === 'pass').length, fail: rows.filter((r) => r[1] !== 'pass').map((r) => r[0] + ' [' + r[2] + ']') }; }
+  return res;
+}

@@ -23,6 +23,8 @@ import { devlock } from './core/devlock.js';
 import { BUILDERS } from './sim/factory.js';
 import { hud } from './ui/hud.js';
 import { menus } from './ui/menus.js';
+import { touch } from './ui/touch.js';
+import { phone } from './ui/phone.js';
 import { loadPeople } from './units/v2/people.js';
 import { loadGear } from './units/v2/gear.js';
 
@@ -47,7 +49,7 @@ export const app = {
       try {
         gfx.init(canvas); prog(45, 'Filling the sea');
         fx.init(); ocean.init(); weapons.init(); world.buildIslands(); crew.init(); wrecks.init(BUILDERS); world.missiles = weapons.missiles; world.torps = weapons.torps;
-        input.init(canvas); hud.init(); menus.init(app);
+        input.init(canvas); hud.init(); menus.init(app); touch.init(app); phone.init(app);
         // Credits: only the player's own kills (and assists where they did a fifth of the damage) pay
         world.onBattleStart = () => econ.startBattle();
         world.onAdd = (u) => { if (!battle.spawning) battle.dressRandom(u); }; // not the unit the player is about to take
@@ -87,7 +89,7 @@ export const app = {
         const q = new URLSearchParams(location.search);
         // Ctrl is the plane's throttle-down key and Ctrl+W closes a browser tab: ask before leaving a battle
         addEventListener('beforeunload', (e) => { if (this.state === 'battle' && !input.noLock) { e.preventDefault(); e.returnValue = ''; } });
-        if (q.has('devtest') || q.has('debugtest')) import('./debug.js').then((m) => { window.__steelTide.dev = m.dev; });
+        if (q.has('devtest') || q.has('debugtest')) import('./debug.js').then((m) => { window.__steelTide.dev = m.dev; import('./ui/touchdev.js').then((t) => { m.dev.touch = t.touchdev; m.dev.uishot = t.uishot; }); });
         if (q.has('auto')) this.play(q.get('nation') || save.data.last.nation, q.get('auto'), { dock: q.has('dock') });
         last = performance.now(); requestAnimationFrame((t) => this.frame(t));
       } catch (e) { console.error(e); txt.textContent = 'Could not start: ' + e.message; }
@@ -136,7 +138,7 @@ export const app = {
   setFast(on, silent) { save.settings.fast = on; save.settings.fastAsked = true; save.write(); gfx.applyQuality(); menus.syncFast(); if (!silent) audio.play('click'); },
 
   // test hook: run the simulation forward synchronously (the tab may be throttled while hidden)
-  advance(secs) { this.alpha = 1; const n = Math.round(secs / STEP); for (let i = 0; i < n; i++) { if (i % 2 === 0 && (this.state === 'battle' || this.state === 'dead')) { player.update(STEP * 2); player.camera(STEP * 2); } if (this.state !== 'paused') this.step(STEP); if (i % 2 === 1) input.endFrame(); if (i % 6 === 5) this.present(STEP * 6, true); } return world.t; },
+  advance(secs) { this.alpha = 1; const n = Math.round(secs / STEP); for (let i = 0; i < n; i++) { if (i % 2 === 0) touch.update(STEP * 2); if (i % 2 === 0 && (this.state === 'battle' || this.state === 'dead')) { player.update(STEP * 2); player.camera(STEP * 2); } if (this.state !== 'paused') this.step(STEP); if (i % 2 === 1) input.endFrame(); if (i % 6 === 5) this.present(STEP * 6, true); } return world.t; },
 
   // ---- loop ------------------------------------------------------------------------------------------------------------------
   frame(now) {
@@ -146,6 +148,7 @@ export const app = {
     // if the browser refused to give the mouse back (it does for a moment after Esc), fall back to the pause menu
     if (this.state === 'battle' && !input.locked) { this._noLock = (this._noLock || 0) + dt; if (this._noLock > 0.6) { this._noLock = 0; this.pause(); } } else this._noLock = 0;
     const sim = this.state !== 'paused' && this.state !== 'boot';
+    touch.update(dt); // the touch controls feed the same input the keyboard and mouse do, so they go first (and are put away when paused)
     if (sim) {
       if (this.state === 'battle' || this.state === 'dead') player.update(dt);
       acc += dt; let n = 0;
@@ -238,4 +241,5 @@ export const app = {
   },
 };
 window.__steelTide = { app, world, player, gfx, battle, input, save, audio, hud, THREE };
+Object.assign(window.__steelTide, { touch, phone });
 app.boot();

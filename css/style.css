@@ -24,13 +24,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .boot-bar i { display: block; height: 100%; width: 5%; background: var(--accent); transition: width .25s; }
 #boot-text { color: var(--dim); letter-spacing: .2em; text-transform: uppercase; font-size: .85em; }
 
-/* PC only screen */
-#pc-only, #pc-only-ns { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 30%, #173a59, #06101a 80%); color: #e8f1f7; text-align: center; font-size: 18px; }
-.pc-card { max-width: 420px; padding: 28px 24px; border: 1px solid rgba(160, 200, 230, .3); border-radius: 14px; background: rgba(8, 20, 31, .7); }
-.pc-mark { font-size: 30px; font-weight: 800; letter-spacing: .28em; margin-right: -.28em; }
-.pc-card p { line-height: 1.5; margin: 18px 0 24px; }
-#pc-only .btn { font-size: 16px; min-height: 52px; }
-
 /* screens (menus) */
 #screens { position: absolute; inset: 0; pointer-events: none !important; }
 .screen { position: absolute; inset: 0; display: flex; pointer-events: auto; }

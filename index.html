@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Steel Tide: modern naval warfare in your browser</title>
-<meta name="description" content="Steel Tide: a free 3D naval warfare game for PC browsers. Command ships and submarines, fly jets and helicopters off a carrier deck, or fight on foot as a marine. Keyboard and mouse.">
+<meta name="description" content="Steel Tide: a free 3D naval warfare game for PC and phone browsers. Command ships and submarines, fly jets and helicopters off a carrier deck, or fight on foot as a marine. Keyboard and mouse, or touch.">
 <link rel="canonical" href="https://hunteracedev.com/steel-tide/">
 <meta name="theme-color" content="#0b1a26">
 <meta name="color-scheme" content="dark">
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="HunterAceDev">
 <meta property="og:url" content="https://hunteracedev.com/steel-tide/">
 <meta property="og:title" content="Steel Tide: modern naval warfare in your browser">
-<meta property="og:description" content="Free, PC only. Command warships and submarines, fly carrier jets and helicopters, or fight on foot. No downloads, no sign-ups.">
+<meta property="og:description" content="Free, on PC and phone. Command warships and submarines, fly carrier jets and helicopters, or fight on foot. No downloads, no sign-ups.">
 <meta property="og:image" content="https://hunteracedev.com/steel-tide/assets/steel-tide-share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -20,18 +20,54 @@
 <meta property="og:image:alt" content="A carrier battle group at sea in Steel Tide">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Steel Tide: modern naval warfare in your browser">
-<meta name="twitter:description" content="Free, PC only. Command warships and submarines, fly carrier jets and helicopters, or fight on foot.">
+<meta name="twitter:description" content="Free, on PC and phone. Command warships and submarines, fly carrier jets and helicopters, or fight on foot.">
 <meta name="twitter:image" content="https://hunteracedev.com/steel-tide/assets/steel-tide-share.jpg">
 <meta name="twitter:image:alt" content="A carrier battle group at sea in Steel Tide">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1a26'/%3E%3Cpath d='M4 20h24l-3 5H8z' fill='%23c9d6df'/%3E%3Cpath d='M11 19v-5h5v-3h3v8z' fill='%237f95a6'/%3E%3Cpath d='M3 27q3-2 6 0t6 0 6 0 6 0' stroke='%235aa9ff' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./css/style.css">
 <link rel="stylesheet" href="./css/insignia.css">
+<link rel="stylesheet" href="./css/touch.css">
 <script>/* HunterAceDev site account: sign-in prompt and progress kept with the account. Only on hunteracedev.com; does nothing anywhere else. */(function(){var h=location.hostname,t=0;try{t=localStorage.getItem('hace.dev')}catch(e){}if(h==='hunteracedev.com'||h==='www.hunteracedev.com'||((h==='localhost'||h==='127.0.0.1')&&t))document.write('<script src="/account/hace.js" data-game="steel-tide"><\/script>')})();</script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
+<!-- Add to Home Screen (no service worker): manifest, icons, iPhone start-up pictures. Art: tools/icons/. -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Steel Tide">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2868x1320.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2796x1290.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2778x1284.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2622x1206.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2556x1179.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2532x1170.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2436x1125.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="./assets/icons/splash-2688x1242.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="./assets/icons/splash-1792x828.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="./assets/icons/splash-1334x750.png">
+<!-- Early start (must stay after the import map): loading bar, people files, the ?diag page. See js/boot.js. -->
+<script type="module" src="./js/boot.js"></script>
 </head>
 <body>
+<script>
+// Phone or tablet? (the same rule as js/gfx/perf.js: a touch screen, and either a finger as the main pointer or a mobile
+// browser; a laptop with a touch screen stays a PC; ?mobile=1 or ?mobile=0 forces it for checks.) The classes are set
+// before anything is drawn: css/touch.css lays the menus and the HUD out for them.
+(function () {
+  var mm = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
+  var ua = navigator.userAgent || '', tp = navigator.maxTouchPoints || 0, q = new URLSearchParams(location.search);
+  var uad = navigator.userAgentData && navigator.userAgentData.mobile === true;
+  var uaMobile = uad || /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && tp > 1);
+  var mobile = tp > 0 && ((mm('(pointer: coarse)') && mm('(hover: none)')) || uaMobile);
+  if (q.has('mobile')) mobile = q.get('mobile') !== '0';
+  var sw = screen.width || 0, sh = screen.height || 0, c = document.documentElement.classList;
+  if (mobile) { c.add('mobile'); if (sw > 0 && sh > 0 && Math.min(sw, sh) >= 600) c.add('tablet'); if (innerHeight > innerWidth) c.add('portrait'); }
+})();
+</script>
 <canvas id="game" tabindex="-1"></canvas>
 <div id="ui">
   <div id="boot"><div class="boot-box"><div class="boot-title">STEEL TIDE</div><div class="boot-bar"><i id="boot-fill"></i></div><div id="boot-text">Raising steam</div></div></div>
@@ -39,30 +75,14 @@
   <div id="screens"></div>
   <div id="notice" hidden></div>
 </div>
-<div id="pc-only" hidden>
-  <div class="pc-card">
-    <div class="pc-mark">STEEL TIDE</div>
-    <p>Steel Tide is made for PC. Open hunteracedev.com on a computer to play.</p>
-    <a class="btn primary" href="/">Back to HunterAceDev</a>
-  </div>
+<div id="rotate" role="alert">
+  <div class="rot-art"><div class="rot-phone"><div class="rot-screen"></div></div><div class="rot-arrow"></div></div>
+  <div class="rot-title">ROTATE YOUR <span id="rotate-what">PHONE</span></div>
+  <p class="rot-text">Steel Tide is played with the screen held sideways.</p>
 </div>
-<noscript><div id="pc-only-ns"><p>Steel Tide needs JavaScript and a PC browser.</p><p><a href="/">Back to HunterAceDev</a></p></div></noscript>
+<noscript><div id="no-js"><p>Steel Tide needs JavaScript.</p><p><a href="/">Back to HunterAceDev</a></p></div></noscript>
 <script>
-// PC only: phones and tablets (touch-only devices or small screens) get a message and the 3D engine is never loaded.
-(function () {
-  var mm = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
-  var ua = navigator.userAgent || '';
-  var touchOnly = (mm('(pointer: coarse)') && !mm('(any-pointer: fine)')) || (mm('(hover: none)') && !mm('(any-hover: hover)'));
-  var mobileUA = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  var sw = screen.width || 0, sh = screen.height || 0; // some embedded browsers report 0: only trust real sizes
-  var small = sw > 0 && sh > 0 && (Math.min(sw, sh) < 600 || Math.max(sw, sh) < 1000);
-  if (touchOnly || mobileUA || small) {
-    document.getElementById('pc-only').hidden = false; document.getElementById('ui').hidden = true; document.getElementById('game').hidden = true;
-    window.__steelTideBlocked = true;
-  } else {
-    import('./js/main.js').catch(function (e) { console.error(e); document.getElementById('boot-text').textContent = 'Could not start: ' + e.message; });
-  }
-})();
+import('./js/main.js').catch(function (e) { console.error(e); document.getElementById('boot-text').textContent = 'Could not start: ' + e.message; });
 </script>
 </body>
 </html>
