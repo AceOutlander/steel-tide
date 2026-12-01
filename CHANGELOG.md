@@ -1,5 +1,22 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.10.2 (the pistols get real models, and marines hold their guns properly)
+
+- **The USP .45 and the Glock 17 are proper models now:** slide with serrations, ejection port, sights, slide stop,
+  trigger and guard, a textured grip and a magazine. No maker's marks.
+- **Six pistol attachments in pistol sizes:** the 1x cobra sight (chevron) and the 1x reflex sight (dot), a laser,
+  a flashlight, a suppressor and a muzzle brake.
+- **Marines hold their guns properly.** A marine who aims now brings the sight up to the eye (the AUG used to sit
+  low on the chest); a pistol is held out in two hands at eye level; the left hand cradles the handguard, takes a
+  vertical grip from the side, and moves back behind a laser or flashlight.
+- Marines further away draw their gun as one piece, which keeps big fights lighter.
+- With this, every gun and attachment a marine can carry today has a real model. One megabyte more to download on
+  a computer, half that on a phone, still fetched only when a marine or the Gunsmith is on screen.
+- Known: on a marine seen from a distance the magazine stays in the gun during a reload; a pistol looks small on
+  the Gunsmith's bench.
+- For the code: `tools/weapons/usp45.py`, `glock17.py`; pistol-sized parts are `assets/weapons/att/p_<id>.glb`;
+  the hold numbers are per gun in `MODELS` in `js/units/v2/guns.js`; `tools/tests/gunfiles.node.mjs` (123 checks).
+
 ## Beta 0.10.1 (the rifles and their attachments get real models)
 
 - **The M4A1 and the AUG A3 are proper models now**, in place of the stand-in shapes: receiver, rail, handguard,
