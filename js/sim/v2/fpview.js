@@ -24,7 +24,7 @@ const HIP = new THREE.Vector3(0.108, -0.168, -0.4), ADS = new THREE.Vector3(0, -
 const _p = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _lh = new THREE.Vector3(), _rl = {}, _t = new THREE.Vector3();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-let arms = null, rifle = null, flash = null, built = '', gunKey = '', gunOf = null, show = false, fast = false, torch = null;
+let arms = null, rifle = null, flash = null, built = '', gunOf = null, retOf = '', verOf = -1, show = false, fast = false, torch = null;
 const casings = []; let casingN = 0;
 const S = { vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, deck: 0, tilt: 0, ads: 0, gun: '' };
 
@@ -35,7 +35,7 @@ function build(u, isFast) {
   arms = buildSoldier(u.nation, { parts: 'arms', lod: isFast ? 0 : -1, uniform: uni });
   arms.userData.rig2.bones[2].rotation.y = -0.45; // chest turned, left shoulder forward, as when shouldering a rifle
   arms.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; });
-  rifle = null; gunKey = ''; scene.add(arms);
+  rifle = null; gunOf = null; scene.add(arms);
   if (!flash) {
     flash = new THREE.Group(); flash.visible = false;
     const a = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), kit.flash()), b = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.13), kit.flash()), c = b.clone();
@@ -44,13 +44,13 @@ function build(u, isFast) {
   }
   if (!casings.length) { const g = new THREE.CylinderGeometry(0.0045, 0.0045, 0.022, 6); for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(g, kit.brass()); m.visible = false; m.frustumCulled = false; m.userData = { v: new THREE.Vector3(), w: new THREE.Vector3(), life: 0 }; scene.add(m); casings.push(m); } }
 }
-// the gun in hand, as a string: rebuilt only when the gun, a part on it, the reticle colour or a model file changes
-const keyOf = (u) => { const w = u.w, f = w.fit; return w.id + '|' + (f.sight || '') + '|' + (f.under || '') + '|' + (f.muzzle || '') + '|' + u.ret + '|' + guns.version; };
+// (rebuilt only when the gun in hand, the reticle colour or a model file changes: a carried gun's parts never change, a
+// new loadout makes new carried guns)
 function buildGunFor(u) {
   if (rifle) arms.remove(rifle);
   rifle = buildGun(u.w.id, u.w.fit, { lod: 0, fp: true, ret: u.ret }); rifle.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
   flash.position.copy(rifle.userData.muzzle); flash.position.z -= 0.06; rifle.add(flash); arms.add(rifle);
-  gunOf = u.w; S.gun = u.w.id;
+  gunOf = u.w; retOf = u.ret; verOf = guns.version; S.gun = u.w.id;
 }
 function eject() {
   const m = casings[casingN++ % casings.length], d = m.userData;
@@ -75,11 +75,11 @@ export const fpview = {
     reticleClock.value += dt;
     lightUp(u, gfx);
     // another gun in hand (1 / 2, the wheel, WEAPON), or a new part on it: the gun in view goes down, is changed, and comes up
-    const want = u ? keyOf(u) : '', change = !!u && want !== gunKey;
+    const change = !!u && (u.w !== gunOf || u.ret !== retOf || guns.version !== verOf);
     const ok = !!u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && !change;
     if (ok || (u && S.vis > 0) || change) build(u, gfx.qName === 'fast');
     if (!arms) { show = false; return; }
-    if (change && (S.vis <= 0.02 || !rifle || S.unit !== u)) { buildGunFor(u); gunKey = want; S.vis = 0; S.shots = u.shots || 0; }
+    if (change && (S.vis <= 0.02 || !rifle || S.unit !== u)) { buildGunFor(u); S.vis = 0; S.shots = u.shots || 0; }
     S.vis = ok ? Math.min(1, S.vis + dt / 0.17) : Math.max(0, S.vis - dt / 0.13);
     show = S.vis > 0.002 && !!rifle;
     if (!u || !show) { S.unit = u; if (u) { S.yaw = player.yaw; S.pitch = player.pitch; S.shots = u.shots || 0; S.landN = u.landN || 0; } S.lagX = S.lagY = S.kz = S.kp = S.ky = S.kr = S.landY = S.landV = 0; S.flashT = 0; for (const c of casings) c.visible = false; return; }

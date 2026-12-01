@@ -141,6 +141,7 @@ export const hud = {
     const keys = player.keys || []; let wh = ''; const filling = veh.supply && veh.supply.on ? veh.supply.keys : null;
     keys.forEach((k, i) => {
       const gun = u.kind === 'soldier' && u.guns ? u.guns[i] : null, def = gun ? gun.def : WEAPONS[k]; let am = '';
+      if (!def) return;   // (the unit has just changed and the list is still the last one's: next frame it is right)
       let dry = false;
       if (veh.fw && veh.fw[k]) { const w = veh.fw[k]; dry = w.ammo <= 0; am = w.ammo === Infinity ? '' : dry ? 'EMPTY' : String(w.ammo); if (w.cd > 0.3 && !dry) am += ' …'; }
       else if (k === 'torpedo') { const tb = veh.tubes; dry = tb.ready <= 0 && tb.stock <= 0; am = dry ? 'EMPTY' : `${tb.ready}/${tb.def.tubes} tubes · ${tb.stock} in store`; }

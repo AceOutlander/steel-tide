@@ -348,7 +348,7 @@ function geometry(id, fit, lod) {
     if (r.grip) info.hold = [p.x + r.grip[0] * apk, p.y + r.grip[1] * apk, p.z + r.grip[2] * apk];
   }
   g = { body, mag, att: A.empty ? null : A.finish(), info, tris: (body ? body.tris : 0) + (mag ? mag.tris : 0) + A.tris };
-  GEO.set(key, g); if (GEO.size > 160) GEO.delete(GEO.keys().next().value);
+  GEO.set(key, g); if (GEO.size > 400) GEO.delete(GEO.keys().next().value);   // (80 ways to fit a rifle x 3 detail levels; a crew's mix is drawn from them)
   return g;
 }
 

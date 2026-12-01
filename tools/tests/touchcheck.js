@@ -106,10 +106,6 @@ export async function unit(type, nation = 'aethia', opts = {}) {
     player.pitch = 0.5; adv(0.1); const m0 = u().mag; p = T.down('fire'); adv(0.6); T.up(p); adv(0.1); ok('FIRE fires the rifle', u().mag < m0, m0 + ' -> ' + u().mag);
     T.tap('reload'); adv(0.2); ok('RELOAD reloads', u().reloadT > 0, r2(u().reloadT)); adv(3);
     lookTest(); weaponSwitch(); ads();
-    // the two guns and the flashlight (js/sim/soldier.js): WEAPON went to the sidearm above; LIGHT shows only with a flashlight on the gun in hand
-    ok('WEAPON drew the sidearm, with its own magazine', u().selKey === 'side' && u().w === u().guns[1] && u().mag === u().guns[1].st.mag, u().selKey + ' ' + u().mag);
-    ok('LIGHT is hidden without a flashlight', !shown('light'));
-    { const g = u().guns; u().setLoadout({ main: { id: g[0].id, fit: { under: 'light' } }, side: { id: g[1].id, fit: {} }, ret: 'red' }); adv(0.3); const sh = shown('light'); if (sh) { T.tap('light'); adv(0.2); } const on = u().lightOn; if (sh) { T.tap('light'); adv(0.2); } ok('LIGHT shows with a flashlight fitted, and switches it on and off', sh && on && !u().lightOn); }
     ok('SHIELD is hidden without a shield', !shown('shield')); u().shield = true; adv(0.3); ok('SHIELD shows once the marine has one', shown('shield')); u().shield = undefined; adv(0.3);
     // enter / exit: fly the nearest landed helicopter of our side, then get out again
     const ship = u().on, h = ship && world.units.find((x) => x.kind === 'heli' && x.alive && x.nation === u().nation && x.state === 'landed' && x.on === ship && !x.isPlayer);
@@ -125,6 +121,13 @@ export async function unit(type, nation = 'aethia', opts = {}) {
         if (u().kind === 'heli') { adv(0.3); const can = shown('use'); if (can) { T.tap('use'); adv(0.5); } ok('exit: GET OUT of the helicopter flown', can && u().kind === 'soldier', u().kind); }
       } else ok('enter / exit', false, 'no USE button beside a landed helicopter: ' + (player.prompt || 'no prompt'));
     } else ok('enter / exit', false, 'no landed helicopter on this ship to try');
+    // (after the helicopter, which must be reached before the marine shuttle leaves the deck)
+    if (u().kind === 'soldier' && !u().aboard) {
+      // the two guns and the flashlight (js/sim/soldier.js): WEAPON went to the sidearm above; LIGHT shows only with a flashlight on the gun in hand
+      ok('WEAPON drew the sidearm, with its own magazine', u().selKey === 'side' && u().w === u().guns[1] && u().mag === u().guns[1].st.mag, u().selKey + ' ' + u().mag);
+      ok('LIGHT is hidden without a flashlight', !shown('light'));
+      { const g = u().guns; u().setLoadout({ main: { id: g[0].id, fit: { under: 'light' } }, side: { id: g[1].id, fit: {} }, ret: 'red' }); adv(0.3); const sh = shown('light'); if (sh) { T.tap('light'); adv(0.2); } const on = u().lightOn; if (sh) { T.tap('light'); adv(0.2); } ok('LIGHT shows with a flashlight fitted, and switches it on and off', sh && on && !u().lightOn); }
+    }
     common();
   }
   return out;

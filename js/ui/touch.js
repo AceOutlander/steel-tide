@@ -109,14 +109,14 @@ export const LAYOUTS = {
     ['use', 'br', 23, 51, 13], ['cloak', 'br', 38, 51, 13], ['ads', 'br', 53, 51, 13]],
   heli: [...SYS, ['coll', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
   soldier: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['crouch', 'br', 39, 9, 13], ['jump', 'br', 39, 24, 13], ['sprint', 'br', 54, 24, 13], ['use', 'br', 39, 37.5, 13],
-    ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 9, 13]],
+    ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 52.5, 13]],
 };
 export const CLASS_NAMES = { ship: 'Ship', sub: 'Submarine', jet: 'Plane', heli: 'Helicopter', soldier: 'Marine' };
 // how the joystick reads for each class: ships and submarines need a firm push for the throttle, so steering does not nudge it
 const STICKS = { ship: { yDead: 0.5 }, sub: { yDead: 0.5 }, jet: {}, heli: {}, soldier: {} };
 // what a turret-group button is called: a weapon may give its own `short` in WEAPONS; else these, else its calibre or first word
 const SHORT = { mg: 'MG', ciws: 'AA GUN', sam: 'SAM', chin: 'GUN', aam_ir: 'HEAT', aam_rad: 'RADAR', agm: 'MISSILE', torpedo: 'TORPEDO' };
-const shortName = (key) => { const d = WEAPONS[key], m = /^[\d.]+ ?(mm|kg)/i.exec(d.name); return d.short || SHORT[key] || (m ? m[0].toUpperCase() : d.name.split(' ')[0].toUpperCase()); };
+const shortName = (key) => { const d = WEAPONS[key]; if (!d) return ''; const m = /^[\d.]+ ?(mm|kg)/i.exec(d.name); return d.short || SHORT[key] || (m ? m[0].toUpperCase() : d.name.split(' ')[0].toUpperCase()); };
 const USE_WORD = { GET: 'GET OUT', CAST: 'CAST OFF', MAN: 'MAN GUN' };
 const PROMPT = { E: 'USE', T: 'FLY', U: 'SUB', B: 'SHIP', Shift: 'THROTTLE', W: 'COLLECTIVE' };
 
