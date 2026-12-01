@@ -196,7 +196,7 @@ export const CLASS_NAMES = { rifle: 'Rifle', pistol: 'Pistol', smg: 'Submachine 
 
 // ---- THE FLASHLIGHT, THE LASER, AND WHAT MARINES NOTICE -----------------------------------------------------------------------------
 export const LIGHT = {
-  range: 38, angle: 0.42, intensity: 520,   // the beam: metres, half-angle in radians, brightness
+  range: 40, angle: 0.3, intensity: 650,    // the beam: metres, half-angle in radians, brightness
   dazzle: 14,       // metres: a computer-controlled marine this close, looking into the beam, is dazzled
   dazzleCone: 0.3,  // radians: how nearly the beam must point at them (and they at it)
   dazzleSpread: 3,  // a dazzled marine's shots scatter this many times wider

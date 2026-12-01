@@ -217,6 +217,37 @@ the carrier's pad 0, fly to its side's island pad, unload, fly back, load again.
 a deck) near the pad. `dev.shuttleLog()` switches on a log of every leg (takeoff, landed at the island, leaving the
 island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog()` is the landing log.
 
+## Marine weapons
+
+- **One config file:** `js/core/arsenal.js` (imports nothing). Every gun (`GUNS`: id, display `name`, nation, class,
+  slot `main` / `side`, `stats`, attachment `slots`, `defaults`, `price` / `unlock`, `ready`), every attachment
+  (`ATTACHMENTS`: slot, `mul` stat changes, what it switches on, `unlock`), the reticle colours (`RETICLES`), the
+  flashlight, what marines notice (`AWARE`), handling (`HANDLING`), the Gunsmith's bars and `TRADEMARKS`. No weapon
+  number, name or price lives anywhere else. `placeholder: true` marks what the owner has not set. A gun with
+  `ready: false` is hidden everywhere; today the four defaults are ready (M4A1 and USP .45 for Extro, AUG A3 and
+  Glock 17 for Aethia). An unlock is `{ credits, challenge: { kind, n, text } }`: either one unlocks it.
+- **Owned and carried:** `js/core/loadout.js`, kept in `save.data.econ.guns` (bought guns, attachments as
+  `gun:attachment`, reticle colours, challenge counters, the loadout per nation). An old save has no block and gets the
+  defaults. Credits go through `econ.spend`. Challenge counters advance in `Unit.kill` (`js/sim/unit.js`) from the
+  player's own kills with a gun. Real-money items (`money: true`: Prismatic) cannot be bought: "Coming soon".
+- **In battle:** `js/sim/soldier.js`. `u.guns` (two carried guns, each with `st` = `gunStats()`, its own `mag` and
+  `reloadT`), `u.w` the one in hand, `u.selKey` `'main'` / `'side'` (1 / 2, the wheel, WEAPON), `u.ads`, `u.spread()`,
+  `u.lightOn`. `setLoadout(loadout.carry(nation))` for the player (`js/world/battle.js`), `loadout.crew(nation)` for
+  marines worked by the computer. A shot sets `noiseT` / `noiseR` (who hears it: `knows()` in `js/sim/ai.js`) and,
+  unless suppressed, `flashT` / `flashR` (`world.detects` returns `'flash'`; the radar draws a ring).
+- **Models:** `js/units/v2/guns.js` `buildGun(id, fit, { lod, fp, ret })`: code-built stand-ins today, files from
+  `assets/weapons/` when `assets/weapons/index.json` lists them. **docs/WEAPONS.md is the contract** (axes, origin,
+  `ap_*` nodes, the `reticle` plane, budgets). Reticles are a shader on that plane; a magnifying sight's lens is drawn
+  first and masks the gun behind it. First person: `js/sim/v2/fpview.js` (it also owns the ONE flashlight spot light,
+  the player's, hidden when off). Third person: `opts.gun` / `setFigureGun` in `js/units/v2/human.js`.
+- **The Gunsmith** is a Hangar tab: `js/ui/gunsmith.js`, drawn by `js/ui/menus.js` from the shared Hangar parts.
+- **Touch:** WEAPON changes gun, AIM is the sight, `light` (LIGHT) shows only while the gun in hand has a flashlight.
+- **To look and to check:** behind the passcode lock, `dev.gun(mainFit, sideFit, reticle)` and `dev.aim(true)`;
+  `dev.uishot(name, dir, 2, true)` keeps the first-person gun in the picture. `node tools/tests/guncheck.node.mjs`
+  (config: sidegrades, every attachment has a cost, the owner's reticle table), and `guncheck.js` `await run()` on a
+  `?devtest&auto=marine` page (switching, magazines, unlocks, loadouts, effects, the crews' guns; it works on a copy
+  of the save and puts the real one back).
+
 ## Touch and mobile (since Phase 1.5)
 
 Every later phase must also work on a phone: check it at a phone size before pushing.

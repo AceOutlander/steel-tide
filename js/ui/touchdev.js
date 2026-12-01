@@ -31,10 +31,12 @@ export const touchdev = {
 // is redrawn through an SVG image, so pictures inside it are inlined first. Saved by the local test server (POST /__save).
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 async function dataUrl(url) { const r = await fetch(url), b = await r.blob(); return new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); }
-export async function uishot(name = 'ui', dir = 'phase1_5', scale = 2) {
+// fp: true draws the frame as the player sees it, first-person hands and gun included (the default leaves the camera where a
+// check has put it, and that pass is then left out).
+export async function uishot(name = 'ui', dir = 'phase1_5', scale = 2, fp = false) {
   const S = window.__steelTide, w = innerWidth, h = innerHeight, src = gfx.renderer.domElement;
   const out = document.createElement('canvas'); out.width = w * scale; out.height = h * scale; const c = out.getContext('2d');
-  if (menus.showroomActive) menus.renderShowroom(0); else S.app.present(0, false, true);
+  if (menus.showroomActive) menus.renderShowroom(0); else S.app.present(0, false, !fp);
   c.drawImage(src, 0, 0, out.width, out.height);
   let css = ''; for (const l of document.querySelectorAll('link[rel=stylesheet]')) css += await (await fetch(l.href)).text() + '\n';
   const rootStyle = getComputedStyle(document.documentElement), vars = ['--u', '--ink', '--dim', '--line', '--panel', '--panel2', '--accent', '--warn', '--bad', '--good', '--nation', '--sl', '--sr', '--st', '--sb'].map((v) => `${v}:${rootStyle.getPropertyValue(v)}`).join(';');

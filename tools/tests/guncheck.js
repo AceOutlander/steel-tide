@@ -1,0 +1,227 @@
+// Marine weapons check (js/core/arsenal.js, js/core/loadout.js, js/sim/soldier.js, the marines' crews in js/sim/ai.js).
+//   config()     -> config sanity alone. Needs nothing but arsenal.js, so it also runs under Node:
+//                     node tools/tests/guncheck.node.mjs
+//   await run()  -> everything, on a ?devtest page in a battle as a marine (?auto=marine&nation=aethia|extro):
+//                     const m = await import('./tools/tests/guncheck.js'); await m.run()
+//                   -> { pass, fail: [[check, detail], ...], all: [[check, 'pass' | 'FAIL', detail], ...] }
+// run() works on a copy of the save and puts the real one back when it is done (Credits, parts and loadouts untouched).
+// It asserts on the game's own state, never on looks, and makes no sound (devtest pages are muted).
+import * as A from '../../js/core/arsenal.js';
+
+const r2 = (v) => Math.round(v * 100) / 100;
+
+export function config() {
+  const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
+  const STAT = ['dmg', 'rof', 'mag', 'reload', 'range', 'hip', 'ads', 'recoil', 'aim', 'move', 'noise', 'vel'], KINDS = ['kills', 'life', 'hip', 'ads', 'long'];
+  const badUnlock = (u, needsWith) => !u || !(u.credits > 0) || !u.challenge || !KINDS.includes(u.challenge.kind) || !(u.challenge.n > 0) || !u.challenge.text || (u.challenge.kind === 'long' && !(u.challenge.m > 0)) || (needsWith && !(u.challenge.with === 'any' || A.GUN[u.challenge.with]));
+  // guns
+  ok('ids are unique', new Set(A.GUNS.map((g) => g.id)).size === A.GUNS.length && new Set(A.ATTACHMENTS.map((a) => a.id)).size === A.ATTACHMENTS.length && new Set(A.RETICLES.map((r) => r.id)).size === A.RETICLES.length);
+  const noStats = A.GUNS.filter((g) => !g.stats || STAT.some((k) => g.stats[k] === undefined) || !(g.stats.range[0] < g.stats.range[1]) || !(g.stats.range[2] > 0 && g.stats.range[2] <= 1) || !(g.stats.ads < g.stats.hip));
+  ok('every gun has a full, sane stat line', !noStats.length, noStats.map((g) => g.id));
+  const noMeta = A.GUNS.filter((g) => !g.name || !g.desc || !['aethia', 'extro', 'both'].includes(g.nation) || !A.CLASS_NAMES[g.class] || !['main', 'side'].includes(g.slot) || typeof g.ready !== 'boolean');
+  ok('every gun has a name, nation, class and slot', !noMeta.length, noMeta.map((g) => g.id));
+  const noUn = A.GUNS.filter((g) => (g.price === 0 ? g.unlock !== null : badUnlock(g.unlock, true)));
+  ok('every gun is free (a default) or has Credits AND a challenge', !noUn.length, noUn.map((g) => g.id));
+  for (const n of A.NATION_KEYS) for (const s of ['main', 'side']) { const d = A.defaultGun(n, s); ok(`${n} has a ready default ${s} gun`, !!d && d.ready && d.price === 0, d && d.id); }
+  ok('the four default guns are the owner\'s', ['m4a1', 'usp45'].every((id) => A.GUN[id].nation === 'extro' && A.GUN[id].price === 0) && ['aug', 'glock17'].every((id) => A.GUN[id].nation === 'aethia' && A.GUN[id].price === 0));
+  ok('the sniper costs 4,999', A.GUNS.filter((g) => g.class === 'sniper').every((g) => g.unlock.credits === 4999 && g.nation === 'both'));
+  ok('guns not built yet are hidden (ready: false)', A.GUNS.filter((g) => g.price !== 0).every((g) => g.ready === false) && A.gunsFor('aethia', 'main').length === 1 && A.gunsFor('extro', 'side').length === 1);
+  const names = A.GUNS.map((g) => g.name), tm = A.TRADEMARKS;
+  ok('TRADEMARKS lists every real name used', ['M4A1', 'AUG A3', 'USP .45', 'Glock 17', 'MP5', 'MPX', 'TEC-9', 'MAC-11', 'M249', 'RPK', '417', 'Dragunov'].every((n) => names.includes(n) && tm.includes(n)), tm.join(', '));
+  // slots and attachments
+  const badSlot = []; for (const g of A.GUNS) { for (const s in g.slots) for (const a of g.slots[s]) if (!A.ATT[a] || A.ATT[a].slot !== s) badSlot.push(g.id + ':' + a); for (const s in g.defaults) if (!g.slots[s] || !g.slots[s].includes(g.defaults[s])) badSlot.push(g.id + ' default ' + s); }
+  ok('every attachment on a gun exists and belongs to that slot', !badSlot.length, badSlot);
+  const used = new Set(A.GUNS.flatMap((g) => Object.values(g.slots).flat())), orphan = A.ATTACHMENTS.filter((a) => !used.has(a.id) || !A.SLOT_NAMES[a.slot]);
+  ok('every attachment fits a slot of some gun', !orphan.length, orphan.map((a) => a.id));
+  const noAttUn = A.ATTACHMENTS.filter((a) => (a.unlock === null ? !A.GUNS.some((g) => Object.values(g.defaults).includes(a.id)) : badUnlock(a.unlock, false)));
+  ok('every attachment has Credits AND a challenge (or comes built in)', !noAttUn.length, noAttUn.map((a) => a.id));
+  // "every attachment that helps one stat costs another a little": at least one stat better and one worse (or a stated cost in play)
+  const free = A.ATTACHMENTS.filter((a) => a.unlock).filter((a) => {
+    let better = 0, worse = 0; for (const k in a.mul) { const dir = (A.BETTER[k === 'range' ? 'rangeFar' : k] || (k === 'vel' ? 1 : 0)) * (a.mul[k] - 1); if (dir > 0) better++; else if (dir < 0) worse++; }
+    if (a.zoom > 1 || a.suppress || a.laser || a.light || (a.reveal !== undefined && a.reveal < 1)) better++;
+    if ((a.seen || 1) > 1 || (a.reveal || 1) > 1) worse++;
+    return !(better > 0 && worse > 0 && a.good && a.cost);
+  });
+  ok('every attachment has a benefit and a cost', !free.length, free.map((a) => a.id));
+  const s0 = A.gunStats('m4a1', {}), sup = A.gunStats('m4a1', { muzzle: 'supp' }), las = A.gunStats('m4a1', { under: 'laser' }), grip = A.gunStats('m4a1', { under: 'vgrip' }), sc = A.gunStats('m4a1', { sight: 'scope3' });
+  ok('suppressor: quieter, hidden from radar, less range', sup.noise < s0.noise * 0.5 && sup.reveal === 0 && sup.suppressed && sup.rangeFar < s0.rangeFar, `${s0.noise} -> ${r2(sup.noise)} m, range ${s0.rangeFar} -> ${sup.rangeFar}`);
+  ok('laser: tighter hip fire, seen from further', las.hip < s0.hip && las.laser && las.seen > 1, `${s0.hip} -> ${r2(las.hip)}`);
+  ok('grip: less recoil, slower aim', grip.recoil < s0.recoil && grip.aim > s0.aim, `${s0.recoil} -> ${r2(grip.recoil)}`);
+  ok('sights magnify 1x / 1.5x / 3x', A.gunStats('m4a1', { sight: 'holo' }).zoom === 1 && A.gunStats('m4a1', { sight: 'acog' }).zoom === 1.5 && sc.zoom === 3);
+  ok('cleanFit drops what does not fit', JSON.stringify(A.cleanFit('usp45', { sight: 'scope3', under: 'laser', muzzle: 'nope' })) === JSON.stringify({ sight: '', under: 'laser', muzzle: '' }));
+  ok('damage falls off between the near and far range', A.falloff(s0, 0) === 1 && A.falloff(s0, 260) < 1 && A.falloff(s0, 260) > s0.rangeMin && A.falloff(s0, 9999) === s0.rangeMin);
+  // sidegrades: no buyable gun beats its nation's default in the same slot on every stat (and none is worse on every stat)
+  const cmp = []; for (const g of A.GUNS.filter((x) => x.price !== 0)) for (const n of (g.nation === 'both' ? A.NATION_KEYS : [g.nation])) {
+    const d = A.gunStats(A.defaultGun(n, g.slot).id, {}), b = A.gunStats(g.id, {}); let up = 0, down = 0;
+    for (const k in A.BETTER) { const v = (b[k] - d[k]) * A.BETTER[k]; if (v > 1e-9) up++; else if (v < -1e-9) down++; }
+    if (!(up > 0 && down > 0)) cmp.push(`${g.id} vs ${d.id}: ${up} better, ${down} worse`);
+  }
+  ok('buyable guns are sidegrades', !cmp.length, cmp);
+  // the default pair of each slot is level: the same damage a second within 5%
+  const dps = (id) => A.GUN[id].stats.dmg * A.GUN[id].stats.rof;
+  ok('the two nations\' default guns hit equally hard a second', Math.abs(dps('m4a1') / dps('aug') - 1) < 0.05 && Math.abs(dps('usp45') / dps('glock17') - 1) < 0.05, `${dps('m4a1')} / ${dps('aug')}, ${r2(dps('usp45'))} / ${r2(dps('glock17'))}`);
+  // reticle colours: the owner's table, word for word
+  const R = Object.fromEntries(A.RETICLES.map((r) => [r.id, r]));
+  ok('reticle prices are the owner\'s', R.red.price === 0 && R.green.price === 999 && ['blue', 'yellow', 'teal', 'pink', 'orange'].every((k) => R[k].price === 1999) && ['sunset', 'ocean', 'cupcakes'].every((k) => R[k].price === 4999 && R[k].colors.length === 2) && R.none.price === 14999);
+  ok('reticle descriptions are the owner\'s exact words', R.red.desc === 'Changes reticle colour to red.' && R.orange.desc === 'Changes reticle colour to orange.' && R.sunset.desc === 'A soothing sunset touch to your reticle to calm down while firing your gun.'
+    && R.ocean.desc === 'Cool ocean blues for your reticle. Stay calm and steady, even in the deep end.' && R.cupcakes.desc === 'A sweet pink and purple treat for your reticle. Sugar-coated, but still deadly.' && R.none.desc === 'oh wow tryhard flexing here'
+    && R.prismatic.desc === 'Changes your reticle to a rainbow wave that cycles through every colour of the rainbow.');
+  ok('Prismatic is real money and switched off', R.prismatic.money === true && R.prismatic.enabled === false && R.prismatic.cad === 1.99 && R.prismatic.cycle >= 4);
+  const text = JSON.stringify([A.GUNS, A.ATTACHMENTS, A.RETICLES]);
+  ok('no player-visible text says NPC, bot or AI', !/\b(NPC|NPCs|bot|bots|AI)\b/.test(text));
+  return out;
+}
+
+export async function run() {
+  const S = window.__steelTide, { app, world, player, battle, save, input } = S, out = config();
+  const ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
+  const { loadout } = await import('../../js/core/loadout.js'), { econ } = await import('../../js/core/economy.js');
+  const adv = (s) => app.advance(s);
+  // the first-person gun is put together when a frame is drawn, not when the simulation steps: draw a few
+  const fp = (await import('../../js/sim/v2/fpview.js')).fpview, draw = (s = 0.5) => { for (let i = 0; i < Math.ceil(s / 0.05); i++) app.present(0.05, true, false); };
+  const done = () => ({ pass: out.filter((x) => x[1] === 'pass').length, fail: out.filter((x) => x[1] !== 'pass').map((x) => [x[0], x[2]]), all: out });
+  let u = player.unit;
+  if (!u || u.kind !== 'soldier' || !u.alive || u.aboard || !u.on) { ok('setup: in a battle as a marine on a deck', false, 'load ?auto=marine&nation=aethia (or extro) first'); return done(); }
+  const real = JSON.stringify(save.data), realLs = localStorage.getItem('steelTide.save.v1'), nat = u.nation, foe = nat === 'aethia' ? 'extro' : 'aethia', mainId = A.defaultGun(nat, 'main').id, sideId = A.defaultGun(nat, 'side').id;
+  const made = [];
+  try {
+    u.invuln = world.t + 1e6; if (player.mode !== 'first') player.mode = 'first';
+    // ---- the save: an old one loads, purchases, challenges, the loadout per nation ----
+    const old = JSON.parse(real); delete old.econ.guns; localStorage.setItem('steelTide.save.v1', JSON.stringify(old)); save.load();
+    ok('a save from before the Gunsmith loads with the default guns', loadout.set('aethia').main === 'aug' && loadout.set('extro').side === 'usp45' && loadout.set(nat).ret === 'red' && save.data.econ.credits === old.econ.credits, JSON.stringify(save.data.econ.guns));
+    ok('nothing is owned beyond the defaults', loadout.ownsGun(mainId) && !loadout.ownsAtt(mainId, 'holo') && !loadout.ownsRet('green') && !loadout.ownsRet('prismatic') && !loadout.ownsGun('mp5'));
+    save.data.econ.credits = 1000;
+    const poor = loadout.buyAtt(mainId, 'holo'); ok('too few Credits: refused, with the shortfall', !poor.ok && poor.need === 500 && save.data.econ.credits === 1000, JSON.stringify(poor));
+    save.data.econ.credits = 10000;
+    const b1 = loadout.buyAtt(mainId, 'holo'); ok('unlock by Credits: paid once and owned', b1.ok && save.data.econ.credits === 8500 && loadout.ownsAtt(mainId, 'holo') && loadout.buyAtt(mainId, 'holo').ok && save.data.econ.credits === 8500, save.data.econ.credits);
+    ok('a part bought for one gun is not owned on another (ATTACHMENTS_PER_GUN)', A.ATTACHMENTS_PER_GUN ? !loadout.ownsAtt(A.defaultGun(foe, 'main').id, 'holo') : loadout.ownsAtt(A.defaultGun(foe, 'main').id, 'holo'));
+    ok('a part that does not fit cannot be bought', !loadout.buyAtt(sideId, 'scope3').ok && !loadout.buyAtt('mp5', 'holo').ok && save.data.econ.credits === 8500);
+    const br = loadout.buyRet('green'); ok('a reticle colour is bought with Credits', br.ok && save.data.econ.credits === 7501 && loadout.ownsRet('green'));
+    const bp = loadout.buyRet('prismatic'); ok('Prismatic cannot be bought (real money, switched off)', !bp.ok && bp.soon === true && !loadout.ownsRet('prismatic') && save.data.econ.credits === 7501 && !loadout.setRet(nat, 'prismatic').ok);
+    // challenges: counters advance from kills; the item unlocks when the count is reached
+    const need = A.unlockFor(mainId, 'vgrip').challenge.n; let got = [];
+    for (let i = 0; i < need; i++) got = got.concat(loadout.kill({ gun: mainId, ads: i % 2 === 0, dist: 30 + i * 5 }));
+    ok('unlock by challenge: kills with the gun', loadout.ownsAtt(mainId, 'vgrip') && got.includes(mainId + ':vgrip') && loadout.progress(A.unlockFor(mainId, 'vgrip').challenge, mainId).done, `${need} kills`);
+    ok('aimed, hip-fire and long-range kills are counted apart', loadout.counter(mainId, 'ads') === Math.ceil(need / 2) && loadout.counter(mainId, 'hip') === Math.floor(need / 2) && loadout.counter(mainId, 'long80') > 0 && loadout.counter(mainId, 'long80') < need && loadout.counter('any', 'kills') === need, JSON.stringify(save.data.econ.guns.ch[mainId]));
+    ok('kills in one life: the count starts again after a death', (() => { const a = loadout.counter(mainId, 'life'); loadout.died(); loadout.kill({ gun: mainId, ads: true, dist: 10 }); return a === need && loadout.counter(mainId, 'life') === need; })());
+    ok('a sidearm\'s challenges ask for fewer kills', A.unlockFor(sideId, 'supp').challenge.n === Math.ceil(A.ATT.supp.unlock.challenge.n * A.SIDEARM_CHALLENGE) && A.unlockFor(sideId, 'supp').challenge.text.includes(String(A.unlockFor(sideId, 'supp').challenge.n)), A.unlockFor(sideId, 'supp').challenge.text);
+    // the loadout, per nation, through a write and a load
+    ok('fitting needs ownership', !loadout.fitAtt(nat, mainId, 'sight', 'acog').ok && loadout.fitAtt(nat, mainId, 'sight', 'holo').ok && loadout.fitAtt(nat, mainId, 'under', 'vgrip').ok && loadout.setRet(nat, 'green').ok);
+    save.write(); save.load();
+    const c1 = loadout.carry(nat), c2 = loadout.carry(foe);
+    ok('the loadout is saved per nation and loads again', c1.main.id === mainId && c1.main.fit.sight === 'holo' && c1.main.fit.under === 'vgrip' && c1.ret === 'green' && c2.main.fit.sight === '' && c2.ret === 'red' && loadout.ownsAtt(mainId, 'holo') && loadout.counter(mainId, 'kills') === need + 1, JSON.stringify(c1) + ' / ' + JSON.stringify(c2));
+    save.data.econ.guns.load[nat].fit[mainId].sight = 'acog'; save.data.econ.guns.load[nat].main = 'amr50';   // (the ACOG is neither bought nor earned above)
+    ok('an edited save cannot carry what is not owned or not ready', loadout.carry(nat).main.id === mainId && loadout.carry(nat).main.fit.sight === '' && loadout.carry(nat).main.fit.under === 'vgrip', JSON.stringify(loadout.carry(nat).main));
+
+    // ---- in the battle: two guns, their magazines, reload, aiming ----
+    const giv = (main = {}, side = {}, ret = 'red') => { u.setLoadout({ main: { id: mainId, fit: main }, side: { id: sideId, fit: side }, ret }); adv(0.5); };
+    // the marines waiting on this deck are taken out of the way (not those riding the helicopter); the battle replaces them later
+    const clearDeck = () => { for (const m of world.units.slice()) if (m.kind === 'soldier' && m !== u && m.alive && !m.isPlayer && !m.aboard && !m.gun && m.pos.distanceTo(u.pos) < 500) { world.remove(m); m.alive = false; } };
+    const fire = (secs) => { input.mlmb = true; input.lmbHit = true; adv(secs); input.mlmb = false; adv(0.05); };
+    clearDeck(); giv(); player.pitch = 0.6; adv(0.2);
+    const st0 = u.guns[0].st, st1 = u.guns[1].st;
+    ok('a marine carries a main gun and a sidearm, each with a full magazine', u.guns.length === 2 && u.guns[0].id === mainId && u.guns[1].id === sideId && u.guns[0].mag === st0.mag && u.guns[1].mag === st1.mag && u.selKey === 'main', `${u.guns[0].id} ${u.guns[0].mag}, ${u.guns[1].id} ${u.guns[1].mag}`);
+    fire(1); const m0 = u.guns[0].mag;
+    ok('the main gun fires on automatic at its fire rate', st0.mag - m0 >= Math.floor(st0.rof) - 1 && st0.mag - m0 <= Math.ceil(st0.rof) + 1 && u.guns[1].mag === st1.mag, `${st0.mag - m0} rounds in 1 s (rate ${st0.rof})`);
+    input.act('weapon2', true); adv(0.05); input.act('weapon2', false); const swap = u.swapT; adv(0.6);
+    ok('2 draws the sidearm (it takes a moment)', u.selKey === 'side' && u.w === u.guns[1] && swap > 0 && u.mag === st1.mag, r2(swap) + ' s');
+    fire(1); const afterHold = u.guns[1].mag; for (let i = 0; i < 3; i++) fire(0.3);
+    ok('the pistol fires one round a press', afterHold === st1.mag - 1 && u.guns[1].mag === st1.mag - 4 && u.guns[0].mag === m0, `${st1.mag} -> ${afterHold} -> ${u.guns[1].mag}`);
+    input.act('reload', true); adv(0.05); input.act('reload', false); const rT = u.reloadT; adv(st1.reload + 0.2);
+    ok('each gun reloads its own magazine in its own time', Math.abs(rT - st1.reload) < 0.2 && u.guns[1].mag === st1.mag && u.guns[0].mag === m0, `${r2(rT)} s; main still ${m0}`);
+    input.wheel = 1; adv(0.1); const w1 = u.selKey; adv(0.5); input.wheel = -1; adv(0.1); const w2 = u.selKey; adv(0.5); input.act('weapon1', true); adv(0.05); input.act('weapon1', false); adv(0.5);
+    ok('the wheel and 1 change gun too', w1 === 'main' && w2 === 'side' && u.selKey === 'main', `${w1}, ${w2}, ${u.selKey}`);
+    u.reload(); adv(0.3); u.selKey = 'side'; adv(0.5); u.selKey = 'main'; adv(0.5);
+    ok('changing gun breaks off a reload', u.guns[0].reloadT === 0 && u.guns[0].mag === m0);
+    u.reload(); adv(st0.reload + 0.2); ok('the main gun reloads', u.guns[0].mag === st0.mag);
+    u.guns[0].mag = 1; fire(0.6); adv(0.1); ok('an empty magazine starts a reload', u.guns[0].mag === 0 && u.reloadT > 0, r2(u.reloadT)); adv(st0.reload + 0.2);
+    // aiming: the sight comes up in the gun's aim time, the scatter closes, the view closes in by the sight's power
+    const fov0 = S.gfx.camera.fov; input.mrmb = true; adv(st0.aim * 0.5); const half = player.zoom; adv(st0.aim + 0.3);
+    fire(0.25); const adsSp = u.spreadNow, fov1 = S.gfx.camera.fov; input.mrmb = false; adv(st0.aim + 0.3); fire(0.25); const hipSp = u.spreadNow;
+    ok('aiming takes the gun\'s aim time', half > 0.3 && half < 0.75 && player.zoom < 0.05, r2(half) + ' half-way');
+    ok('aimed fire scatters less than hip fire, by the gun\'s numbers', Math.abs(adsSp * 1000 - st0.ads) < 0.05 && Math.abs(hipSp * 1000 - st0.hip) < 0.05, `${r2(adsSp * 1000)} / ${r2(hipSp * 1000)} mrad`);
+    ok('iron sights lean in a little', Math.abs(fov0 / fov1 - A.HANDLING.adsZoom) < 0.03, r2(fov0 / fov1) + 'x');
+    for (const [sight, want] of [['holo', A.HANDLING.adsZoom], ['acog', 1.5 * A.HANDLING.opticZoom], ['scope3', 3 * A.HANDLING.opticZoom]]) {
+      giv({ sight }); input.mrmb = true; adv(u.w.st.aim + 0.4); draw(); const z = fov0 / S.gfx.camera.fov, ret = fp.scene.getObjectByName('reticle');
+      input.mrmb = false; adv(u.w.st.aim + 0.4);
+      ok(`${sight}: the view closes in ${r2(want)}x and the sight carries a reticle`, Math.abs(z - want) < 0.05 && !!ret && ret.material.uniforms.uKind.value >= 0, r2(z) + 'x');
+    }
+    giv({}, { sight: 'cobra' }); u.selKey = 'side'; adv(0.6); input.mrmb = true; adv(0.5); draw(); { const ret = fp.scene.getObjectByName('reticle'); ok('the pistol aims through its cobra sight', player.zoom > 0.95 && !!ret && ret.material.uniforms.uKind.value === 2 && fp.state.gun === sideId, fp.state.gun); } input.mrmb = false; adv(0.4); u.selKey = 'main'; adv(0.6);
+    // reticle colours reach the sight
+    { const look = (ret) => { giv({ sight: 'holo' }, {}, ret); draw(); const m = fp.scene.getObjectByName('reticle').material.uniforms; return [m.uMode.value, '#' + m.uA.value.getHexString(), '#' + m.uB.value.getHexString()]; };
+      const a = look('green'), b = look('ocean'), c = look('none'), d = look('prismatic');
+      ok('the reticle takes the loadout\'s colour: solid, gradient, none, Prismatic', a[0] === 0 && a[1] === a[2] && b[0] === 0 && b[1] !== b[2] && c[0] === 2 && d[0] === 1, JSON.stringify([a, b, c, d])); }
+    // ---- attachment effects ----
+    const kick = (fit) => { giv(fit); player.pitch = 0.6; adv(1); const p0 = player.pitch, n0 = u.shots; input.mlmb = true; adv(0.5); const k = (player.pitch - p0) / Math.max(1, u.shots - n0); input.mlmb = false; adv(1.2); return k; };   // climb per round
+    const k0 = kick({}), k1 = kick({ under: 'vgrip' }), k2 = kick({ muzzle: 'brake' });
+    ok('grip and muzzle brake: less recoil in the hands', k1 < k0 * 0.9 && k2 < k0 * 0.9 && k0 > 0.002, `${r2(k0 * 57.3)} deg a round bare, ${r2(k1 * 57.3)} grip, ${r2(k2 * 57.3)} brake`);
+    giv({ under: 'laser' }); fire(0.2); const lasSp = u.spreadNow; ok('laser: tighter hip fire in play', lasSp < hipSp * 0.75, `${r2(hipSp * 1000)} -> ${r2(lasSp * 1000)} mrad`);
+    ok('laser: computer-controlled marines spot you from further', u.seenK > 1, u.seenK);
+    // the flashlight: a key and a touch button, one real light, dazzle
+    giv({ under: 'light' });
+    input.act('light', true); adv(0.05); input.act('light', false); adv(0.2); draw(0.1); const on1 = u.lightOn, torch = fp.torch, lit = !!torch && torch.visible; const lights = []; S.gfx.scene.traverse((o) => { if (o.isSpotLight) lights.push(o.name); });
+    input.act('light', true); adv(0.05); input.act('light', false); adv(0.2); draw(0.1);
+    ok('F switches the flashlight: one spot light, hidden when off', on1 && lit && !u.lightOn && !torch.visible && lights.length === 1, lights.join(','));
+    giv({}); input.act('light', true); adv(0.05); input.act('light', false); adv(0.1); draw(0.1); ok('no flashlight fitted: nothing to switch on', !u.lightOn && !(fp.torch && fp.torch.visible));
+    // ---- computer-controlled marines: what they notice, the guns they carry, the kills ----
+    const ship = u.on, place = (m, dz, dx = 0) => { const l = u.local.clone(); l.x += dx; l.z += dz; m.placeOn(ship, l); m.vy = 0; adv(0.05); };
+    const spawn = (n, dz, dx = 0, lo = null) => { const m = battle.spawnMarine(n, 'deck'); made.push(m); place(m, dz, dx); if (lo) m.setLoadout(lo); m.ai.think = 0; return m; };
+    const away = (m) => { m.invuln = 0; if (m.alive) { world.remove(m); m.alive = false; } };
+    // where is the deck long enough? try both ways along it
+    const far = (d) => { const l = u.local.clone(); l.z += d; return !!S.dev && true && ship.model.decks.some((k) => l.x > k.x0 + 1 && l.x < k.x1 - 1 && l.z > k.z0 + 1 && l.z < k.z1 - 1 && Math.abs(k.y - l.y) < 1); };
+    const dir = far(-70) ? -1 : far(70) ? 1 : 0;
+    if (!dir) ok('setup: 70 m of deck', false, 'stand on the carrier flight deck');
+    else {
+      player.yaw = dir < 0 ? ship.yaw : ship.yaw + Math.PI; player.pitch = 0; adv(0.2);
+      // noise: an enemy 60 m beyond eyesight hears an open rifle and not a suppressed one
+      u.invuln = world.t + 1e6; const dFar = Math.min(A.AWARE.sight + 60, 230);
+      // (the listener is put in the sea abeam, further off than a marine can see; it swims, and its crew still thinks)
+      const hears = (fit) => {
+        clearDeck(); adv(A.AWARE.heard + 0.5); const e = battle.spawnMarine(foe, 'deck'); made.push(e); e.placeAt(u.pos.x + Math.cos(ship.yaw) * dFar, 0, u.pos.z - Math.sin(ship.yaw) * dFar);
+        giv(fit); player.pitch = 0.9; e.ai.think = 0; adv(0.1); const before = e.ai.target === u, d = e.pos.distanceTo(u.pos); fire(0.3); e.ai.think = 0; adv(0.3);
+        const r = [before, e.ai.target === u, r2(u.noiseR), Math.round(d)]; away(e); return r;
+      };
+      const loud = hears({}), quiet = hears({ muzzle: 'supp' });
+      ok('an open shot is heard beyond eyesight; a suppressed one is not', !loud[0] && loud[1] && !quiet[0] && !quiet[1] && quiet[2] < loud[2] * 0.5 && loud[3] > A.AWARE.sight, `open ${JSON.stringify(loud)}, suppressed ${JSON.stringify(quiet)}`);
+      // radar: the open shooter flashes onto enemy radar from far away, the suppressed one does not
+      const flash = (fit) => { adv(A.AWARE.radarFlash + 0.5); giv(fit); player.pitch = 0.9; fire(0.2); return [u.flashT > world.t, r2(u.flashR), world.detects({ def: { radar: 0, sig: 1 }, kind: 'ship', pos: u.pos }, u, 1000)]; };
+      const f0 = flash({}), f1 = flash({ muzzle: 'supp' }), f2 = flash({ muzzle: 'fhider' });
+      ok('radar: an open shot flashes at 1 km, a flash hider halves it, a suppressor shows nothing', f0[0] && f0[2] === 'flash' && !f1[0] && f1[2] !== 'flash' && f2[1] === f0[1] * 0.5, JSON.stringify([f0, f1, f2])); adv(A.AWARE.radarFlash + 0.5);
+      // dazzle: a flashlight in the face at short range
+      clearDeck(); giv({ under: 'light' }); player.pitch = 0; const e2 = spawn(foe, dir * 8); e2.invuln = world.t + 1e6; player.yaw = Math.atan2(-(e2.pos.x - u.pos.x), -(e2.pos.z - u.pos.z)); adv(0.3); /* (the ship has turned since the yaw was set: face them again) */ const d0 = e2.dazzT > world.t; u.w.lightOn = true; adv(0.5); const d1 = e2.dazzT > world.t, sp1 = e2.spread(); u.w.lightOn = false; adv(A.LIGHT.dazzleSecs + 0.5); const sp2 = e2.spread();
+      ok('the flashlight dazzles a computer-controlled marine it shines on up close', !d0 && d1 && sp1 > sp2 * 2 && !(e2.dazzT > world.t), `scatter ${r2(sp1 * 1000)} mrad dazzled, ${r2(sp2 * 1000)} after`); away(e2);
+      // a computer-controlled marine fires its rifle, then draws its pistol when the rifle is empty and the enemy is close
+      for (const n of A.NATION_KEYS) {
+        clearDeck(); const dn = n === nat ? foe : nat, rifle = A.defaultGun(n, 'main').id, pistol = A.defaultGun(n, 'side').id;
+        const a = spawn(n, dir * 12, -3), t = spawn(dn, dir * 20, -3); t.invuln = world.t + 1e6; t.ai = null; t.ctl.fire = false; a.invuln = world.t + 1e6; a.ai.think = 0; if (n !== nat) u.invuln = world.t + 1e6;
+        let s0 = a.shots; for (let i = 0; i < 40 && a.shots - s0 < 5; i++) adv(0.25); const withRifle = a.shots - s0, g1 = a.w.id;
+        a.guns[0].mag = 0; a.guns[0].reloadT = 0; a.ai.think = 0; a.ai.burst = 2; let drew = false; s0 = a.shots; let pShots = 0;
+        for (let i = 0; i < 60 && pShots < 2; i++) { adv(0.25); if (a.slot === 1) { if (!drew) { drew = true; s0 = a.shots; } pShots = a.shots - s0; } }
+        ok(`a computer-controlled ${n} marine fires the ${A.GUN[rifle].name}, then the ${A.GUN[pistol].name}`, withRifle >= 5 && g1 === rifle && drew && pShots >= 2 && a.guns[1].id === pistol, `${withRifle} rifle rounds, ${pShots} pistol rounds`);
+        ok(`computer-controlled ${n} marines carry their nation's defaults with attachments that fit`, a.guns[0].id === rifle && JSON.stringify(a.guns[0].fit) === JSON.stringify(A.cleanFit(rifle, a.guns[0].fit)));
+        away(a); away(t);
+      }
+      // kills: one by a computer-controlled marine, one on a computer-controlled marine by the player (which counts for challenges)
+      clearDeck(); const killer = spawn(nat, dir * 10, -4), victim = spawn(foe, dir * 22, -4); killer.invuln = world.t + 1e6; victim.ai = null; victim.ctl.fire = false; victim.invuln = 0;
+      for (let i = 0; i < 120 && victim.alive; i++) adv(0.25);
+      ok('a kill by a computer-controlled marine', !victim.alive && victim.lastHitBy === killer && !!victim.lastHitDef && victim.lastHitDef.gun === killer.w.id, victim.alive ? 'still alive, hp ' + r2(victim.hp) : `with the ${victim.lastHitDef && victim.lastHitDef.name}`); away(killer);
+      clearDeck(); giv({ sight: 'holo' }); const v2 = spawn(foe, dir * 20); v2.ai = null; v2.ctl.fire = false; v2.invuln = 0; const kc = loadout.counter(mainId, 'kills'), ac = loadout.counter(mainId, 'ads'), cr0 = econ.credits;
+      const onIt = () => { player.yaw = Math.atan2(-(v2.pos.x - u.pos.x), -(v2.pos.z - u.pos.z)); player.pitch = Math.atan2(v2.pos.y + 1.0 - (u.pos.y + 1.68), u.pos.distanceTo(v2.pos)); };
+      onIt(); input.mrmb = true; adv(0.6); const hp0 = v2.hp;
+      for (let i = 0; i < 80 && v2.alive; i++) { onIt(); input.mlmb = true; adv(0.1); } input.mlmb = false; input.mrmb = false; adv(0.3);   // (held back on target: the muzzle climbs)
+      ok('a kill on a computer-controlled marine, aimed, counted for the challenges', !v2.alive && loadout.counter(mainId, 'kills') === kc + 1 && loadout.counter(mainId, 'ads') === ac + 1, v2.alive ? `still alive, hp ${hp0} -> ${r2(v2.hp)}` : `kills ${kc} -> ${loadout.counter(mainId, 'kills')}`);
+    }
+    // nothing above may leave an error behind
+    ok('the HUD lists both guns with their rounds', (() => { adv(0.3); const t = document.getElementById('hud') ? document.getElementById('hud').innerText : ''; return t.includes(A.GUN[mainId].name) && t.includes(A.GUN[sideId].name); })());
+  } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }
+  finally {
+    for (const m of made) if (m.alive) { world.remove(m); m.alive = false; }
+    input.mlmb = false; input.mrmb = false;
+    // the real save back, exactly as it was, and the marine's own loadout with it
+    if (realLs === null) localStorage.removeItem('steelTide.save.v1'); else localStorage.setItem('steelTide.save.v1', realLs);
+    save.data = JSON.parse(real); loadout.died();
+    if (player.unit && player.unit.kind === 'soldier' && player.unit.alive) { player.unit.setLoadout(loadout.carry(player.unit.nation)); app.advance(0.3); }
+    ok('the real save is back as it was', localStorage.getItem('steelTide.save.v1') === realLs && JSON.stringify(save.data) === real);
+  }
+  return done();
+}

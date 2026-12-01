@@ -320,7 +320,9 @@ function geometry(id, fit, lod) {
   const info = { muzzle: V(D.ap.muzzle), eye: V(D.eye), zoom: 1, ret: null, emit: null, lamp: 0, hold: D.hold, fileAtt: [] };
   // attach points: from the file's ap_* nodes when there is one, else the table above
   const ap = { sight: V(D.ap.sight), under: V(D.ap.under), muzzle: V(D.ap.muzzle) }; let apk = k;
-  if (file) { file.updateMatrixWorld(true); for (const s in ap) { const n = node(file, 'ap_' + s); if (n) { n.getWorldPosition(ap[s]); apk = n.getWorldScale(_v).x || k; } } const e = node(file, 'ap_eye'); if (e) e.getWorldPosition(info.eye); info.muzzle.copy(ap.muzzle); }
+  if (file) { file.updateMatrixWorld(true); for (const s in ap) { const n = node(file, 'ap_' + s); if (n) { n.getWorldPosition(ap[s]); apk = n.getWorldScale(_v).x || k; } } const e = node(file, 'ap_eye'); if (e) e.getWorldPosition(info.eye); info.muzzle.copy(ap.muzzle);
+    const rd = (n) => { const o = node(file, n); return o ? o.getWorldPosition(new THREE.Vector3()) : null; };
+    info.apMag = rd('ap_mag'); info.eject = rd('ap_eject'); const gl = rd('ap_grip_l'); if (gl) info.hold = gl.toArray(); }
   let body = null, mag = null;
   if (!file) {
     const P = new Parts(), M = new Parts();
@@ -363,7 +365,7 @@ export function buildGun(id, fit, o = {}) {
     mag = G.mag ? meshOf(G.mag, lod) : new THREE.Object3D(); mag.castShadow = lod < 1; mag.position.set(D.mag[0], D.mag[1], D.mag[2]); r.add(mag);
   }
   if (G.att) r.add(meshOf(G.att, lod));
-  for (const a of I.fileAtt) { const c = pickLod(FILES.att.get(a.id).clone(true), Math.min(lod, 1)); c.position.copy(a.pos); c.scale.setScalar(a.k); const rp = node(c, 'reticle'); if (rp) { if (o.fp) { rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, !!rp.userData.mask); if (rp.userData.mask) rp.renderOrder = -10; } else rp.visible = false; } r.add(c); }
+  if (lod < 2) for (const a of I.fileAtt) { const c = pickLod(FILES.att.get(a.id).clone(true), Math.min(lod, 1)); c.position.copy(a.pos); c.scale.setScalar(a.k); const rp = node(c, 'reticle'); if (rp) { if (o.fp) { rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, !!rp.userData.mask); if (rp.userData.mask) rp.renderOrder = -10; } else rp.visible = false; } r.add(c); }
   // the reticle (first person only: nobody else can see into a sight)
   let reticle = null;
   if (o.fp && I.ret) {
@@ -384,11 +386,11 @@ export function buildGun(id, fit, o = {}) {
       if (!o.fp) { const glow = new THREE.Mesh(S.cone, S.glowMat); glow.position.copy(I.emit); glow.rotation.x = PI / 2; glow.scale.set(0.9, 2.2, 0.9); glow.renderOrder = 7; glow.visible = false; glow.name = 'lampglow'; lamp.userData.glow = glow; r.add(glow); }
     }
   }
-  const hold = wristFor(I.hold), mp = file && mag.parent ? mag.position.clone() : V(D.mag);
+  const hold = wristFor(I.hold), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
   r.userData = {
-    id, fit: f, mag, magPos: mp, butt: V(D.butt), muzzle: I.muzzle.clone(), eject: V(D.eject), sight: I.eye.clone(), wristR: V(D.wristR), wristL: hold,
+    id, fit: f, mag, magPos: mp, butt: V(D.butt), muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(D.wristR), wristL: hold,
     // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
-    rl: { hold: [mp.x - 0.046 - hold.x, mp.y - 0.166 - hold.y, mp.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
+    rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
     eye: I.eye.clone(), zoom: I.zoom, hip: V(D.hip), pistol: !!D.pistol, len: D.len, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
   };
   return r;
