@@ -202,6 +202,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hnote { color: var(--dim); font-size: .8em; line-height: 1.4; margin: .5em 0 0; } .hmsg { min-height: 2.6em; color: #ffd98a; } .need { color: #ff9c92; font-weight: 700; }
 .hact { display: flex; flex-direction: column; gap: .5em; margin-top: auto; } .unitinfo .hact .btn { margin-top: 0; }
 .hdrag { cursor: grab; pointer-events: auto; } .hdrag:active { cursor: grabbing; }
+/* ---- Gunsmith (a Hangar tab, js/ui/gunsmith.js): slot headings, stat bars with the change a part makes, challenge progress, the reticle picture ---- */
+.gshead { margin: 1em 0 0; font-size: .74em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.unitinfo h3 { margin: .5em 0 .1em; font-size: 1.05em; }
+.gsbar { display: grid; grid-template-columns: 6.6em 1fr auto; gap: .5em; align-items: center; font-size: .8em; margin-top: .34em; }
+.gsbar i { position: relative; height: .5em; background: rgba(255, 255, 255, .1); border-radius: .3em; overflow: hidden; }
+.gsbar u { position: absolute; left: 0; top: 0; bottom: 0; background: #9fc4dd; } .gsbar em { position: absolute; top: 0; bottom: 0; }
+.gsbar em.up { background: var(--good); } .gsbar em.down { background: var(--bad); }
+.gsbar b { font-weight: 600; min-width: 4.2em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .gsbar b .up { color: var(--good); } .gsbar b .down { color: var(--bad); }
+.gsprog { height: .45em; background: rgba(255, 255, 255, .1); border-radius: .3em; overflow: hidden; margin: .4em 0 .2em; } .gsprog u { display: block; height: 100%; background: #ffcf4a; }
+.gspm { margin: .2em 0; font-size: .86em; line-height: 1.35; } .gspm.good::before { content: "+ "; color: var(--good); font-weight: 700; } .gspm.cost::before { content: "\2212  "; color: var(--bad); font-weight: 700; }
+.gsret { display: block; width: 9em; height: 9em; margin: .5em auto; border-radius: .5em; border: 1px solid var(--line); }
+.gssw { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.15em; margin-right: .5em; border: 1px solid rgba(0, 0, 0, .6); }
 
 /* ---- store and account ---- */
 .storerow { display: flex; gap: .5em; margin: 0 0 .6em; } .soon { color: var(--dim); font-size: .8em; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 .6em; }

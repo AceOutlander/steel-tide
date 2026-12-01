@@ -157,7 +157,7 @@ export const ATTACHMENTS = [
     good: 'A visible dot: much tighter hip fire', cost: 'The beam shows: computer-controlled marines spot you from further away',
     unlock: { credits: 2000, challenge: { kind: 'hip', n: 12, text: 'Get 12 hip-fire kills with this gun' }, placeholder: P } },
   { id: 'light', name: 'Flashlight', slot: 'under', light: true, mul: { aim: 1.04 },
-    good: 'Lights dark interiors and dazzles computer-controlled marines it shines on up close', cost: 'A little slower to aim; while it is on you are spotted from further away',
+    good: 'Lights dark interiors: it also dazzles computer-controlled marines it shines on up close', cost: 'A little slower to aim; while it is on you are spotted from further away',
     unlock: { credits: 1000, challenge: { kind: 'kills', n: 10, text: 'Get 10 kills with this gun' }, placeholder: P } },
   { id: 'bipod', name: 'Bipod', slot: 'under', mul: { recoil: 0.85, aim: 1.1 }, crouch: { recoil: 0.6, ads: 0.75 },
     good: 'Less recoil, much less when crouched', cost: 'Slower to bring the sight up',

@@ -22,6 +22,9 @@ import { applyEmblem } from '../gfx/emblem.js';
 import { battle } from '../world/battle.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
 import { touch } from './touch.js';
+import { gunsmith, gs } from './gunsmith.js';
+import { loadout } from '../core/loadout.js';
+import { buildGun } from '../units/v2/guns.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -173,7 +176,7 @@ const SCREENS = {
   },
   // Hangar: try on, buy and equip looks. Left: tabs and the list; middle: the 3D preview; right: the selected item.
   hangar: () => {
-    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories'], ['names', 'Names']], N = NATIONS[hg.nation];
+    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories'], ['guns', 'Gunsmith'], ['names', 'Names']], N = NATIONS[hg.nation];
     const list = ITEMS.filter((i) => i.kind === hg.tab && ready(i.id));
     // the Names tab lists the units instead of items: each ship, submarine and aircraft type with the name it carries
     const nrow = (k) => { const nm = names.unit(hg.nation, k); return `<button class="hitem${k === hg.unit ? ' on' : ''}" data-nunit="${k}" style="--tier:${nm ? '#ffcf4a' : '#9aa7b0'}"><b>${UNITS[k].label}</b><small>${N.classes[k]}</small><span class="st">${nm ? esc(nm) : 'No name'}</span></button>`; };
@@ -182,6 +185,7 @@ const SCREENS = {
     return `<div class="screen"><div class="topbar"><h1>Hangar</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
       <div class="unitsel"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-htab="${t[0]}" class="${hg.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
+        ${hg.tab === 'guns' ? gunsmith.list(hg.nation) : ''}
         ${hg.tab === 'names' ? `<p class="hnote">One name for each unit type, per nation. First name ${fmtCredits(NAME_PRICES.first)}, rename ${fmtCredits(NAME_PRICES.rename)}.</p>${NAMEABLE.map(nrow).join('')}` : ''}
         ${hg.tab === 'paint' || hg.tab === 'emblem' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>${shown ? `<p class="hnote">Named <b class="uname">${esc(shown)}</b></p>` : ''}` : hg.tab === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}
         ${list.map(row).join('')}</div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
@@ -272,6 +276,8 @@ const ONLY_AIR = 'Jets and helicopters only';
 // The unit on show is the player's choice ("Show on"): selecting an item never changes it. A paint that unit cannot
 // wear is not drawn on it; the unit stays as it is equipped now.
 function hangarPreview() {
+  // the Gunsmith: the gun on the bench, with the part being tried on, side on (it turns only when dragged)
+  if (hg.tab === 'guns') { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'gun', gun: gunsmith.preview(hg.nation) }); if (was !== 'gun' && show.pivot) show.pivot.rotation.y = 0; return; }
   if (hg.tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
   const it = ITEM[hg.sel]; if (!it) return;
   if (it.kind === 'paint') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.fits(it.id, hg.unit) ? it.key : cosmetics.paintFor(hg.nation, hg.unit) });
@@ -295,6 +301,7 @@ function nameInfo() {
     <div class="hact">${act}</div><p class="hnote">Names are saved for ${NATIONS[hg.nation].name}: your ${NATIONS[otherNation(hg.nation)].name} ${d.label} can carry a different one. A name is a look only.</p>`;
 }
 function hangarInfo() {
+  if (hg.tab === 'guns') { const box = el('hinfo'); if (box) { box.innerHTML = gunsmith.info(hg.nation); gunsmith.drawReticle(hg.nation, show.t); } return; }
   if (hg.tab === 'names') return nameInfo();
   const box = el('hinfo'), it = ITEM[hg.sel]; if (!box || !it) return;
   const own = cosmetics.owns(it.id), eq = cosmetics.isEquipped(hg.nation, it.id, hg.unit), short = Math.max(0, it.price - econ.credits), T = TIERS[it.tier];
@@ -348,17 +355,25 @@ function showroomSet(custom = null) {
     show.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 4000); show.pivot = new THREE.Group(); show.scene.add(show.pivot);
   }
   const emblem_ = custom && custom.emblem !== undefined ? custom.emblem : cosmetics.emblemFor(nation_);
-  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') : '');
+  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) : '');
   show.unit = unit_; show.paint = custom ? custom.paint || '' : cosmetics.paintFor(nation_, unit_);
   if (!show.cache[key]) {
     const nation = nation_, unit = unit_; // the build below uses these names
-    let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)) }); g.userData.size = 2.6; g.userData.lift = 0; }
+    let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
+    else if (unit === 'gun') { // a gun on the Gunsmith's bench: held at chest height, turned side on, its middle over the pivot
+      g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0 }), ud = m.userData, turn = new THREE.Group();
+      m.position.set(0, ud.pistol ? 0.02 : -0.03, -(ud.butt.z * (ud.pistol ? 0.1 : 1) + ud.muzzle.z) / 2); turn.rotation.y = Math.PI / 2 + 0.5; turn.add(m); g.add(turn);
+      g.userData.size = Math.max(0.42, ud.pistol ? ud.len : ud.butt.z - ud.muzzle.z); g.userData.lift = 1.3; g.userData.gun = true;
+    }
     else { g = BUILDERS[unit](nation, 0); applyPaint(g, nation, custom ? custom.paint : cosmetics.paintFor(nation, unit)); applyEmblem(g, nation, emblem_); const m = g.userData.model, d = m.dims; g.userData.size = Math.max(d.length, d.span || 0, d.beam || 0); g.userData.lift = UNITS[unit].kind === 'jet' || UNITS[unit].kind === 'heli' ? m.gearHeight : UNITS[unit].kind === 'sub' ? d.draft + 1 : d.draft + 0.5; if (m.gear) for (const gr of m.gear) gr.visible = true; if (m.burners) for (const b of m.burners) b.visible = false; }
     show.cache[key] = g; show.keys = show.keys || []; show.keys.push(key); if (show.keys.length > 14) delete show.cache[show.keys.shift()]; // keep the cache small
   }
   if (show.model) show.pivot.remove(show.model);
   show.model = show.cache[key]; show.model.position.y = show.model.userData.lift; show.pivot.add(show.model);
   const s = show.model.userData.size; show.ring.scale.setScalar(s * 0.62); show.dist = s * 1.85 + 3; /* far enough that the whole unit fits between the two panels at any angle */ show.h = s * 0.26 + 1.0; show.look = show.model.userData.lift + s * 0.07;
+  show.scene.environmentIntensity = show.model.userData.gun ? 2.2 : 0.6; // (a dark gun needs more of the sky on it to show its shape)
+  // a gun is sized to the gap between the two panels (wide on a desktop, narrow on a phone), whatever is fitted to its muzzle
+  if (show.model.userData.gun) { const dr = el('hdrag'), free = dr && dr.clientWidth ? dr.clientWidth / innerWidth : 0.45; show.dist = Math.max(s * 1.1, s / (0.78 * free * 2 * Math.tan((16 * Math.PI) / 180) * (gfx.w / gfx.h)) / 1.27); show.h = show.model.userData.lift + s * 0.08; show.look = show.model.userData.lift; show.ring.scale.setScalar(0.7); }
   show.ring.material.color.set(NATIONS[nation].color);
 }
 
@@ -478,8 +493,13 @@ export const menus = {
     if (d.verify !== undefined) { const code = ((el('acct-code') || {}).value || '').trim(); st.msg = 'Checking…'; store.verify(st.email, code).then((r) => { st.msg = r.ok ? 'Signed in. Your account keeps your Credits and items on any computer.' : r.message || 'That code is not right.'; if (r.ok) { st.sent = false; st.fresh = true; } if (cur === 'account') this.refresh(); }); return; }
     if (d.signout !== undefined) { store.signOut().then(() => { st.msg = 'Signed out. Playing as a guest.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     if (d.delacct !== undefined) { if (!st.del) { st.del = true; st.msg = 'This removes your account, Credits and cosmetics from the server for good.'; return this.refresh(); } st.del = false; store.deleteAccount().then((r) => { st.msg = r.ok ? 'Account deleted.' : r.message || 'Could not delete the account.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
-    if (d.htab) { hg.tab = d.htab; if (d.htab !== 'names') hg.sel = ITEMS.find((i) => i.kind === hg.tab && ready(i.id)).id; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
-    if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; hg.confirm = ''; return this.refresh(); }
+    // ---- the Gunsmith (js/ui/gunsmith.js): its own clicks; the lists keep their place when the page is redrawn ----
+    if (cur === 'hangar' && hg.tab === 'guns' && gunsmith.click(d, hg.nation)) {
+      const a = root.querySelector('.unitlist'), b = el('hinfo'), ya = a ? a.scrollTop : 0, yb = b ? b.scrollTop : 0; this.refresh();
+      const a2 = root.querySelector('.unitlist'), b2 = el('hinfo'); if (a2) a2.scrollTop = ya; if (b2) b2.scrollTop = d.gsact ? yb : 0; return;
+    }
+    if (d.htab) { hg.tab = d.htab; if (d.htab !== 'names' && d.htab !== 'guns') hg.sel = ITEMS.find((i) => i.kind === hg.tab && ready(i.id)).id; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
+    if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; hg.confirm = ''; gs.gun = ''; gs.rpick = ''; gunsmith.reset(); return this.refresh(); }
     if (d.item) { hg.sel = d.item; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.buy) { if (hg.confirm !== d.buy) { hg.confirm = d.buy; hangarInfo(); return; } hg.confirm = '';
       if (store.signedIn) { hg.msg = 'Buying…'; hangarInfo(); store.buyCosmetic(d.buy).then((r) => { hg.msg = r.ok ? 'Bought. It is yours for good.' : r.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : r.message || 'Could not buy that.'; if (cur === 'hangar') this.refresh(); }); return; }
@@ -491,7 +511,7 @@ export const menus = {
         : (r.on ? (it.air ? 'Painted on every jet and helicopter.' : 'Painted on all units.') : (it.air ? 'Removed from every jet and helicopter.' : 'Removed from all units.')) + (r.skipped ? ' Ships and submarines cannot wear it, so they were skipped.' : '');
       if (r.ok) store.saveEquip(); return this.refresh();
     }
-    if (d.store !== undefined) { if (store.enabled) this.show('store'); else { hg.msg = 'Store coming soon.'; if (cur === 'hangar') hangarInfo(); else this.notice('Store coming soon.'); } return; }
+    if (d.store !== undefined) { if (store.enabled) this.show('store'); else { hg.msg = gs.msg = 'Store coming soon.'; if (cur === 'hangar') hangarInfo(); else this.notice('Store coming soon.'); } return; }
     if (d.continue !== undefined) { this.show('units', { redeploy: true, next: true }); return; }
     if (d.resume !== undefined) return app.resume();
     if (d.change !== undefined) return app.changeUnit();
@@ -511,8 +531,12 @@ export const menus = {
     if (id === 'resScale') gfx.resize(); if (id === 'fov') { gfx.camera.fov = v; gfx.camera.updateProjectionMatrix(); } if (id === 'sfx' || id === 'music') audio.setVolumes(s.sfx, s.music);
   },
   renderShowroom(dt) {
-    if (!show.scene || !show.model) return; show.t += dt; if (!hg.drag) show.pivot.rotation.y += dt * (cur === 'hangar' ? 0.22 : 0.35);
+    if (!show.scene || !show.model) return; show.t += dt; if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (cur === 'hangar' ? 0.22 : 0.35);
+    if (cur === 'hangar' && hg.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t);   // (the Prismatic reticle's picture drifts)
     const c = show.cam, a = 0.5, z = cur === 'hangar' ? hg.zoom : 1; c.aspect = gfx.w / gfx.h; c.updateProjectionMatrix();
+    // the Gunsmith's gun sits in the middle of the gap between the panels, not of the screen
+    const dr = show.unit === 'gun' ? el('hdrag') : null;
+    if (dr) { const r = dr.getBoundingClientRect(); c.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (r.left + r.width / 2), 0, innerWidth, innerHeight); } else if (c.view) c.clearViewOffset();
     c.position.set(Math.sin(a) * show.dist * 1.25 * z, show.h + show.dist * 0.2 * z, Math.cos(a) * show.dist * 1.25 * z); c.lookAt(0, show.look, 0);
     if (show.unit === 'marine') animateSoldier(show.model, cur === 'hangar' ? 'idle' : 'aim', show.t, 0, 0);
     const m = show.model.userData.model; if (m) for (const s of m.spinners) s.node.rotation[s.axis] += s.speed * dt * (s.blades ? 0.15 : 1);
