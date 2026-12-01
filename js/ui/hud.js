@@ -85,8 +85,9 @@ export const hud = {
     const at = player.aimTarget, fr = player.aimFriend, rc = 'r r-' + kind + (at ? ' enemy' : fr ? ' friend' : '');
     if (E.cross._c !== rc) { E.cross.className = rc; E.cross._c = rc; }
     if (kind === 'foot') { // the marine's crosshair opens up when moving or firing and closes (then fades) when aiming down the sights
-      const gap = (0.3 + u.moving * (u.ctl.run ? 0.9 : 0.45) + (u.grounded ? 0 : 0.5) + clamp(u.cd * 9, 0, 1) * 0.35) * (1 - player.zoom * 0.6);
-      E.cross.style.setProperty('--gap', gap.toFixed(2) + 'em'); E.cross.style.opacity = (1 - player.zoom * 0.85).toFixed(2);
+      // (as wide as the gun in hand scatters from the hip; gone once the sight is up: the sight's own reticle takes over)
+      const gap = (0.12 + u.spread() * 26 + clamp(u.cd * 9, 0, 1) * 0.3) * (1 - player.zoom * 0.6);
+      E.cross.style.setProperty('--gap', gap.toFixed(2) + 'em'); E.cross.style.opacity = clamp(1 - player.zoom * 1.6, 0, 1).toFixed(2);
     } else if (E.cross.style.opacity !== '') E.cross.style.opacity = '';
     this.reticleInfo(u, veh, kind);
     this.feedback(u, veh, dt);
@@ -139,11 +140,11 @@ export const hud = {
     // weapons
     const keys = player.keys || []; let wh = ''; const filling = veh.supply && veh.supply.on ? veh.supply.keys : null;
     keys.forEach((k, i) => {
-      const def = WEAPONS[k]; let am = '';
+      const gun = u.kind === 'soldier' && u.guns ? u.guns[i] : null, def = gun ? gun.def : WEAPONS[k]; let am = '';
       let dry = false;
       if (veh.fw && veh.fw[k]) { const w = veh.fw[k]; dry = w.ammo <= 0; am = w.ammo === Infinity ? '' : dry ? 'EMPTY' : String(w.ammo); if (w.cd > 0.3 && !dry) am += ' …'; }
       else if (k === 'torpedo') { const tb = veh.tubes; dry = tb.ready <= 0 && tb.stock <= 0; am = dry ? 'EMPTY' : `${tb.ready}/${tb.def.tubes} tubes · ${tb.stock} in store`; }
-      else if (k === 'rifle') am = u.reloadT > 0 ? 'reloading' : `${u.mag}/30`;
+      else if (gun) { dry = gun.mag <= 0 && gun.reloadT <= 0; am = (gun.reloadT > 0 ? 'reloading' : `${gun.mag}/${gun.st.mag}`) + (gun.st.light && gun === u.w ? (u.lightOn ? ' · LIGHT ON' : ' · light off') : ''); }
       else {   // a group of mounts: how many can fire now, and the rounds they have left between them (a heavy turret counts shells)
         const ms = veh.mounts.filter((m) => m.key === k), rdy = ms.filter((m) => m.cd <= 0 && m.inArc && m.ammo > 0).length, left = ms.reduce((a, m) => a + m.rounds(), 0) * (def.salvo || 1);
         dry = left <= 0; am = dry ? 'EMPTY' : `${rdy}/${ms.length} ready` + (left === Infinity ? '' : ` · ${left.toLocaleString('en-US')}`);
@@ -256,7 +257,7 @@ export const hud = {
     } else if (kind === 'heli' || kind === 'jet') {
       const w = veh.fw && veh.fw[veh.selKey], def = WEAPONS[veh.selKey];
       if (def) t = def.name + (w && w.ammo !== Infinity ? `  ·  ${w.ammo <= 0 ? 'EMPTY' : w.ammo}` : '');
-    } else if (kind === 'foot') t = u.reloadT > 0 ? 'RELOADING' : u.mag <= 5 ? `${u.mag} ROUNDS` : '';
+    } else if (kind === 'foot') t = u.reloadT > 0 ? 'RELOADING' : u.mag <= Math.max(2, u.w.st.mag * 0.17) ? `${u.mag} ROUNDS` : '';
     if (E.rinfo._t !== t) { E.rinfo.textContent = t; E.rinfo._t = t; }
   },
   // ---- hit markers, damage direction, shell-fall calls (every frame) ----
@@ -315,8 +316,10 @@ export const hud = {
     c.beginPath(); c.moveTo(R, 6); c.lineTo(R, S - 6); c.moveTo(6, R); c.lineTo(S - 6, R); c.stroke();
     const mark = player.aimTarget || u.lockTarget;
     for (const e of world.units) {
-      if (!e.alive || e === u || (e.nation !== u.nation && !e.seen) || (e.kind === 'soldier' && (e.aboard || range > 1000))) continue;
+      const flash = e.kind === 'soldier' && e.flashT > world.t && e.nation !== u.nation;   // an enemy marine who has just fired without a suppressor
+      if (!e.alive || e === u || (e.nation !== u.nation && !e.seen) || (e.kind === 'soldier' && (e.aboard || (range > 1000 && !flash)))) continue;
       const [x, y] = tx(e.pos.x, e.pos.z); if (Math.hypot(x - R, y - R) > R) continue;
+      if (flash) { const f = clamp((e.flashT - world.t) / 3, 0, 1); c.strokeStyle = P.foe; c.globalAlpha = f; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 4 + (1 - f) * 9, 0, 7); c.stroke(); c.globalAlpha = 1; }
       this.blip(c, e, x, y, 0.95, e.nation === u.nation ? P.ally : P.foe, yaw - this.heading(e));
       if (e === mark) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke(); } // what you are aiming at
     }

@@ -1,0 +1,400 @@
+// The marines' guns as models: first person, third person and the Gunsmith all build them here.
+//
+//   buildGun(id, fit, { lod: 0..2, fp: true (first person: the sights get their reticles), ret: reticle colour id })
+//     -> Group, metres, barrel along -Z, +Y up, +X right, origin at the top of the pistol grip (the same frame as the old
+//        buildRifle in human.js, so the figure and the first-person arms hold it the same way). userData:
+//          butt, muzzle, eject, sight, wristR, wristL (Vector3, as buildRifle), mag (Object3D) and magPos (where it sits),
+//          rl { hold, pouch } (the left hand's way through a reload), eye (where the eye is when aiming), zoom,
+//          hip (where the gun sits in first person, camera space), pistol, len, emit (laser / light origin),
+//          beam (the laser's Mesh or null), lamp (the flashlight's lit lens, Mesh or null), reticle (Mesh or null), tris.
+//
+// Where a model comes from: `assets/weapons/<gun id>.glb` and `assets/weapons/att/<attachment id>.glb` when
+// `assets/weapons/index.json` lists them (docs/WEAPONS.md is the contract for those files), else the code-built
+// stand-in below. No brand names or logos on anything.
+import * as THREE from 'three';
+import { kit } from './humankit.js';
+import { GUN, ATT, RET, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
+
+const PI = Math.PI, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
+const HEX = new Map(), hex = (h) => { let v = HEX.get(h); if (!v) { _c.setHex(h); v = [_c.r, _c.g, _c.b]; HEX.set(h, v); } return v; };
+const K = { metal: 0x2e3134, poly: 0x3b3d3c, dark: 0x151617, blk: 0x0c0c0d, olive: 0x363d2c, slide: 0x2a2c2f, frame: 0x1a1b1c, steel: 0x5a6066, brown: 0x4a3d2c, red: 0xb5301c };
+
+// ---- a small parts bin: boxes and cylinders gathered into one mesh with vertex colours ----------------------------------------
+class Parts {
+  constructor() { this.s = { body: [[], [], []], glass: [[], [], []] }; this.base = new THREE.Matrix4(); this.tris = 0; }
+  at(x = 0, y = 0, z = 0, k = 1) { this.base.compose(_v.set(x, y, z), _q.identity(), _s.set(k, k, k)); return this; }
+  geo(g, x, y, z, c, rx = 0, ry = 0, rz = 0, slot = 'body') {
+    _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(1, 1, 1)).premultiply(this.base);
+    const n = g.index ? g.toNonIndexed() : g; n.applyMatrix4(_m);
+    const [p, nn, cc] = this.s[slot], pa = n.attributes.position.array, na = n.attributes.normal.array, col = hex(c);
+    for (let i = 0; i < pa.length; i += 3) { p.push(pa[i], pa[i + 1], pa[i + 2]); nn.push(na[i], na[i + 1], na[i + 2]); cc.push(col[0], col[1], col[2]); }
+    this.tris += pa.length / 9; if (n !== g) n.dispose(); g.dispose();
+  }
+  box(sx, sy, sz, x, y, z, c, rx, ry, rz) { this.geo(new THREE.BoxGeometry(sx, sy, sz), x, y, z, c, rx, ry, rz); }
+  cyl(rf, rr, len, x, y, z, c, seg = 10) { this.geo(new THREE.CylinderGeometry(rf, rr, len, seg), x, y, z, c, -PI / 2, 0, 0); } // along Z: rf = radius at the front (-Z) end
+  cylX(r, len, x, y, z, c, seg = 8) { this.geo(new THREE.CylinderGeometry(r, r, len, seg), x, y, z, c, 0, 0, PI / 2); }
+  cylY(r, len, x, y, z, c, seg = 10, r2 = r) { this.geo(new THREE.CylinderGeometry(r, r2, len, seg), x, y, z, c); }
+  ring(r, tube, x, y, z, c) { this.geo(new THREE.TorusGeometry(r, tube, 6, 14), x, y, z, c); }
+  lens(r, x, y, z, front) { this.geo(new THREE.CircleGeometry(r, 16), x, y, z, 0xffffff, 0, front ? PI : 0, 0, 'glass'); }
+  pane(w, h, x, y, z) { this.geo(new THREE.PlaneGeometry(w, h), x, y, z, 0xffffff, 0, 0, 0, 'glass'); this.geo(new THREE.PlaneGeometry(w, h), x, y, z, 0xffffff, 0, PI, 0, 'glass'); }
+  get empty() { return !this.s.body[0].length && !this.s.glass[0].length; }
+  finish() {
+    const b = this.s.body, gl = this.s.glass, g = new THREE.BufferGeometry(), nb = b[0].length / 3, ng = gl[0].length / 3;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b[0].concat(gl[0]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b[1].concat(gl[1]), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b[2].concat(gl[2]), 3));
+    g.addGroup(0, nb, 0); if (ng) g.addGroup(nb, ng, 1); g.computeBoundingSphere(); g.computeBoundingBox();
+    return { geo: g, glass: ng > 0, tris: this.tris };
+  }
+}
+const meshOf = (f, lod) => { const m = new THREE.Mesh(f.geo, f.glass ? [kit.rifle(), kit.glass('lens')] : [kit.rifle()]); m.castShadow = lod < 2; return m; };
+
+// ---- the guns (stand-ins) ---------------------------------------------------------------------------------------------------------
+// Each: build(P, M, hi, optic) draws the gun into P and its magazine into M (magazine space: its own origin at `mag`).
+// ap: the attach points (docs/WEAPONS.md). eye: where the eye sits behind the iron sights. k: the size attachments are built at.
+const MODELS = {
+  m4a1: {
+    len: 0.94, k: 1, ap: { sight: [0, 0.075, -0.04], under: [0, 0.01, -0.3], muzzle: [0, 0.038, -0.6] }, eye: [0, 0.135, 0.185], butt: [0, 0.008, 0.306], eject: [0.024, 0.042, -0.06],
+    wristR: [0.031, -0.0895, 0.123], hold: [0, 0.036, -0.3], mag: [0, 0, -0.105], hip: [0.108, -0.168, -0.4],
+    build(P, M, hi, optic) {
+      const mt = K.metal, pl = K.poly, dk = K.dark;
+      P.box(0.044, 0.074, 0.235, 0, 0.03, -0.055, mt); P.box(0.038, 0.05, 0.072, 0, -0.022, -0.105, mt);      // receiver, magazine well
+      P.box(0.032, 0.115, 0.044, 0, -0.058, 0.043, pl, -0.33);                                              // pistol grip
+      P.cyl(0.0145, 0.0145, 0.225, 0, 0.04, 0.162, mt, 8);                                                  // buffer tube
+      P.box(0.04, 0.086, 0.135, 0, 0.016, 0.215, pl); P.box(0.043, 0.122, 0.036, 0, 0.002, 0.288, pl);       // collapsible stock, butt pad
+      P.box(0.048, 0.05, 0.285, 0, 0.038, -0.3105, pl);                                                     // handguard
+      P.box(0.021, 0.009, 0.215, 0, 0.0705, -0.06, mt);                                                     // receiver rail
+      P.cyl(0.0085, 0.0085, 0.16, 0, 0.038, -0.52, mt, 8); P.cyl(0.013, 0.013, 0.028, 0, 0.038, -0.476, mt, 8); // barrel, gas block
+      if (optic) { P.box(0.018, 0.012, 0.03, 0, 0.081, 0.03, mt); P.box(0.018, 0.012, 0.03, 0, 0.072, -0.476, mt); } // under an optic: both sights folded flat, out of its picture
+      else { // the fixed front sight: a raked frame with a post between two ears
+        P.box(0.012, 0.072, 0.02, 0, 0.074, -0.47, mt, 0.3); P.box(0.012, 0.06, 0.014, 0, 0.07, -0.49, mt, -0.25); P.box(0.02, 0.012, 0.03, 0, 0.108, -0.478, mt);
+        P.box(0.003, 0.021, 0.003, 0, 0.1245, -0.478, dk); for (const s of [-1, 1]) P.box(0.003, 0.026, 0.02, s * 0.0085, 0.127, -0.478, mt);
+      }
+      if (optic) { /* (the carrying handle comes off for an optic) */ }
+      else { // the carrying handle with its rear aperture
+        for (const z of [-0.125, 0.012]) P.box(0.02, 0.03, 0.035, 0, 0.09, z, mt);
+        P.box(0.018, 0.014, 0.2, 0, 0.108, -0.05, mt); P.box(0.024, 0.01, 0.036, 0, 0.118, 0.035, mt);
+        for (const s of [-1, 1]) P.box(0.0025, 0.014, 0.012, s * 0.0095, 0.13, 0.04, mt); P.ring(0.0055, 0.0013, 0, 0.135, 0.04, dk);
+      }
+      if (hi) {
+        P.box(0.011, 0.007, 0.062, 0, -0.048, -0.022, mt); P.box(0.006, 0.026, 0.008, 0, -0.03, -0.012, dk, 0.25);            // trigger guard, trigger
+        for (let k = 0; k < 10; k++) P.box(0.0215, 0.005, 0.0055, 0, 0.0765, -0.155 + k * 0.0215, mt);                         // rail teeth
+        P.box(0.021, 0.008, 0.27, 0, 0.066, -0.31, mt); P.box(0.021, 0.008, 0.27, 0, 0.01, -0.31, mt);                         // handguard rails, top and bottom
+        for (const s of [-1, 1]) { P.box(0.006, 0.021, 0.27, s * 0.026, 0.038, -0.31, mt); for (let k = 0; k < 5; k++) P.box(0.004, 0.008, 0.03, s * 0.0245, 0.054, -0.2 - k * 0.052, dk); }
+        P.box(0.003, 0.02, 0.054, 0.0222, 0.042, -0.06, dk); P.box(0.05, 0.008, 0.02, 0, 0.066, 0.058, mt);                     // ejection port, charging handle
+        for (const z of [0.045, -0.155]) P.cylX(0.0045, 0.047, 0, 0.005, z, dk); P.cylX(0.008, 0.012, 0.027, 0.048, 0.02, mt); // pins, forward assist
+        P.box(0.006, 0.016, 0.02, 0.0245, 0.03, -0.012, mt); P.box(0.004, 0.022, 0.01, -0.0235, 0.012, -0.075, dk);             // case deflector, bolt catch
+        P.box(0.0446, 0.002, 0.232, 0, 0.02, -0.055, K.blk);                                                                    // where the two halves meet
+        for (let k = 0; k < 5; k++) P.box(0.0435, 0.004, 0.006, 0, -0.046 + k * 0.024, 0.307, K.blk);                            // butt pad ridges
+        for (let k = 0; k < 3; k++) M.box(0.0285, 0.004, 0.058, 0, -0.045 - k * 0.045, -k * 0.009, dk);                          // magazine ribs
+      }
+      M.box(0.027, 0.1, 0.06, 0, -0.045, 0.003, pl, 0.05); M.box(0.027, 0.1, 0.06, 0, -0.135, -0.012, pl, 0.22);               // the curved 30-round magazine
+    },
+  },
+  aug: {
+    len: 0.82, k: 1, ap: { sight: [0, 0.105, 0.015], under: [0, 0.005, -0.17], muzzle: [0, 0.05, -0.41] }, eye: [0, 0.147, 0.27], butt: [0, 0.03, 0.4], eject: [0.027, 0.07, 0.2],
+    wristR: [0.031, -0.0895, 0.118], hold: [0, 0.012, -0.17], mag: [0, -0.008, 0.19], hip: [0.1, -0.175, -0.3],
+    build(P, M, hi, optic) {
+      const mt = K.metal, gr = K.olive, dk = K.dark;
+      P.box(0.05, 0.085, 0.5, 0, 0.035, 0.155, gr);                                                          // the one-piece stock that houses the action behind the grip
+      P.box(0.046, 0.06, 0.12, 0, -0.03, 0.33, gr, 0.12); P.box(0.052, 0.13, 0.026, 0, 0.012, 0.405, dk);    // deeper toward the butt, butt plate
+      P.box(0.032, 0.11, 0.042, 0, -0.058, 0.035, gr, -0.3);                                                 // pistol grip
+      P.box(0.028, 0.11, 0.016, 0, -0.06, -0.078, gr, 0.14); P.box(0.028, 0.014, 0.11, 0, -0.113, -0.02, gr); // the guard that takes the whole hand
+      P.box(0.04, 0.045, 0.34, 0, 0.075, 0, mt); P.box(0.021, 0.01, 0.3, 0, 0.1, -0.005, mt);                // receiver, top rail
+      P.box(0.036, 0.04, 0.11, 0, 0.04, -0.14, gr); P.box(0.022, 0.012, 0.11, 0, 0.011, -0.17, mt);          // front of the stock, lower rail
+      P.cyl(0.009, 0.009, 0.24, 0, 0.05, -0.29, mt, 8); P.cyl(0.014, 0.014, 0.035, 0, 0.05, -0.25, dk, 8);   // barrel, gas regulator
+      if (optic) { P.box(0.014, 0.008, 0.028, 0, 0.109, 0.125, mt); P.box(0.014, 0.008, 0.028, 0, 0.109, -0.13, mt); } // flip-up sights folded
+      else {
+        P.box(0.016, 0.012, 0.02, 0, 0.111, 0.125, mt); for (const s of [-1, 1]) P.box(0.0025, 0.026, 0.01, s * 0.009, 0.13, 0.125, mt); P.ring(0.0055, 0.0013, 0, 0.147, 0.125, dk);
+        P.box(0.016, 0.012, 0.02, 0, 0.111, -0.135, mt); P.box(0.004, 0.036, 0.008, 0, 0.129, -0.135, dk);
+      }
+      if (hi) {
+        for (let k = 0; k < 13; k++) P.box(0.0215, 0.005, 0.0055, 0, 0.1065, -0.14 + k * 0.0215, mt);                          // rail teeth
+        P.box(0.006, 0.03, 0.008, 0, -0.03, -0.014, dk, 0.2); P.box(0.003, 0.022, 0.07, 0.0258, 0.07, 0.2, dk);                 // trigger, ejection port
+        P.cylX(0.007, 0.012, -0.027, 0.075, -0.1, dk); P.box(0.012, 0.012, 0.03, -0.03, 0.075, -0.115, dk);                     // cocking handle on the left
+        for (const z of [0.07, 0.25]) P.cylX(0.006, 0.054, 0, 0.03, z, dk); P.box(0.0505, 0.003, 0.3, 0, 0.012, 0.21, K.blk);   // stock pins, seam
+        for (let k = 0; k < 4; k++) P.box(0.0535, 0.005, 0.006, 0, -0.03 + k * 0.03, 0.418, K.blk);                              // butt plate ridges
+        P.box(0.02, 0.02, 0.012, 0, -0.012, 0.36, mt);                                                                           // sling swivel
+      }
+      M.box(0.027, 0.085, 0.058, 0, -0.045, 0.002, K.brown, 0.06); M.box(0.027, 0.085, 0.058, 0, -0.12, -0.008, K.brown, 0.2); // the see-through magazine, behind the grip
+    },
+  },
+  usp45: {
+    len: 0.21, k: 0.72, pistol: true, ap: { sight: [0, 0.05, 0.012], under: [0, -0.017, -0.105], muzzle: [0, 0.033, -0.156] }, eye: [0, 0.0575, 0.4], butt: [0, 0.05, 0.5], eject: [0.016, 0.044, -0.02],
+    wristR: [0.031, -0.086, 0.112], hold: [0.004, -0.125, 0.05], mag: [0, -0.06, 0.03], hip: [0.085, -0.13, -0.44],
+    build(P, M, hi) {
+      const sl = K.slide, fr = K.frame, dk = K.blk;
+      P.box(0.03, 0.036, 0.2, 0, 0.032, -0.052, sl); P.box(0.027, 0.026, 0.168, 0, 0.002, -0.06, fr);        // the tall squared slide, the frame
+      P.box(0.022, 0.007, 0.05, 0, -0.0135, -0.105, fr);                                                    // accessory rail
+      P.box(0.032, 0.112, 0.052, 0, -0.058, 0.03, fr, -0.2);                                                // grip
+      P.box(0.012, 0.006, 0.062, 0, -0.054, -0.045, fr); P.box(0.012, 0.046, 0.007, 0, -0.033, -0.078, fr); // the big squared trigger guard
+      P.box(0.006, 0.022, 0.006, 0, -0.027, -0.034, dk, 0.3);                                               // trigger
+      P.box(0.008, 0.022, 0.012, 0, 0.03, 0.054, dk, -0.5);                                                 // the outside hammer
+      P.cyl(0.0068, 0.0068, 0.012, 0, 0.033, -0.156, K.steel, 8);                                           // barrel
+      for (const s of [-1, 1]) P.box(0.005, 0.0075, 0.008, s * 0.0065, 0.0538, 0.036, dk); P.box(0.0035, 0.0075, 0.008, 0, 0.0538, -0.142, dk); // notch and post
+      if (hi) {
+        for (let k = 0; k < 6; k++) for (const s of [-1, 1]) P.box(0.002, 0.026, 0.004, s * 0.0152, 0.034, 0.008 + k * 0.007, dk); // slide grooves
+        P.box(0.004, 0.007, 0.024, -0.0165, 0.011, 0.03, dk); P.box(0.003, 0.012, 0.03, 0.0152, 0.04, -0.03, dk);                 // control lever, ejection port
+        P.box(0.0305, 0.012, 0.11, 0, 0.044, -0.097, sl); P.box(0.0335, 0.07, 0.003, 0, -0.06, 0.008, K.poly, -0.2);              // the slide's stepped nose, grip panel
+      }
+      M.box(0.022, 0.118, 0.034, 0, 0, 0, K.steel, -0.2); M.box(0.034, 0.012, 0.056, 0, -0.058, 0.012, dk, -0.2);               // magazine with its floor plate
+    },
+  },
+  glock17: {
+    len: 0.2, k: 0.72, pistol: true, ap: { sight: [0, 0.045, 0.012], under: [0, -0.014, -0.1], muzzle: [0, 0.031, -0.145] }, eye: [0, 0.0525, 0.4], butt: [0, 0.05, 0.5], eject: [0.014, 0.04, -0.02],
+    wristR: [0.031, -0.088, 0.12], hold: [0.004, -0.125, 0.065], mag: [0, -0.06, 0.036], hip: [0.085, -0.13, -0.44],
+    build(P, M, hi) {
+      const sl = K.dark, fr = K.frame, dk = K.blk;
+      P.box(0.026, 0.03, 0.186, 0, 0.03, -0.048, sl); P.box(0.027, 0.024, 0.16, 0, 0.004, -0.055, fr);       // the flat-sided slide, the frame
+      P.box(0.02, 0.005, 0.04, 0, -0.0105, -0.1, fr);                                                       // rail
+      P.box(0.03, 0.118, 0.05, 0, -0.058, 0.036, fr, -0.38);                                                // the raked grip
+      P.box(0.011, 0.005, 0.058, 0, -0.05, -0.04, fr); P.box(0.011, 0.04, 0.006, 0, -0.03, -0.07, fr, 0.2);  // trigger guard, hooked at the front
+      P.box(0.006, 0.02, 0.006, 0, -0.025, -0.03, dk, 0.3);                                                 // trigger
+      P.cyl(0.006, 0.006, 0.008, 0, 0.031, -0.143, K.steel, 8);
+      for (const s of [-1, 1]) P.box(0.005, 0.0075, 0.007, s * 0.006, 0.0488, 0.036, dk); P.box(0.0035, 0.0075, 0.007, 0, 0.0488, -0.132, dk);
+      if (hi) {
+        for (let k = 0; k < 7; k++) for (const s of [-1, 1]) P.box(0.002, 0.02, 0.003, s * 0.0132, 0.03, 0.005 + k * 0.006, dk);
+        P.box(0.003, 0.01, 0.028, 0.0132, 0.037, -0.03, dk); P.box(0.0315, 0.06, 0.003, 0, -0.064, 0.016, K.poly, -0.38); P.box(0.004, 0.004, 0.02, -0.0145, 0.008, -0.02, dk);
+      }
+      M.box(0.021, 0.12, 0.032, 0, 0, 0, K.steel, -0.38); M.box(0.031, 0.01, 0.052, 0, -0.058, 0.023, dk, -0.38);
+    },
+  },
+};
+
+// ---- the attachments (stand-ins), built at their attach point (P.at) pointing down the barrel ---------------------------------------
+// A sight returns { cy: the height of its optical centre, eb: how far behind the attach point the eye sits,
+//   ret: { kind, w, h | r, z, mask } }: the plane that carries the reticle. A muzzle device returns { adv } (metres the muzzle
+//   moves forward), a laser or light { emit: [x, y, z] }.
+const ATTB = {
+  holo(P) { // boxy body, protective hood, rectangular window, side buttons, a two-screw rail clamp
+    const dk = K.dark, mt = K.metal;
+    P.box(0.034, 0.012, 0.078, 0, 0.006, 0, mt); for (const z of [-0.022, 0.022]) P.cylX(0.007, 0.008, -0.021, 0.006, z, K.steel, 6);
+    P.box(0.042, 0.026, 0.09, 0, 0.025, 0.004, dk); P.cylX(0.0095, 0.048, 0, 0.027, 0.052, dk, 10);        // body, battery housing across the back
+    for (const s of [-1, 1]) P.box(0.004, 0.05, 0.052, s * 0.025, 0.061, -0.012, dk); P.box(0.054, 0.004, 0.052, 0, 0.088, -0.012, dk); // the hood
+    for (const s of [-1, 1]) P.box(0.003, 0.046, 0.004, s * 0.0215, 0.061, -0.024, mt); P.box(0.046, 0.003, 0.004, 0, 0.083, -0.024, mt); // window frame
+    for (const z of [0.012, 0.028]) P.box(0.004, 0.008, 0.01, -0.0225, 0.026, z, K.poly);                  // buttons
+    P.pane(0.04, 0.042, 0, 0.061, -0.03);
+    return { cy: 0.061, eb: 0.15, ret: { kind: 0, w: 0.042, h: 0.044, z: -0.022, mask: false } };
+  },
+  acog(P) {
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.02, 0.07, 0, 0.01, 0, mt); P.cylX(0.008, 0.01, -0.02, 0.01, 0.015, K.steel, 6);
+    P.box(0.038, 0.042, 0.07, 0, 0.042, -0.005, dk); P.cyl(0.0185, 0.017, 0.04, 0, 0.042, 0.05, dk, 14); P.cyl(0.023, 0.019, 0.055, 0, 0.042, -0.066, dk, 14);
+    P.box(0.009, 0.006, 0.06, 0, 0.066, -0.01, K.red); P.cylY(0.008, 0.012, 0, 0.069, 0.022, mt, 8);        // the light-gathering strip on top, adjuster
+    P.lens(0.021, 0, 0.042, -0.0936, true);
+    return { cy: 0.042, eb: 0.125, ret: { kind: 3, r: 0.0158, z: 0.0705, mask: true } };
+  },
+  scope3(P) {
+    const dk = K.dark, mt = K.metal;
+    for (const z of [-0.045, 0.045]) { P.box(0.028, 0.03, 0.016, 0, 0.018, z, mt); P.cyl(0.0165, 0.0165, 0.016, 0, 0.04, z, mt, 12); }
+    P.cyl(0.0127, 0.0127, 0.2, 0, 0.04, -0.01, dk, 12); P.cyl(0.019, 0.019, 0.055, 0, 0.04, 0.1125, dk, 14); P.cyl(0.0127, 0.019, 0.02, 0, 0.04, 0.076, dk, 14);
+    P.cyl(0.024, 0.0127, 0.03, 0, 0.04, -0.125, dk, 14); P.cyl(0.024, 0.024, 0.05, 0, 0.04, -0.165, dk, 14);
+    P.cylY(0.009, 0.018, 0, 0.06, -0.008, mt, 10); P.cylX(0.009, 0.018, 0.02, 0.04, -0.008, mt, 10);       // the two adjusting turrets
+    P.lens(0.022, 0, 0.04, -0.1905, true);
+    return { cy: 0.04, eb: 0.2, ret: { kind: 4, r: 0.0172, z: 0.1405, mask: true } };
+  },
+  cobra(P) { // an open sight: a squat body with one tall rectangular window frame
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.01, 0.055, 0, 0.005, 0, mt); P.box(0.036, 0.022, 0.064, 0, 0.021, 0.004, dk); P.cylX(0.008, 0.01, 0.021, 0.02, 0.02, K.steel, 6);
+    for (const s of [-1, 1]) P.box(0.0035, 0.04, 0.008, s * 0.0205, 0.052, -0.022, dk); P.box(0.0445, 0.0035, 0.008, 0, 0.0735, -0.022, dk);
+    P.pane(0.0375, 0.038, 0, 0.052, -0.022);
+    return { cy: 0.052, eb: 0.15, ret: { kind: 2, w: 0.0375, h: 0.038, z: -0.0205, mask: false } };
+  },
+  reflex(P) { // a small dot sight: a low base and a rounded lens hood
+    const dk = K.dark, mt = K.metal;
+    P.box(0.028, 0.009, 0.046, 0, 0.0045, 0, mt); P.box(0.028, 0.012, 0.02, 0, 0.015, 0.012, dk);
+    for (const s of [-1, 1]) P.box(0.003, 0.028, 0.006, s * 0.0135, 0.023, -0.016, dk); P.box(0.03, 0.003, 0.006, 0, 0.0385, -0.016, dk);
+    P.pane(0.024, 0.027, 0, 0.0235, -0.016);
+    return { cy: 0.0235, eb: 0.14, ret: { kind: 1, w: 0.024, h: 0.027, z: -0.0145, mask: false } };
+  },
+  vgrip(P) { P.box(0.026, 0.012, 0.042, 0, -0.006, 0, K.metal); P.cylY(0.0135, 0.09, 0, -0.057, 0, K.poly, 10, 0.0155); P.cylY(0.0165, 0.008, 0, -0.105, 0, K.dark, 10); return { grip: [0, -0.06, 0] }; },
+  agrip(P) { P.box(0.026, 0.012, 0.1, 0, -0.006, 0, K.metal); P.box(0.028, 0.03, 0.075, 0, -0.024, 0.022, K.poly, 0.42); P.box(0.028, 0.014, 0.05, 0, -0.016, -0.03, K.poly, -0.1); return { grip: [0, -0.02, 0.01] }; },
+  laser(P) { P.box(0.026, 0.024, 0.052, 0, -0.012, 0, K.dark); P.box(0.02, 0.006, 0.03, 0, -0.027, 0.004, K.metal); P.cyl(0.006, 0.006, 0.006, 0, -0.012, -0.029, K.red, 8); P.cylX(0.005, 0.006, 0.016, -0.012, 0.012, K.steel, 6); return { emit: [0, -0.012, -0.033] }; },
+  light(P) { P.box(0.02, 0.01, 0.034, 0, -0.005, 0, K.metal); P.cyl(0.011, 0.011, 0.07, 0, -0.022, -0.008, K.dark, 12); P.cyl(0.0155, 0.011, 0.012, 0, -0.022, -0.049, K.dark, 12); P.cyl(0.0155, 0.0155, 0.016, 0, -0.022, -0.063, K.metal, 12); P.cyl(0.009, 0.009, 0.01, 0, -0.022, 0.032, K.poly, 8); return { emit: [0, -0.022, -0.0715], lamp: 0.0135 }; },
+  fhider(P) { P.cyl(0.011, 0.011, 0.046, 0, 0, -0.023, K.dark, 10); for (let a = 0; a < 3; a++) P.box(0.0045, 0.0235, 0.03, 0, 0, -0.028, K.blk, 0, 0, (a * PI) / 3); return { adv: 0.046 }; },
+  supp(P) { P.cyl(0.019, 0.019, 0.17, 0, 0, -0.085, K.dark, 14); P.cyl(0.014, 0.019, 0.012, 0, 0, -0.176, K.dark, 14); P.cyl(0.0205, 0.0205, 0.012, 0, 0, -0.012, K.metal, 14); P.cyl(0.0205, 0.0205, 0.006, 0, 0, -0.12, K.metal, 14); return { adv: 0.182 }; },
+  brake(P) { P.box(0.03, 0.024, 0.056, 0, 0, -0.028, K.metal); for (const z of [-0.016, -0.04]) P.box(0.032, 0.012, 0.012, 0, 0, z, K.blk); P.cyl(0.0095, 0.0095, 0.004, 0, 0, -0.058, K.blk, 8); return { adv: 0.058 }; },
+  // parts of guns that are not built yet: a plain block, so nothing is ever invisible
+  bipod(P) { P.box(0.02, 0.012, 0.03, 0, -0.006, 0, K.metal); for (const s of [-1, 1]) P.box(0.008, 0.008, 0.18, s * 0.012, -0.018, -0.09, K.metal); return {}; },
+};
+
+// ---- reticles ------------------------------------------------------------------------------------------------------------------------
+// Drawn by a small shader on a plane inside the sight. The illuminated part (kinds 0 to 2: wholly; 3: the chevron;
+// 4: the centre dot) takes the loadout's colour with a thin dark outline; etched lines stay dark. Kinds 0 to 2 are
+// collimated like the real thing: the reticle sits on the gun's line of sight wherever the eye is. Prismatic is a slow
+// rainbow wave across the reticle (RETICLES.prismatic.cycle seconds a turn), never flashing.
+export const reticleClock = { value: 0 };
+const RV = `varying vec3 vP; varying vec3 vF; varying vec3 vU; varying vec3 vR; varying vec2 vUv;
+void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vP = mv.xyz;
+  vF = normalize((modelViewMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz); vU = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vR = normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+  gl_Position = projectionMatrix * mv; }`;
+const RF = `precision highp float;
+uniform vec3 uA; uniform vec3 uB; uniform float uTime; uniform float uCycle; uniform int uKind; uniform int uMode; uniform float uMask; uniform float uTint;
+varying vec3 vP; varying vec3 vF; varying vec3 vU; varying vec3 vR; varying vec2 vUv;
+vec3 rainbow(float h) { return clamp(0.56 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.3333, 0.6667))), 0.0, 1.0); }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+void main() {
+  vec3 d = normalize(vP); vec2 a = vec2(dot(d, vR), dot(d, vU)) / max(dot(d, vF), 0.2);
+  vec2 p = vUv * 2.0 - 1.0; float rr = length(p), lit = 1e3, etch = 1e3, ext = 0.012; vec2 q = a;
+  if (uKind == 0) { float r = length(q); lit = min(abs(r - 0.02) - 0.001, r - 0.0024);
+    lit = min(lit, max(abs(q.x) - 0.001, abs(abs(q.y) - 0.0235) - 0.003)); lit = min(lit, max(abs(q.y) - 0.001, abs(abs(q.x) - 0.0235) - 0.003)); ext = 0.0265; }
+  else if (uKind == 1) { lit = length(q) - 0.0036; ext = 0.0036; }
+  else if (uKind == 2) { lit = min(seg(q, vec2(0.0), vec2(-0.009, -0.0125)), seg(q, vec2(0.0), vec2(0.009, -0.0125))) - 0.0015; q.y += 0.0065; ext = 0.008; }
+  else if (uKind == 3) { q = p * 0.05; lit = min(seg(q, vec2(0.0), vec2(-0.0035, -0.005)), seg(q, vec2(0.0), vec2(0.0035, -0.005))) - 0.0008;
+    etch = max(abs(q.x) - 0.0004, abs(q.y + 0.024) - 0.016);
+    for (int i = 1; i <= 3; i++) { float y = -0.008 - float(i) * 0.008; etch = min(etch, max(abs(q.y - y) - 0.0004, abs(q.x) - (0.008 - float(i) * 0.0015))); }
+    q.y += 0.0025; ext = 0.004; }
+  else { q = p * 0.05; float ax = abs(q.x), ay = abs(q.y);
+    etch = min(max(ay - 0.0003, ax - 0.05), max(ax - 0.0003, ay - 0.05));                                  // fine cross
+    etch = min(etch, min(max(ay - 0.0014, 0.02 - ax), max(ax - 0.0014, max(0.02 - ay, q.y))));              // heavy posts left, right and below
+    etch = max(etch, 0.0026 - length(q)); lit = length(q) - 0.0011; ext = 0.0011; }
+  float px = max(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))) + 1e-6;
+  float aL = 1.0 - smoothstep(-px, px, lit), aO = (1.0 - smoothstep(px, px * 3.0, lit)) * 0.6, aE = (1.0 - smoothstep(-px, px, etch)) * 0.94;
+  vec3 col = uMode == 1 ? rainbow((q.x * 0.6 + q.y) / (ext * 3.2) - uTime / uCycle) : mix(uB, uA, clamp(q.y / (ext * 2.0) + 0.5, 0.0, 1.0));
+  if (uMode == 2) { aL = 0.0; aO = 0.0; aE = 0.0; }
+  float sh = uMask * smoothstep(0.7, 0.99, rr);
+  float al = max(max(sh, aE), max(aO, uTint));
+  gl_FragColor = vec4(mix(vec3(0.012, 0.014, 0.016), col, aL), max(al, aL));
+  #include <colorspace_fragment>
+}`;
+const RMAT = new Map();
+function reticleMaterial(kind, retId, mask) {
+  const key = kind + '|' + retId + '|' + (mask ? 1 : 0); let m = RMAT.get(key); if (m) return m;
+  const r = RET[retId] || RET[DEFAULT_RETICLE], cs = r.colors.length ? r.colors : ['#ff2a1f'];
+  m = new THREE.ShaderMaterial({
+    name: 'reticle', vertexShader: RV, fragmentShader: RF, toneMapped: false, depthTest: true, depthWrite: !!mask, transparent: !mask, side: THREE.FrontSide,
+    // a scope's lens is drawn first, with the opaque parts, and writes depth: what lies behind it on the gun is then not
+    // drawn, so the eye sees the world through the lens and not the inside of the tube
+    blending: mask ? THREE.CustomBlending : THREE.NormalBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { uA: { value: new THREE.Color(cs[0]) }, uB: { value: new THREE.Color(cs[1] || cs[0]) }, uTime: reticleClock, uCycle: { value: r.cycle || 7 }, uKind: { value: kind }, uMode: { value: r.prismatic ? 1 : r.none ? 2 : 0 }, uMask: { value: mask ? 1 : 0 }, uTint: { value: mask ? 0.03 : 0.05 } },
+  });
+  RMAT.set(key, m); return m;
+}
+/** the reticle kind a sight draws (also used by the Gunsmith's flat preview): 0 circle-and-dot, 1 dot, 2 chevron, 3 chevron + ladder, 4 cross-hair + dot */
+export const RETICLE_KIND = { holo: 0, reflex: 1, cobra: 2, acog: 3, scope3: 4, scope4: 4, scope612: 4 };
+
+// ---- files (run 3b and later) ----------------------------------------------------------------------------------------------------------
+// assets/weapons/index.json: { "guns": ["m4a1"], "att": ["holo"] }. Nothing is asked for that the list does not name, so a
+// missing model costs no request. A file that arrives after a gun was built bumps `guns.version`: holders rebuild.
+const FILES = { guns: new Map(), att: new Map() }, ROOT = new URL('../../../', import.meta.url).href;
+let loader = null;
+async function loadFile(kind, id) {
+  if (!loader) { const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/loaders/DRACOLoader.js')]); const d = new DRACOLoader(); d.setDecoderPath(ROOT + 'vendor/three/addons/libs/draco/gltf/'); d.setDecoderConfig({ type: typeof WebAssembly === 'object' ? 'wasm' : 'js' }); loader = new GLTFLoader(); loader.setDRACOLoader(d); }
+  const g = await loader.loadAsync(`${ROOT}assets/weapons/${kind === 'att' ? 'att/' : ''}${id}.glb`); FILES[kind].set(id, g.scene); guns.version++;
+}
+export const guns = {
+  version: 0,
+  ready: (typeof fetch === 'function' && typeof document !== 'undefined' ? fetch(ROOT + 'assets/weapons/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)).then((list) => {
+    if (!list) return; const jobs = [];
+    for (const id of list.guns || []) if (GUN[id]) jobs.push(loadFile('guns', id).catch((e) => console.warn('gun model not loaded: ' + id + ' (' + e.message + ')')));
+    for (const id of list.att || []) if (ATT[id]) jobs.push(loadFile('att', id).catch((e) => console.warn('attachment model not loaded: ' + id + ' (' + e.message + ')')));
+    return Promise.all(jobs);
+  }),
+  hasFile(kind, id) { return FILES[kind].has(id); },
+};
+const node = (root, name) => root.getObjectByName(name) || null;
+const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+// one detail level of a file: meshes named *_lod<n> other than the one asked for are hidden (a file without them is used whole)
+function pickLod(root, lod) { let has = false; root.traverse((o) => { if (/_lod\d$/.test(o.name)) has = true; }); if (has) root.traverse((o) => { const m = /_lod(\d)$/.exec(o.name); if (m) o.visible = +m[1] === lod; }); return root; }
+
+// ---- putting a gun together ----------------------------------------------------------------------------------------------------------
+// The left hand's hold: the wrist for a palm pressed on `c` from below-left (the same hand pose human.js uses on a handguard).
+const QGL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.75)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.45, PI / 2, 'YXZ')));
+const HN = new THREE.Vector3(1, 0, 0).applyQuaternion(QGL), HF = new THREE.Vector3(0, -1, 0).applyQuaternion(QGL);
+const wristFor = (c) => new THREE.Vector3(c[0], c[1], c[2]).addScaledVector(HN, -0.044).addScaledVector(HF, -0.076);
+const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
+const fitKey = (f) => Object.keys(f).sort().map((k) => k + '=' + f[k]).join(',');
+const BEAM = { geo: null, mat: null, dot: null, dotMat: null, lampMat: null, glowMat: null };
+function shared() {
+  if (BEAM.geo) return BEAM;
+  BEAM.geo = new THREE.BoxGeometry(0.0022, 0.0022, 1); BEAM.geo.translate(0, 0, -0.5);
+  BEAM.mat = new THREE.MeshBasicMaterial({ name: 'laser', color: 0xff2010, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  BEAM.dot = new THREE.CircleGeometry(1, 12); BEAM.dotMat = new THREE.MeshBasicMaterial({ name: 'laserdot', color: 0xff3020, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
+  BEAM.lampMat = new THREE.MeshBasicMaterial({ name: 'lamp', color: 0xfff4d8, toneMapped: false });
+  BEAM.cone = new THREE.ConeGeometry(0.5, 1, 14, 1, true); BEAM.cone.translate(0, -0.5, 0);
+  BEAM.glowMat = new THREE.MeshBasicMaterial({ name: 'lampglow', color: 0xfff0c8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  return BEAM;
+}
+
+function geometry(id, fit, lod) {
+  const key = id + '|' + fitKey(fit) + '|' + lod + '|' + guns.version; let g = GEO.get(key); if (g) return g;
+  const D = MODELS[id] || MODELS.m4a1, file = FILES.guns.get(id), k = D.k, optic = !!fit.sight;
+  const info = { muzzle: V(D.ap.muzzle), eye: V(D.eye), zoom: 1, ret: null, emit: null, lamp: 0, hold: D.hold, fileAtt: [] };
+  // attach points: from the file's ap_* nodes when there is one, else the table above
+  const ap = { sight: V(D.ap.sight), under: V(D.ap.under), muzzle: V(D.ap.muzzle) }; let apk = k;
+  if (file) { file.updateMatrixWorld(true); for (const s in ap) { const n = node(file, 'ap_' + s); if (n) { n.getWorldPosition(ap[s]); apk = n.getWorldScale(_v).x || k; } } const e = node(file, 'ap_eye'); if (e) e.getWorldPosition(info.eye); info.muzzle.copy(ap.muzzle); }
+  let body = null, mag = null;
+  if (!file) {
+    const P = new Parts(), M = new Parts();
+    if (lod >= 2) { P.box(0.04, D.pistol ? 0.04 : 0.09, D.len * 0.55, 0, 0.03, D.pistol ? -0.05 : 0.02, K.metal); if (!D.pistol) { P.box(0.02, 0.02, D.len * 0.45, 0, 0.04, -D.len * 0.42, K.metal); M.box(0.026, 0.16, 0.06, 0, -0.08, 0, K.poly); } else P.box(0.03, 0.1, 0.045, 0, -0.05, 0.03, K.frame); }
+    else D.build(P, M, lod === 0, optic);
+    body = P.finish(); mag = M.empty ? null : M.finish();
+  }
+  // the attachments: a file when there is one (placed by the caller), else the stand-in, all gathered into one mesh
+  const A = new Parts();
+  for (const slot of ['sight', 'under', 'muzzle']) {
+    const a = fit[slot]; if (!a || !ap[slot]) continue; const p = ap[slot], f = FILES.att.get(a);
+    let r = null;
+    if (f) { info.fileAtt.push({ id: a, slot, pos: p.clone(), k: apk }); f.updateMatrixWorld(true); const rd = (n) => { const o = node(f, n); return o ? o.getWorldPosition(new THREE.Vector3()).toArray() : null; };
+      const ey = rd('ap_eye'), em = rd('ap_emit'), mz = rd('ap_muzzle'); r = { cy: ey ? ey[1] : 0.05, eb: ey ? ey[2] : 0.15, emit: em, adv: mz ? -mz[2] : 0, file: true }; }
+    else if (lod < 2) { A.at(p.x, p.y, p.z, apk); r = (ATTB[a] || ATTB.bipod)(A) || {}; }
+    else r = {};
+    if (slot === 'sight' && r.cy !== undefined) {
+      info.eye.set(0, p.y + r.cy * apk, D.pistol ? D.eye[2] : p.z + r.eb * apk); info.zoom = ATT[a].zoom || 1;
+      if (r.ret) info.ret = { ...r.ret, x: 0, y: p.y + r.cy * apk, z: p.z + r.ret.z * apk, k: apk };
+    }
+    if (r.adv) info.muzzle.set(p.x, p.y, p.z - r.adv * apk);
+    if (r.emit) { info.emit = new THREE.Vector3(p.x + r.emit[0] * apk, p.y + r.emit[1] * apk, p.z + r.emit[2] * apk); info.lamp = (r.lamp || 0) * apk; info.light = !!ATT[a].light; info.laser = !!ATT[a].laser; }
+    if (r.grip) info.hold = [p.x + r.grip[0] * apk, p.y + r.grip[1] * apk, p.z + r.grip[2] * apk];
+  }
+  g = { body, mag, att: A.empty ? null : A.finish(), info, tris: (body ? body.tris : 0) + (mag ? mag.tris : 0) + A.tris };
+  GEO.set(key, g); if (GEO.size > 160) GEO.delete(GEO.keys().next().value);
+  return g;
+}
+
+export function buildGun(id, fit, o = {}) {
+  if (!GUN[id]) id = 'm4a1';
+  const lod = Math.min(2, Math.max(0, o.lod | 0)), f = cleanFit(id, fit), D = MODELS[id] || MODELS.m4a1, G = geometry(id, f, lod), I = G.info, r = new THREE.Group(), file = FILES.guns.get(id);
+  r.name = 'gun_' + id;
+  let mag = null;
+  if (file) { // the file: one detail level, its magazine (`mag`) free to move, its iron sights (`irons`) folded away under an optic
+    const c = pickLod(file.clone(true), lod); const ir = node(c, 'irons'); if (ir) ir.visible = !f.sight; mag = node(c, 'mag'); c.traverse((x) => { if (x.isMesh) x.castShadow = lod < 2; }); r.add(c);
+    if (!mag) { mag = new THREE.Object3D(); r.add(mag); }
+  } else {
+    r.add(meshOf(G.body, lod));
+    mag = G.mag ? meshOf(G.mag, lod) : new THREE.Object3D(); mag.castShadow = lod < 1; mag.position.set(D.mag[0], D.mag[1], D.mag[2]); r.add(mag);
+  }
+  if (G.att) r.add(meshOf(G.att, lod));
+  for (const a of I.fileAtt) { const c = pickLod(FILES.att.get(a.id).clone(true), Math.min(lod, 1)); c.position.copy(a.pos); c.scale.setScalar(a.k); const rp = node(c, 'reticle'); if (rp) { if (o.fp) { rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, !!rp.userData.mask); if (rp.userData.mask) rp.renderOrder = -10; } else rp.visible = false; } r.add(c); }
+  // the reticle (first person only: nobody else can see into a sight)
+  let reticle = null;
+  if (o.fp && I.ret) {
+    const t = I.ret, geo = t.r ? new THREE.CircleGeometry(t.r * t.k, 40) : new THREE.PlaneGeometry(t.w * t.k, t.h * t.k);
+    reticle = new THREE.Mesh(geo, reticleMaterial(t.kind, o.ret || DEFAULT_RETICLE, t.mask)); reticle.position.set(t.x, t.y, t.z); reticle.renderOrder = t.mask ? -10 : 6; reticle.frustumCulled = false; reticle.name = 'reticle'; r.add(reticle);
+  }
+  // the laser's beam and dot, the flashlight's lit lens and glow
+  let beam = null, lamp = null;
+  if (I.emit && lod < 2) {
+    const S = shared();
+    if (I.laser) {
+      beam = new THREE.Mesh(S.geo, S.mat); beam.position.copy(I.emit); beam.scale.z = o.fp ? 7.5 : 30; beam.frustumCulled = false; beam.renderOrder = 7; beam.name = 'laser'; r.add(beam);
+      if (o.fp) { const dot = new THREE.Mesh(S.dot, S.dotMat); dot.position.set(I.emit.x * 0.2, I.emit.y * 0.2 + I.eye.y * 0.8, -7.4); dot.scale.setScalar(0.012); dot.renderOrder = 8; dot.frustumCulled = false; beam.userData.dot = dot; r.add(dot); }
+    }
+    if (I.light) {
+      lamp = new THREE.Mesh(S.dot, S.lampMat); lamp.position.copy(I.emit); lamp.rotation.y = PI; lamp.scale.setScalar(I.lamp || 0.012); lamp.visible = false; lamp.name = 'lamp'; r.add(lamp);
+      // seen from outside: a short cone of glare in front of the lens (the real light is the player's alone, js/sim/v2/fpview.js)
+      if (!o.fp) { const glow = new THREE.Mesh(S.cone, S.glowMat); glow.position.copy(I.emit); glow.rotation.x = PI / 2; glow.scale.set(0.9, 2.2, 0.9); glow.renderOrder = 7; glow.visible = false; glow.name = 'lampglow'; lamp.userData.glow = glow; r.add(glow); }
+    }
+  }
+  const hold = wristFor(I.hold), mp = file && mag.parent ? mag.position.clone() : V(D.mag);
+  r.userData = {
+    id, fit: f, mag, magPos: mp, butt: V(D.butt), muzzle: I.muzzle.clone(), eject: V(D.eject), sight: I.eye.clone(), wristR: V(D.wristR), wristL: hold,
+    // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
+    rl: { hold: [mp.x - 0.046 - hold.x, mp.y - 0.166 - hold.y, mp.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
+    eye: I.eye.clone(), zoom: I.zoom, hip: V(D.hip), pistol: !!D.pistol, len: D.len, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
+  };
+  return r;
+}
+/** the gun a figure of this nation carries when nobody says otherwise: its default rifle, bare */
+export function defaultGunOpt(nation) { const g = defaultGun(NATION_KEYS.includes(nation) ? nation : 'aethia', 'main'); return { id: g.id, fit: {} }; }
+/** stand-in or file? (docs and checks) */
+export function gunSource(id) { return FILES.guns.has(id) ? 'file' : MODELS[id] ? 'stand-in' : 'none'; }
+export const GUN_MODELS = Object.keys(MODELS);

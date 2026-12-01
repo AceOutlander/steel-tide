@@ -9,6 +9,7 @@ import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { WEAPONS } from '../core/config.js';
+import { falloff } from '../core/arsenal.js';
 import { V3, clamp, rand, wrapPi, approach, approachAngle, T } from '../core/util.js';
 import { PartBuilder } from '../units/builders.js';
 
@@ -16,6 +17,8 @@ const GRAV = 9.81, MAXB = 900;
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _hit = new V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new V3();
 const ZAX = new V3(0, 0, 1);
 
+// a marine's gun (js/core/arsenal.js): damage falls off between the gun's near and far range. travelled: metres flown.
+const fall = (def, travelled) => (def.st ? falloff(def.st, travelled) : 1);
 export function damageFactor(def, unit) {
   const gap = (unit.def.armor || 0) - (def.pen || 0);
   return gap <= 0 ? 1 : gap === 1 ? 0.35 : gap === 2 ? 0.12 : 0.04;
@@ -123,7 +126,7 @@ export const weapons = {
         audio.gun(big ? 'heavy' : 'deck', { pos, own, lite, pitch: owner.def && owner.def.key === 'superdestroyer' ? 0.92 : 1 });
         const cd = own ? 0 : gfx.camera.position.distanceTo(pos), reach = big ? 260 : 70;   // your own guns kick hardest, a gun near you less
         if (cd < reach) gfx.shake((big ? (lite ? 0.16 : 0.5) : 0.14) * (1 - cd / reach));
-      } else { fx.muzzle(pos, _d, 0.6); audio.play(def.sound, { pos, vol: owner.isPlayer ? 1 : 0.8 }); }
+      } else { const fl = def.flash ?? 1; if (fl > 0) fx.muzzle(pos, _d, 0.6 * fl); audio.play(def.sound, { pos, vol: owner.isPlayer ? 1 : 0.8 }); }   // (a suppressor shows no flash)
     }
   },
 
@@ -198,7 +201,7 @@ export const weapons = {
           const dx = u.pos.x - mx, dy = u.pos.y - my, dz = u.pos.z - mz;
           if (dx * dx + dy * dy + dz * dz > r * r) continue;
           if (u.hitTest(_a, _b, _hit, def.aa || def.key === 'cannon' ? 5 : def.type === 'shell' ? 1.5 : 0.6)) {
-            u.damage(def.dmg * damageFactor(def, u), owner, _hit, def);
+            u.damage(def.dmg * damageFactor(def, u) * fall(def, (def.life - B.life[i]) * def.speed), owner, _hit, def);
             if (def.type === 'shell') { const big = def.key === 'heavy'; fx.explosion(_hit, big ? 16 : 6, false); audio.play(big ? 'shellHit' : 'shellHitSmall', { pos: _hit, vol: big ? 1.2 : 0.9 }); if (def.splash) this.blast(_hit, def.splash, def.dmg * 0.4, def, owner, u); if (owner.isPlayer) world.shellFall(owner, _hit, B.tg[i], u); }
             else { fx.spark(_hit, _c.set(0, 1, 0)); if (Math.random() < 0.25) audio.play('hit', { pos: _hit, vol: 0.5 }); }
             dead = true; break;

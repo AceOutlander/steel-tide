@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { gfx } from '../../gfx/renderer.js';
 import { people, ridges } from './people.js';
 import { gear, GEAR_ITEMS } from './gear.js';
+import { buildGun, defaultGunOpt } from './guns.js';
 import { kit, uniformDef, helmetColor, ROLES, SKIN, hairline, blobGeometry, UNIFORM_ALIAS, HELMET_ALIAS, HELMETS, UNIFORMS, ACCESSORIES } from './humankit.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -832,7 +833,7 @@ export function buildRifle(lod = 0) {
   const g = rifleGeo(clamp(lod | 0, 0, 2)), r = new THREE.Group(), mats = g.body.slots.map((k) => (k === 'glass' ? kit.glass('lens') : kit.rifle()));
   const body = new THREE.Mesh(g.body.geo, mats); body.castShadow = lod < 2; r.add(body);
   const mag = new THREE.Mesh(g.mag.geo, kit.rifle()); mag.position.set(...RB.mag); mag.castShadow = lod < 1; r.add(mag);
-  r.userData = { mag, butt: new THREE.Vector3(...RB.butt), muzzle: new THREE.Vector3(...RB.muzzle), eject: new THREE.Vector3(...RB.eject), sight: new THREE.Vector3(...RB.sight), wristR: new THREE.Vector3(...RB.wristR), wristL: new THREE.Vector3(...RB.wristL), tris: g.body.tris + g.mag.tris };
+  r.userData = { mag, magPos: new THREE.Vector3(...RB.mag), butt: new THREE.Vector3(...RB.butt), muzzle: new THREE.Vector3(...RB.muzzle), eject: new THREE.Vector3(...RB.eject), sight: new THREE.Vector3(...RB.sight), wristR: new THREE.Vector3(...RB.wristR), wristL: new THREE.Vector3(...RB.wristL), tris: g.body.tris + g.mag.tris };
   return r;
 }
 
@@ -890,7 +891,7 @@ export function buildSoldier(nation, opts = {}) {
   for (const k in ATTACH) { const a = ATTACH[k], o = new THREE.Object3D(); o.name = 'attach_' + k; o.position.set(a[1] - SK[a[0]][2], a[2] - SK[a[0]][3], a[3] - SK[a[0]][4]); bones[a[0]].add(o); attach[k] = o; }
   let rifle = null, rifles = null;
   const wantRifle = opts.rifle !== undefined ? !!opts.rifle : !!RD.rifle;
-  if (wantRifle && !arms) { rifle = new THREE.Group(); rifles = lods.map((l) => { const r = buildRifle(Math.max(0, l)); r.visible = false; rifle.add(r); return r; }); rifles[0].visible = true; rifle.userData = rifles[0].userData; root.add(rifle); }
+  if (wantRifle && !arms) { const go = opts.gun || defaultGunOpt(nation); rifle = new THREE.Group(); rifles = lods.map((l) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l) }); r.visible = false; rifle.add(r); return r; }); rifles[0].visible = true; rifle.userData = rifles[0].userData; root.add(rifle); }
   let shadow = null;
   if (!arms && opts.shadow !== false) { shadow = new THREE.Mesh(blobGeometry(), kit.blob()); shadow.scale.set(0.95, 1, 0.95); shadow.position.y = 0.015; shadow.renderOrder = 2; root.add(shadow); }
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
@@ -1068,7 +1069,7 @@ function solve(rig, P) {
     _rp.set(P.rpx, P.rpy, P.rpz).applyMatrix4(M[CHEST]); _t.copy(ud.butt).applyQuaternion(_rq); _rp.sub(_t);
     if (P.sl > 0.001) { _qc.setFromRotationMatrix(M[CHEST]).multiply(QSLUNG); _t.set(0.03, 0.12, 0.185).applyMatrix4(M[CHEST]); _rp.lerp(_t, P.sl); _rq.slerp(_qc, P.sl); }
     rf.position.copy(_rp); rf.quaternion.copy(_rq); rf.visible = P.rv > 0.5;
-    const mg = ud.mag; if (mg) { mg.visible = P.mag < 0.5; mg.position.set(RB.mag[0] + P.mgx, RB.mag[1] + P.mgy, RB.mag[2] + P.mgz); }
+    const mg = ud.mag, mp = ud.magPos; if (mg) { mg.visible = P.mag < 0.5; mg.position.set(mp.x + P.mgx, mp.y + P.mgy, mp.z + P.mgz); }
     if (rig.rifles) for (const r of rig.rifles) if (r.userData.mag !== mg) { r.userData.mag.visible = mg.visible; }
   }
   const wr = Math.max(P.ikR, P.gk), wl = Math.max(P.ikL, P.gk);
@@ -1093,8 +1094,10 @@ KEYS.push('mgx', 'mgy', 'mgz');
 // belt, seats it and returns. Shared by the third-person figure and the first-person view so both match the reload time.
 // out: lx, ly, lz = left wrist offset from its hold on the handguard (rifle space); mx, my, mz = magazine offset from the
 // magazine well; mag = 0 in / attached to the hand, 1 = out of sight; tilt = how far the rifle is canted for the change.
-const MAG_HOLD = [-0.046 - RB.wristL[0], -0.166 - RB.wristL[1], -0.094 - RB.wristL[2]], POUCH = [-0.15 - RB.wristL[0], -0.426 - RB.wristL[1], 0.068 - RB.wristL[2]];
-export function reloadPose(r, out = {}) {
+const MAG_HOLD0 = [-0.046 - RB.wristL[0], -0.166 - RB.wristL[1], -0.094 - RB.wristL[2]], POUCH0 = [-0.15 - RB.wristL[0], -0.426 - RB.wristL[1], 0.068 - RB.wristL[2]];
+// h (optional): { hold, pouch } for a gun whose magazine is somewhere else (guns.js userData.rl); without it, the old rifle's.
+export function reloadPose(r, out = {}, h = null) {
+  const MAG_HOLD = h ? h.hold : MAG_HOLD0, POUCH = h ? h.pouch : POUCH0;
   r = clamp(r, 0, 1);
   const seg = (a, b) => sm((r - a) / (b - a)), toMag = seg(0.02, 0.14), pull = seg(0.14, 0.24), down = seg(0.24, 0.42), up = seg(0.54, 0.74), seat = seg(0.76, 0.84), back = seg(0.9, 1);
   const hold = toMag * (1 - back), away = down * (1 - up), pulled = pull * (1 - seat);
@@ -1132,7 +1135,7 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
   // overlays: the kick of a shot, a magazine change, the knees taking a landing
   if (rf && P.ikR > 0.5) {
     if (ex.fire !== undefined && ex.fire < 0.25) { const k = Math.exp(-ex.fire * 24); P.rpz += 0.02 * k; P.rrx += 0.03 * k; P.crx += 0.02 * k; P.erx -= 0.015 * k; }
-    if (ex.reload !== undefined && ex.reload >= 0) { const q = reloadPose(ex.reload, _rl); P.lhx += q.lx; P.lhy += q.ly; P.lhz += q.lz; P.mgx = q.mx; P.mgy = q.my; P.mgz = q.mz; P.mag = q.mag; P.rrz -= 0.38 * q.tilt; P.rrx += 0.2 * q.tilt * (1 - clamp(P.rrx + 0.2, 0, 1)); P.rry += 0.22 * q.tilt; P.erx -= 0.2 * q.tilt; P.fcL = lerp(P.fcL, 0.7, q.grab); }
+    if (ex.reload !== undefined && ex.reload >= 0) { const q = reloadPose(ex.reload, _rl, rig.rifle.userData.rl); P.lhx += q.lx; P.lhy += q.ly; P.lhz += q.lz; P.mgx = q.mx; P.mgy = q.my; P.mgz = q.mz; P.mag = q.mag; P.rrz -= 0.38 * q.tilt; P.rrx += 0.2 * q.tilt * (1 - clamp(P.rrx + 0.2, 0, 1)); P.rry += 0.22 * q.tilt; P.erx -= 0.2 * q.tilt; P.fcL = lerp(P.fcL, 0.7, q.grab); }
   }
   if (ex.land > 0.01 && P.gnd > 0.5) { const l = Math.min(1, ex.land); P.txL += 0.5 * l; P.txR += 0.42 * l; P.knL += 0.95 * l; P.knR += 0.85 * l; P.anL += 0.45 * l; P.anR += 0.43 * l; P.srx -= 0.18 * l; }
   solve(rig, P);
@@ -1143,6 +1146,16 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
   }
 }
 const NOEX = {}, CTX = {};
+
+// Give a figure another gun (a marine changing between the main gun and the sidearm): { id, fit } from the arsenal.
+export function setFigureGun(model, go) {
+  const rig = model.userData.rig2; if (!rig || !rig.rifle || !go) return;
+  for (const r of rig.rifles) rig.rifle.remove(r);
+  rig.rifles = rig.lods.map((l, i) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l) }); r.visible = i === rig.lod; if (r.userData.beam && l > 0) r.userData.beam.visible = false; rig.rifle.add(r); return r; });
+  rig.rifle.userData = rig.rifles[0].userData; model.userData.gun = go;
+}
+// the flashlight on a figure's gun, lit or dark
+export function figureLamp(model, on) { const rig = model.userData.rig2; if (!rig || !rig.rifles) return; for (const r of rig.rifles) { const l = r.userData.lamp; if (l) { l.visible = on; if (l.userData.glow) l.userData.glow.visible = on; } } }
 
 /* ============================================ first-person arms and baking */
 // First-person view: the caller places model.userData.rifleFP (any Object3D holding the rifle) in the model's space;

@@ -138,6 +138,7 @@ export const world = {
   // how observer f detects e at horizontal range d: 'eye' | 'radar' | 'sonar' | 'ping' | null
   detects(f, e, d) {
     if (e.kind === 'soldier' && (e.aboard || e.inside)) return null;
+    if (e.kind === 'soldier' && e.flashT > this.t && d < e.flashR) return 'flash';   // just fired without a suppressor (js/sim/soldier.js shoot)
     if (e.kind === 'sub' && e.dockedTo && e.dockedTo.model.dock.under) return null; // inside the ship's hull
     const t = this.t, son = this.sonarRange(f);
     if (e.kind === 'sub' && e.depth > 3 && !e.dockedTo) {

@@ -4,11 +4,13 @@ import { fx } from '../gfx/effects.js';
 import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
-import { WEAPONS } from '../core/config.js';
-import { V3, clamp, wrapPi, rand, inZones } from '../core/util.js';
+import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
+import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES } from '../core/arsenal.js';
+import { loadout } from '../core/loadout.js';
 import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
+import { setFigureGun, figureLamp } from '../units/v2/human.js';
 import { surfaceBelow, deckUnder, blocked, blockedWorld, slide } from './surface.js';
 
 const _a = new V3(), _b = new V3(), _l = new V3(), _q = new THREE.Quaternion(), YA = new V3(0, 1, 0);
@@ -17,26 +19,71 @@ const surf = { y: 0, ship: null, type: 'water', localY: 0 };
 // With ?v2 the new figure is in use: it has its own death, jump and reload animations, sprinting lowers the rifle, and the
 // first-person view (js/sim/v2/fpview.js) reads shots / landN / landV / sprintT from here. Without it nothing below changes.
 const V2 = true, _qs = new THREE.Quaternion();
+// One carried gun: its id, its attachments, its stats as fitted (js/core/arsenal.js gunStats), its own magazine and reload,
+// and "def": the round it fires, in the shape js/sim/weapons.js fireGun wants (spread is set shot by shot).
+const SOUND = { rifle: ['rifle', 'rifleSup'], pistol: ['pistol', 'pistolSup'], smg: ['pistol', 'pistolSup'], mpistol: ['pistol', 'pistolSup'], lmg: ['rifle', 'rifleSup'], dmr: ['rifle', 'rifleSup'], sniper: ['rifle', 'rifleSup'] };
+// a Gunsmith challenge finished in battle: say so in the feed
+loadout.onUnlock = (ids) => { for (const id of ids) { const [g, a] = id.split(':'); if (GUN[g]) world.say(`Challenge complete: ${a && ATT[a] ? ATT[a].name + ' for the ' + GUN[g].name : GUN[g].name} unlocked in the Gunsmith`, 'good'); } };
+function carried(g) {
+  const st = gunStats(g.id, g.fit), G = GUN[st.id], w = { id: st.id, fit: st.fit, st, mag: st.mag, reloadT: 0, lightOn: false, shotAds: false, def: null };
+  w.def = { key: 'small', gun: st.id, name: G.name, cls: CLASS_NAMES[G.class], type: 'gun', rof: st.rof, speed: st.vel, dmg: st.dmg, pen: 0, range: st.rangeFar, spread: st.ads / 1000, sound: SOUND[G.class][st.suppressed ? 1 : 0], tracer: st.suppressed ? 0.15 : 0.5, life: (st.rangeFar * 1.5) / st.vel, st, flash: st.flash, state: w };
+  return w;
+}
 
 export class Soldier extends Unit {
   constructor(nation, name = '') {
     super('marine', nation, name);
-    this.lod0 = buildSoldier(nation, { role: 'marine' }); this.lod1 = new THREE.Group(); this.root.add(this.lod0);
+    // the guns: a main gun and a sidearm (computer-controlled marines: their nation's default rifle and pistol with a mix of attachments)
+    this.guns = null; this.slot = 0; this.w = null; this.ret = 'red'; this.swapT = 0; this.ads = 0; this.spreadNow = 0; this.noiseT = -99; this.noiseR = 0; this.flashT = -99; this.flashR = 0; this.dazzT = -99; this._dz = 0; this._lamp = false; this._held = false;
+    this.setLoadout(loadout.crew(nation), true);
+    this.lod0 = buildSoldier(nation, { role: 'marine', gun: this.w }); this.lod1 = new THREE.Group(); this.root.add(this.lod0);
     this.model = { dims: { length: 0.6, beam: 0.6, height: 1.8, draft: 0 }, turrets: [], spinners: [], decks: [], blocks: [], posts: [], smoke: [] }; this.dims = this.model.dims;
     this.radius = 1.3; this.lodDist = 700; this.box = { x: 0.4, y0: 0, y1: 1.85, z: 0.4 };
     this.ctl = { mx: 0, mz: 0, run: false, crouch: false, jump: false, fire: false }; this.look = 0; this.lookPitch = 0;
     this.on = null; this.local = new V3(); this.vy = 0; this.grounded = false; this.state = 'idle'; this.swim = false;
-    this.aboard = null; this.gun = null; this.mag = WEAPONS.rifle.mag; this.reloadT = 0; this.cd = 0; this.moving = 0; this.selKey = 'rifle';
+    this.aboard = null; this.gun = null; this.cd = 0; this.moving = 0;
     // shots: rounds fired so far. shotT: own clock at the last shot. landN / landV: landings so far and the speed of the last one (m/s).
     // sprintT > 0: sprinting or still bringing the rifle back up (no firing). airT: seconds off the ground. land: 0..1 knee dip.
     this.shots = 0; this.shotT = -9; this.landN = 0; this.landV = 0; this.sprintT = 0; this.airT = 0; this.land = 0; this._ex = { fire: 9, reload: -1, vy: 0, land: 0, dead: 0, dist: 0, back: false, strafe: 0 };
+  }
+  // ---- the guns ----
+  // lo: { main: { id, fit }, side: { id, fit }, ret } (js/core/loadout.js carry / crew). Fresh guns, full magazines.
+  setLoadout(lo, quiet = false) {
+    this.guns = [carried(lo.main), carried(lo.side)]; this.ret = lo.ret || 'red'; this.slot = 0; this.w = this.guns[0]; this.swapT = 0;
+    if (!quiet && this.lod0) setFigureGun(this.lod0, this.w);
+  }
+  // the weapon in hand, as the rest of the game reads it: 'main' | 'side', its magazine and its reload
+  get selKey() { return this.slot ? 'side' : 'main'; }
+  set selKey(k) { if (this.guns) this.switchTo(k === 'side' ? 1 : 0); }
+  get mag() { return this.w.mag; } set mag(v) { this.w.mag = v; }
+  get reloadT() { return this.w.reloadT; } set reloadT(v) { this.w.reloadT = v; }
+  get lightOn() { return this.w.lightOn && this.w.st.light && this.alive && !this.aboard && !this.gun && !this.swim; }
+  // how much further computer-controlled marines spot this one (a laser's beam, a flashlight that is on)
+  get seenK() { return this.w.st.seen * (this.lightOn ? LIGHT.seen : 1); }
+  switchTo(i) {
+    if (i === this.slot || !this.guns[i]) return false;
+    this.w.reloadT = 0; // a magazine change that was not finished starts again
+    this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.w); this._lamp = false;
+    return true;
+  }
+  toggleLight() { if (!this.w.st.light) return false; this.w.lightOn = !this.w.lightOn; return true; }
+  // a flashlight shining into the face of a computer-controlled marine at short range: they shoot worse for a moment
+  dazzle() {
+    this.eye(_a); this.aimDir(_b);
+    for (const e of world.units) {
+      if (e.kind !== 'soldier' || e.nation === this.nation || !e.alive || e.isPlayer || e.aboard) continue;
+      _l.copy(e.pos); _l.y += 1.5; _l.sub(_a); const d = _l.length(); if (d > LIGHT.dazzle || d < 0.01) continue; _l.multiplyScalar(1 / d);
+      if (_l.dot(_b) < Math.cos(LIGHT.dazzleCone)) continue;                                    // the beam is not on them
+      if (Math.sin(e.look) * _l.x + Math.cos(e.look) * _l.z < 0.3) continue;                    // they are not looking toward it
+      e.dazzT = world.t + LIGHT.dazzleSecs;
+    }
   }
   // Looks only: rebuild the figure wearing { helmet, uniform, acc } (keys from js/core/cosmetics.js). The first-person view
   // reads the uniform back from the model, so the sleeves and gloves follow.
   setOutfit(outfit) {
     if (!V2 || !outfit) return;
     const o = { role: 'marine', helmet: outfit.helmet, uniform: outfit.uniform, acc: outfit.acc }, key = JSON.stringify(o); if (key === this._outfit) return; this._outfit = key; this.outfit = outfit;
-    const old = this.lod0; this.lod0 = buildSoldier(this.nation, o); this.root.remove(old); this.root.add(this.lod0);
+    const old = this.lod0; this.lod0 = buildSoldier(this.nation, { ...o, gun: this.w }); this._lamp = false; this.root.remove(old); this.root.add(this.lod0);
   }
   updateLod(cam) { this.camDist = this.pos.distanceTo(cam); this.root.visible = !this.aboard && this.camDist < this.lodDist * 1.5 && !this.hideBody; }
   eye(out) { return out.set(this.pos.x, this.pos.y + (this.swim ? 0.25 : this.ctl.crouch ? 1.15 : 1.68), this.pos.z); }
@@ -73,7 +120,13 @@ export class Soldier extends Unit {
       if (this.on && this.on.alive !== undefined) this.on.toWorld(this.local, this.pos); if (this.deadT > (V2 ? 14 : 6)) world.remove(this); this.sync(); return;
     }
     if (this.ai) this.ai.update(dt);
-    if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.mag = WEAPONS.rifle.mag; }
+    const w = this.w;
+    if (w.reloadT > 0) { w.reloadT -= dt; if (w.reloadT <= 0) w.mag = w.st.mag; }
+    if (this.swapT > 0) this.swapT -= dt;
+    if (!this.ctl.fire) this._held = false;
+    if (!this.isPlayer) this.ads = this.ctl.fire ? 1 : 0;   // (the player's is set by js/sim/player.js from the aim button and the gun's aim time)
+    const lit = this.lightOn; if (lit !== this._lamp) { this._lamp = lit; figureLamp(this.lod0, lit); }
+    if (lit && (this._dz -= dt) <= 0) { this._dz = 0.2; this.dazzle(); }
     if (this.aboard) { const h = this.aboard; if (!h.alive) { this.aboard = null; this.kill(h.lastHitBy || null); return; } this.pos.copy(h.pos); this.vel.copy(h.vel); this.quat.copy(h.quat); return; }
     const c = this.ctl;
     if (this.gun) {
@@ -85,7 +138,7 @@ export class Soldier extends Unit {
       }
     }
     // movement in the horizontal plane, relative to where the soldier is looking
-    const sp = this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6;
+    const sp = (this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6) * (this.swim ? 1 : w.st.move * (this.ads > 0.5 && !c.run ? HANDLING.adsMove : 1));
     const len = Math.hypot(c.mx, c.mz) || 1, mx = (c.mx / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0), mz = (c.mz / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0);
     const s = Math.sin(this.look), co = Math.cos(this.look);
     let wx = (-s * mz + co * mx) * sp, wz = (-co * mz - s * mx) * sp; // mz forward, mx right
@@ -141,7 +194,7 @@ export class Soldier extends Unit {
       if (this.state === 'run') this.sprintT = 0.24; else this.sprintT = Math.max(0, this.sprintT - dt);
       if (this.airT > 0.09 && !this.swim) this.state = 'air';
       if ((this.camDist || 0) < 500) {
-        const e = this._ex; e.fire = this.t - this.shotT; e.reload = this.reloadT > 0 ? 1 - this.reloadT / WEAPONS.rifle.reload : -1; e.vy = this.vy; e.land = this.land; e.dist = this.camDist || 0;
+        const e = this._ex; e.fire = this.t - this.shotT; e.reload = w.reloadT > 0 ? 1 - w.reloadT / w.st.reload : -1; e.vy = this.vy; e.land = this.land; e.dist = this.camDist || 0;
         e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1);
         animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch, e); this.groundShadow();
       }
@@ -156,14 +209,31 @@ export class Soldier extends Unit {
     if (this.on && this.on.quat) { _qs.copy(this.quat).invert().multiply(this.on.quat); sh.quaternion.copy(_qs); } else sh.quaternion.identity();
     if (!this.grounded && this.alive) sh.visible = false;
   }
+  // how wide the next round scatters, in radians: hip or aimed (by how far the sight is up), wider on the move and in the
+  // air, tighter crouched. Computer-controlled marines fire shouldered but hurried, and far wider while dazzled.
+  spread() {
+    const st = this.w.st, c = this.ctl, a = this.ads, bip = c.crouch && st.crouch ? st.crouch.ads || 1 : 1;
+    if (!this.isPlayer) return (st.ads / 1000) * HANDLING.aiSpread * (this.dazzT > world.t ? LIGHT.dazzleSpread : 1);
+    let s = lerp(st.hip, st.ads * bip, a) / 1000;
+    s *= 1 + (1 - a) * HANDLING.moveSpread * this.moving * (c.run || !this.grounded ? 2 : 1); if (c.crouch) s *= HANDLING.crouchSpread;
+    return s;
+  }
   shoot() {
-    if (this.cd > 0 || this.reloadT > 0) return false;
+    const w = this.w, st = w.st;
+    if (this.cd > 0 || w.reloadT > 0 || this.swapT > 0) return false;
     if (V2 && this.sprintT > 0) return false;
-    if (this.mag <= 0) { this.reloadT = WEAPONS.rifle.reload; audio.play('click', { pos: this.pos }); return false; }
+    if (!st.auto && this.isPlayer) { if (this._held) return false; this._held = true; }   // one round a press
+    if (w.mag <= 0) { if (!this._dry) { this._dry = true; audio.play('click', { pos: this.pos }); } this.reload(); return false; }
+    this._dry = false;
     this.eye(_a); this.aimDir(_b); _a.addScaledVector(_b, 0.8);
-    weapons.fireGun(this, WEAPONS.rifle, _a, _b, null, true); this.cd = 1 / WEAPONS.rifle.rof; this.mag--; this.shots++; this.shotT = this.t;
+    w.def.spread = this.spreadNow = this.spread();
+    weapons.fireGun(this, w.def, _a, _b, null, true); this.cd = (1 / st.rof) * (!st.auto && !this.isPlayer ? 1.6 : 1); w.mag--; this.shots++; this.shotT = this.t; w.shotAds = this.ads > 0.5;
+    // the report: computer-controlled marines within the gun's noise radius know where it came from, and (unless it is
+    // suppressed) the shooter flashes on enemy radar
+    this.noiseT = world.t; this.noiseR = st.noise;
+    if (st.reveal > 0) { this.flashT = world.t + AWARE.radarFlash; this.flashR = AWARE.flashRange * st.reveal; }
     return true;
   }
-  reload() { if (this.reloadT <= 0 && this.mag < WEAPONS.rifle.mag) this.reloadT = WEAPONS.rifle.reload; }
+  reload() { const w = this.w; if (w.reloadT <= 0 && w.mag < w.st.mag) { w.reloadT = w.st.reload; return true; } return false; }
   onKilled() { if (this.gun) { this.gun.manned = null; this.gun = null; } if (this.aboard) { world.remove(this); return; } /* body stays a few seconds, see update */ }
 }

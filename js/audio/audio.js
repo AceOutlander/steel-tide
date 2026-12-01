@@ -148,6 +148,19 @@ const SOUNDS = {
     nz(o, t, { ft: 'bandpass', f0: 2600 * p, f1: 900 * p, q: 0.7, g: 0.8, d: 0.1 });
     tn(o, t, { w: 'triangle', f0: 220 * p, f1: 70 * p, g: 0.35, d: 0.07 });
   }],
+  pistol: [24, 0.18, (o, t, p) => {
+    nz(o, t, { ft: 'bandpass', f0: 2000 * p, f1: 700 * p, q: 0.8, g: 0.7, d: 0.07 });
+    tn(o, t, { w: 'triangle', f0: 300 * p, f1: 90 * p, g: 0.3, d: 0.05 });
+  }],
+  // suppressed: a short dull cough that does not carry (the reference distance is a fraction of the open gun's)
+  rifleSup: [7, 0.14, (o, t, p) => {
+    nz(o, t, { ft: 'lowpass', f0: 1500 * p, f1: 500 * p, q: 0.6, g: 0.42, d: 0.07 });
+    tn(o, t, { w: 'sine', f0: 170 * p, f1: 80 * p, g: 0.16, d: 0.05 });
+  }],
+  pistolSup: [5, 0.12, (o, t, p) => {
+    nz(o, t, { ft: 'lowpass', f0: 1300 * p, f1: 450 * p, q: 0.6, g: 0.36, d: 0.055 });
+    tn(o, t, { w: 'sine', f0: 200 * p, f1: 90 * p, g: 0.13, d: 0.04 });
+  }],
   ciws: [70, 0.34, (o, t, p) => {
     for (let i = 0; i < 12; i++) nz(o, t + i * 0.022, { ft: 'bandpass', f0: 1300 * p, f1: 600 * p, q: 0.9, g: 0.5, d: 0.03 });
     tn(o, t, { w: 'sawtooth', f0: 46 * p, g: 0.18, a: 0.01, d: 0.28, hold: true });

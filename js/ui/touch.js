@@ -44,6 +44,7 @@ const ICON = {
   crouch: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   sprint: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  light: '<path d="M3 9h9l5-3v12l-5-3H3zM20 8l2-1M20 12h2.5M20 16l2 1"/>',
   controls: '<path d="M4 13V9a8 8 0 0 1 16 0v4h-4V9M4 13h4V9M12 12v8"/>',
   sub: '<path d="M3 15q0-3 4-3h9q5 0 5 3t-5 3H7q-4 0-4-3zM10 12V8h4v4"/>',
   ship: '<path d="M3 15h18l-3 5H6zM8 15v-5h6v5M11 10V6"/>',
@@ -82,7 +83,7 @@ const CONTROLS = {
   coll: { type: 'slider', mode: 'coll', label: 'COLL', len: 46 },
   flares: { type: 'tap', act: 'flares', icon: 'flares', label: 'FLARES' },
   gear: { type: 'tap', act: 'gear', icon: 'gear', label: 'GEAR', when: (c) => c.u.state === 'fly', lit: (c) => !!c.u.gearDown },
-  lock: { type: 'call', fn: (t) => t.nextMissile(), icon: 'lock', label: 'LOCK', when: (c) => c.keys.some((k) => WEAPONS[k].type === 'missile'), lit: (c) => !!c.u.locked },
+  lock: { type: 'call', fn: (t) => t.nextMissile(), icon: 'lock', label: 'LOCK', when: (c) => c.keys.some((k) => WEAPONS[k] && WEAPONS[k].type === 'missile'), lit: (c) => !!c.u.locked },
   cloak: { type: 'tap', act: 'cloak', icon: 'cloak', label: 'CLOAK', when: (c) => !!c.u.def.cloak, lit: (c) => !!c.u.cloaked },
   // marines
   jump: { type: 'tap', act: 'jump', icon: 'jump', label: 'JUMP', when: (c) => onFoot(c) && !c.u.gun },
@@ -91,6 +92,8 @@ const CONTROLS = {
   // the shield does not exist yet: the slot is here, and shows once a marine reports having one (u.shield)
   shield: { type: 'toggle', act: 'shield', icon: 'shield', label: 'SHIELD', future: (u) => !(u && u.shield), when: (c) => !!c.u.shield && onFoot(c) },
   takeControls: { type: 'tap', act: 'takeControls', icon: 'controls', label: 'FLY', when: (c) => c.k.has('T') },
+  // the flashlight: shown only while the gun in hand has one fitted (Gunsmith), lit while it is on
+  light: { type: 'tap', act: 'light', icon: 'light', label: 'LIGHT', when: (c) => onFoot(c) && !c.u.gun && !!(c.u.w && c.u.w.st.light), lit: (c) => !!c.u.lightOn },
 };
 
 // ---- the layouts: unit class -> where each control sits by default --------------------------------------------------------
@@ -106,7 +109,7 @@ export const LAYOUTS = {
     ['use', 'br', 23, 51, 13], ['cloak', 'br', 38, 51, 13], ['ads', 'br', 53, 51, 13]],
   heli: [...SYS, ['coll', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
   soldier: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['crouch', 'br', 39, 9, 13], ['jump', 'br', 39, 24, 13], ['sprint', 'br', 54, 24, 13], ['use', 'br', 39, 37.5, 13],
-    ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13]],
+    ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 9, 13]],
 };
 export const CLASS_NAMES = { ship: 'Ship', sub: 'Submarine', jet: 'Plane', heli: 'Helicopter', soldier: 'Marine' };
 // how the joystick reads for each class: ships and submarines need a firm push for the throttle, so steering does not nudge it
@@ -324,7 +327,7 @@ export const touch = {
     if (input.tlmb && player.lmb) { hap.fireT -= dt; if (hap.fireT <= 0) { hap.fireT = 0.16; buzz(9); } }
   },
   // the LOCK button: take the next guided missile in hand (the lock itself is made by holding the target near the nose)
-  nextMissile() { const u = player.unit, keys = (player.keys || []).filter((k) => WEAPONS[k].type === 'missile'); if (!u || !keys.length) return; u.selKey = keys[(keys.indexOf(u.selKey) + 1) % keys.length]; },
+  nextMissile() { const u = player.unit, keys = (player.keys || []).filter((k) => WEAPONS[k] && WEAPONS[k].type === 'missile'); if (!u || !keys.length) return; u.selKey = keys[(keys.indexOf(u.selKey) + 1) % keys.length]; },
   // ---- options (Settings) ----
   setOpt(k, v) { store.opts[k] = v; write(); if (k === 'opacity' && layer) layer.style.setProperty('--tb-op', v); },
   get gyroNeedsAsk() { return typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'; },

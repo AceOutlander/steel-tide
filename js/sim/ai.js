@@ -6,6 +6,7 @@ import { weapons } from './weapons.js';
 import { spot, makeWay } from './rearm.js';
 import { flyToward, seekLock } from './jet.js';
 import { WEAPONS, REARM } from '../core/config.js';
+import { AWARE, HANDLING, LIGHT } from '../core/arsenal.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3();
 const sgn = (nation) => (nation === 'aethia' ? 1 : -1);
@@ -348,6 +349,19 @@ class HeliAI {
 }
 
 // ---- marines on foot -------------------------------------------------------------------------------------------------------
+// Whom a marine knows about (numbers: AWARE in js/core/arsenal.js): an enemy marine in plain sight (further if it shows a
+// laser or a lit flashlight), one whose shot was heard (inside the gun's noise radius, so a suppressor matters), or the
+// one who has just hit them.
+const knows = (u, e, d) => d < AWARE.sight * e.seenK || (world.t - e.noiseT < AWARE.heard && d < e.noiseR) || (u.lastHitBy === e && world.t - (u.lastHitT ?? -99) < 6);
+function marineTarget(u) {
+  let b = null, bd = 420;
+  for (const e of world.units) {
+    if (!e.alive || e.nation === u.nation) continue;
+    if (e.kind === 'soldier') { if (e.aboard) continue; } else if (!(e.kind === 'heli' && e.state === 'landed' && e.seen)) continue;
+    const d = e.pos.distanceTo(u.pos); if (d < bd && (e.kind !== 'soldier' || knows(u, e, d))) { bd = d; b = e; }
+  }
+  return b;
+}
 class MarineAI {
   constructor(u) { this.u = u; this.think = rand(0, 1); this.target = null; this.goal = null; this.burst = 0; this.err = 0; this.detour = 0; this.side = 0; this.sideT = -9; this.dT = 0; }
   update(dt) {
@@ -355,9 +369,15 @@ class MarineAI {
     if (u.aboard || u.gun) { c.fire = false; return; }
     if (this.think <= 0) {
       this.think = 0.6 + Math.random() * 0.5;
-      this.target = nearestEnemy(u, (e) => (e.kind === 'soldier' && !e.aboard) || (e.kind === 'heli' && e.state === 'landed'), 420) || (() => { let b = null, bd = 400; for (const e of world.units) { if (e.alive && e.nation !== u.nation && e.kind === 'soldier' && !e.aboard) { const d = e.pos.distanceTo(u.pos); if (d < bd) { bd = d; b = e; } } } return b; })();
+      this.target = marineTarget(u);
+      // the guns: with the rifle empty and the enemy close, the sidearm comes out instead of a magazine change; back to the
+      // rifle (and a fresh magazine) when it is quiet or the pistol is empty too. The flashlight goes on below decks.
+      const near = this.target && this.target.pos.distanceTo(u.pos) < HANDLING.aiPistol;
+      if (u.slot === 0 && u.guns[0].mag <= 0 && near && u.guns[1].mag > 0) u.switchTo(1);
+      else if (u.slot === 1 && (!near || u.guns[1].mag <= 0)) { u.switchTo(0); u.reload(); }
+      u.w.lightOn = !!u.inside;
       if (!u.on && !this.target) { const pad = world.pads[u.nation === 'aethia' ? 1 : 0]; this.goal = _c.set(pad.x + rand(-25, 25), 0, pad.z + rand(-25, 25)).clone(); } else if (u.on) this.goal = null;
-      this.err = rand(-0.05, 0.05); if (this.target && this.burst < -1) this.burst = rand(0.5, 1.2);
+      this.err = rand(-0.05, 0.05) * (u.dazzT > world.t ? LIGHT.dazzleSpread : 1); if (this.target && this.burst < -1) this.burst = rand(0.5, 1.2);   // (dazzled by a flashlight: the aim wanders)
       c.crouch = !!this.target && Math.random() < 0.4;
     }
     c.mx = 0; c.mz = 0; c.run = false; c.fire = false;

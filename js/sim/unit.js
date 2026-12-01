@@ -8,6 +8,7 @@ import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { UNITS, WEAPONS, NATIONS, MAP, REARM } from '../core/config.js';
 import { save } from '../core/save.js';
+import { loadout } from '../core/loadout.js';
 import { playerIdentity } from '../core/ranks.js';
 import { V3, clamp, damp, rand, wrapPi, approach, yawToDir, T } from '../core/util.js';
 import { Mount, weapons } from './weapons.js';
@@ -114,6 +115,9 @@ export class Unit {
         : pay ? [`${this.label} ${verb}${by ? ' by ' + by.label : ''}. Assist, `, me, `: ${pay.text}`]
           : `${this.label} ${verb}${by ? ' by ' + by.label : ''}`, pay ? 'mine' : cls);
     if (by) { by.kills++; world.score[by.nation] += this.def.score; if (mine) save.addKill(this.type, this.kind); }
+    // Gunsmith challenges: a kill by the player's own marine with a gun from the arsenal (which gun, aimed or from the hip, how far)
+    const hd = this.lastHitDef; if (mine && by.kind === 'soldier' && hd && hd.gun) loadout.kill({ gun: hd.gun, ads: !!(hd.state && hd.state.shotAds), dist: by.pos.distanceTo(this.pos) });
+    if (this.isPlayer && this.kind === 'soldier') loadout.died();   // "kills in one life" starts again
     world.tally(this, by);
     world.onKill && world.onKill(this, by);
     this.onKilled(by);

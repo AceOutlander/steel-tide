@@ -59,7 +59,7 @@ export const UNITS = {
   attackheli: { key: 'attackheli', label: 'Attack Helicopter', cat: 'Air', kind: 'heli', role: 'Gunship: missiles and chin gun', crew: 2, speed: 86, hp: 190, armor: 0, radar: 7000, sig: 0.9, seats: 0, weapons: ['chin', 'agm'], flares: 10, score: 4,
     blurb: 'Guided missiles and a quad-barrel chin machine gun. Deadly against boats and corvettes.' },
   marine: { key: 'marine', label: 'Marine', cat: 'On Foot', kind: 'soldier', role: 'Infantry', crew: 1, speed: 6.2, hp: 100, armor: 0, radar: 1500, sig: 0.05, weapons: ['rifle'], score: 1,
-    blurb: 'On foot with a rifle. Walk the decks, man a gun mount, board a helicopter and take the fight to the islands.' },
+    blurb: 'On foot with a rifle and a pistol, fitted out in the Hangar\'s Gunsmith. Walk the decks, man a gun mount, board a helicopter and take the fight to the islands.' },
 };
 export const UNIT_ORDER = ['patrol', 'corvette', 'battlecruiser', 'carrier', 'superdestroyer', 'reconsub', 'attacksub', 'fighter', 'bomber', 'recon', 'transport', 'attackheli', 'marine'];
 
@@ -69,7 +69,8 @@ export const UNIT_ORDER = ['patrol', 'corvette', 'battlecruiser', 'carrier', 'su
 // `store` more below (a heavy turret counts salvos). Torpedoes: `tubes` loaded, `reload` seconds a tube, `stock` reloads.
 export const WEAPONS = {
   mg: { key: 'mg', name: '12.7 mm machine gun', type: 'gun', rof: 10, speed: 880, dmg: 7, pen: 0, range: 2000, spread: 0.005, sound: 'mg', tracer: 1, life: 2.6, heat: true, mag: 100, magReload: 6, store: 1900 },
-  rifle: { key: 'rifle', name: 'Assault rifle', type: 'gun', rof: 9, speed: 800, dmg: 16, pen: 0, range: 600, spread: 0.004, sound: 'rifle', tracer: 0.5, life: 1.2, mag: 30, reload: 2.2 },
+  // (the marines' real guns are in js/core/arsenal.js; this line only names them on the unit card)
+  rifle: { key: 'rifle', name: 'Rifle and pistol (see the Gunsmith)', type: 'gun', rof: 9, speed: 800, dmg: 16, pen: 0, range: 600, spread: 0.004, sound: 'rifle', tracer: 0.5, life: 1.2, mag: 30, reload: 2.2 },
   chin: { key: 'chin', name: 'Quad chin machine gun', type: 'gun', rof: 24, speed: 900, dmg: 7, pen: 0, range: 2200, spread: 0.008, sound: 'mg', tracer: 1, life: 2.6, ammo: 1200 },
   cannon: { key: 'cannon', name: '20 mm cannon', type: 'gun', rof: 30, speed: 1050, dmg: 9, pen: 0, range: 1800, spread: 0.004, sound: 'cannon20', tracer: 1, life: 2.0, ammo: 480 },
   ciws: { key: 'ciws', name: 'Close-in AA gun', type: 'gun', rof: 28, speed: 1100, dmg: 5, pen: 0, range: 2600, spread: 0.007, sound: 'ciws', tracer: 1, life: 2.6, aa: true, mag: 1500, magReload: 20, store: 4500 },
@@ -124,7 +125,7 @@ export const DEFAULT_KEYS = {
   rise: ['KeyR', 'Space'], dive: ['KeyF', 'ControlLeft'], periscope: ['KeyP'], ping: ['KeyQ'],
   gear: ['KeyG'], flares: ['KeyX'], cloak: ['KeyC'],
   run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC', 'ControlLeft'], jump: ['Space'],
-  use: ['KeyE'], camera: ['KeyV'], map: ['Tab'], pause: ['Escape'], takeControls: ['KeyT'], launchSub: ['KeyU'], returnShip: ['KeyB'], reload: ['KeyR'],
+  use: ['KeyE'], camera: ['KeyV'], map: ['Tab'], pause: ['Escape'], takeControls: ['KeyT'], launchSub: ['KeyU'], returnShip: ['KeyB'], reload: ['KeyR'], light: ['KeyF'],
   // fixed-wing aircraft: W/S pitch, A/D a banked turn, Q/E rudder, Shift/Ctrl throttle (the mouse only looks around)
   jetPitchDown: ['KeyW', 'ArrowUp'], jetPitchUp: ['KeyS', 'ArrowDown'], jetLeft: ['KeyA', 'ArrowLeft'], jetRight: ['KeyD', 'ArrowRight'],
   jetRudderLeft: ['KeyQ'], jetRudderRight: ['KeyE'], jetThrottleUp: ['ShiftLeft', 'ShiftRight'], jetThrottleDown: ['ControlLeft', 'ControlRight'],
@@ -137,7 +138,7 @@ export const KEY_LABELS = {
   jetPitchDown: 'Plane: nose down', jetPitchUp: 'Plane: nose up', jetLeft: 'Plane: turn left', jetRight: 'Plane: turn right', jetRudderLeft: 'Plane: rudder left', jetRudderRight: 'Plane: rudder right',
   jetThrottleUp: 'Plane: throttle up (hold past 100% for afterburner)', jetThrottleDown: 'Plane: throttle down', gear: 'Plane: landing gear', flares: 'Aircraft: flares and chaff', cloak: 'Bomber: cloak',
   run: 'Marine: run', crouch: 'Marine: crouch', jump: 'Marine: jump', use: 'Get in or out / take a gun', camera: 'Change camera', map: 'Score and map', pause: 'Pause',
-  takeControls: 'Helicopter passenger: take the controls', launchSub: 'Battlecruiser, Super Destroyer: board and launch the docked sub', returnShip: 'Submarine: return to the ship (the crew brings the sub home)', reload: 'Marine: reload',
+  takeControls: 'Helicopter passenger: take the controls', launchSub: 'Battlecruiser, Super Destroyer: board and launch the docked sub', returnShip: 'Submarine: return to the ship (the crew brings the sub home)', reload: 'Marine: reload', light: 'Marine: flashlight on / off',
   radarIn: 'Radar: zoom in', radarOut: 'Radar: zoom out',
   weapon1: 'Weapon 1', weapon2: 'Weapon 2', weapon3: 'Weapon 3', weapon4: 'Weapon 4',
 };

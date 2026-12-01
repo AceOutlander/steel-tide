@@ -8,6 +8,7 @@ import { input } from '../core/input.js';
 import { save } from '../core/save.js';
 import { world } from '../world/world.js';
 import { WEAPONS, REARM } from '../core/config.js';
+import { HANDLING } from '../core/arsenal.js';
 import { V3, clamp, damp, wrapPi, approach } from '../core/util.js';
 import { flyToward, seekLock } from './jet.js';
 import { weapons } from './weapons.js';
@@ -23,6 +24,7 @@ import { wearEmblem } from '../gfx/emblem.js';
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _f = new V3(), _g = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 // how each plane answers the stick: resp = how fast inputs build (1/s), bank = the bank angle A/D hold (rad)
 const FEEL = { fighter: { resp: 6, bank: 1.31 }, recon: { resp: 3.6, bank: 1.08 }, bomber: { resp: 2.4, bank: 0.87 } };
+const FOOT_KEYS = ['main', 'side']; // a marine's two guns (1 / 2, the wheel, the WEAPON button)
 const MODES = { ship: ['chase', 'first', 'gunner'], sub: ['chase', 'first'], jet: ['chase', 'first'], heli: ['chase', 'first'], soldier: ['first', 'chase'] };
 
 export const player = {
@@ -48,14 +50,17 @@ export const player = {
     if (!u.alive) return;
     if (u.kind === 'soldier' && u.inside) this.mode = 'first';
     else if (input.tap('camera')) { const l = MODES[u.kind]; this.mode = l[(l.indexOf(this.mode) + 1) % l.length]; if (this.mode === 'gunner' && !u.mounts.some((m) => m.key === u.selKey)) this.mode = 'chase'; this.scope = false; }
-    this.zoom = damp(this.zoom, input.rmb ? 1 : 0, 10, dt);
+    // aiming: a marine's sight comes up in the time the gun in hand takes (js/core/arsenal.js `aim`); everything else zooms as before
+    const onFoot = u.kind === 'soldier' && !u.aboard && !u.gun;
+    if (onFoot) { const want = input.rmb && u.swapT <= 0 && !u.swim ? 1 : 0; this.zoom = approach(this.zoom, want, dt / Math.max(0.05, u.w.st.aim * (want ? 1 : 0.7))); u.ads = this.zoom * (u.sprintT > 0 ? 0 : 1); }
+    else this.zoom = damp(this.zoom, input.rmb ? 1 : 0, 10, dt);
     const heli = u.kind === 'heli' && u.state === 'fly';
     if (u.kind === 'jet' && u.state === 'fly') {
       if (lx || ly) { this.lookIdle = 2.5; this.lookYaw = clamp(this.lookYaw - lx, -2.7, 2.7); this.lookPitch = clamp(this.lookPitch - ly, -1.2, 1.2); }
       else if ((this.lookIdle -= dt) <= 0) { this.lookYaw = damp(this.lookYaw, 0, 3.5, dt); this.lookPitch = damp(this.lookPitch, 0, 3.5, dt); }
     } else if (!heli) { this.yaw = wrapPi(this.yaw - lx); this.pitch = clamp(this.pitch - ly, -1.45, 1.45); }
     // weapon selection: number keys and the wheel
-    const keys = u.kind === 'jet' || u.kind === 'heli' ? u.def.weapons : u.kind === 'sub' ? (u.tubes ? ['torpedo'] : []) : u.kind === 'soldier' ? ['rifle'] : u.weaponKeys();
+    const keys = u.kind === 'jet' || u.kind === 'heli' ? u.def.weapons : u.kind === 'sub' ? (u.tubes ? ['torpedo'] : []) : u.kind === 'soldier' ? FOOT_KEYS : u.weaponKeys();
     for (let i = 0; i < 4; i++) if (input.tap('weapon' + (i + 1)) && keys[i]) { u.selKey = keys[i]; audio.play('click'); }
     if (input.wheel && keys.length > 1) { u.selKey = keys[(keys.indexOf(u.selKey) + (input.wheel > 0 ? 1 : keys.length - 1)) % keys.length]; audio.play('click'); }
     this.keys = keys;
@@ -213,6 +218,13 @@ export const player = {
       if (input.tap('takeControls')) { const i = h.passengers.indexOf(u); if (i >= 0) h.passengers.splice(i, 1); h.pilot = u; h.ai = null; u.isPlayer = false; this.setUnit(h); world.say('You have the controls', 'info'); }
       return;
     }
+    // recoil: each round lifts the muzzle (and the view with it) and nudges it sideways; part of the climb settles back by itself
+    if (this._shotU !== u) { this._shotU = u; this._shots = u.shots; this._rk = 0; }
+    if (u.shots !== this._shots) {
+      const st = u.w.st, k = st.recoil * 0.01745 * (1 - (1 - HANDLING.adsRecoil) * u.ads) * (u.ctl.crouch && st.crouch ? st.crouch.recoil || 1 : 1) * (u.shots - this._shots);
+      this._shots = u.shots; this.pitch = Math.min(1.45, this.pitch + k); this.yaw = wrapPi(this.yaw + (Math.random() - 0.5) * k * 0.7); this._rk += k * HANDLING.recover;
+    }
+    if (this._rk > 1e-5) { const r = this._rk * (1 - Math.exp(-7 * dt)); this.pitch -= r; this._rk -= r; }
     u.look = this.yaw; u.lookPitch = this.pitch;
     if (u.gun) {
       const m = u.gun; m.cd -= 0; m.aimAt(this.aimPoint, dt, this.aimTarget && this.assist === 'full' ? _a.copy(this.aimTarget.vel).sub(m.unit.vel) : null);
@@ -222,6 +234,7 @@ export const player = {
     }
     c.mx = input.axis('left', 'right'); c.mz = input.axis('throttleDown', 'throttleUp'); c.run = input.on('run'); c.crouch = input.on('crouch'); c.jump = input.tap('jump'); c.fire = this.lmb;
     if (input.tap('reload')) u.reload();
+    if (input.tap('light') && u.toggleLight()) audio.play('click');
     // context action: guns, helicopters, climbing out of the water
     let act = null;
     if (u.on) {
@@ -242,7 +255,7 @@ export const player = {
       if (sh.distToPoint(u.pos) < 9) { act = { text: `<kbd>E</kbd> Climb aboard ${sh.name || 'the ship'}`, run: () => { sh.toLocal(u.pos, _a); let best = null, bd = 1e9; for (const d of sh.model.decks) { const x = clamp(_a.x, d.x0 + 0.6, d.x1 - 0.6), z = clamp(_a.z, d.z0 + 0.6, d.z1 - 0.6), dd = Math.hypot(x - _a.x, z - _a.z) + d.y * 0.2; if (dd < bd) { bd = dd; best = { x, y: d.y, z }; } } if (best) { u.swim = false; u.placeOn(sh, _b.set(best.x, best.y, best.z)); } } }; break; }
     }
     if (act) { this.prompt = act.text; if (input.tap('use')) act.run(); }
-    this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard' : 'WASD move  Shift run  C crouch  Space jump  LMB fire  R reload  E use';
+    this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard' : 'WASD move  Shift run  C crouch  Space jump  LMB fire  RMB aim  R reload  1/2 gun' + (u.w.st.light ? '  F light' : '') + '  E use';
   },
 
   // ---- camera ----------------------------------------------------------------------------------------------------------------
@@ -345,7 +358,9 @@ export const player = {
       gfx.trauma = Math.max(0, gfx.trauma - dt * 1.9);
     }
     // right button: a marine on foot only leans into the sights (slight zoom); everything else zooms properly
-    if (this.zoom > 0.01) fov = fov / (1 + this.zoom * (this.scopeView ? 3 : u.kind === 'soldier' && !u.gun && !u.aboard ? 0.35 : 2));
+    // (a marine's sight: 1x sights lean in a little, magnifying ones by their power; over the shoulder it is always the small lean)
+    const sightMag = u.kind === 'soldier' && !u.gun && !u.aboard ? (u.hideBody && u.w.st.zoom > 1 ? u.w.st.zoom * HANDLING.opticZoom : HANDLING.adsZoom) - 1 : 2;
+    if (this.zoom > 0.01) fov = fov / (1 + this.zoom * (this.scopeView ? 3 : sightMag));
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) { cam.fov = fov; cam.near = near; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
   },
@@ -398,7 +413,7 @@ export const player = {
   // the aim-off point for the weapon in hand: where the target will be when the round arrives, and the flight time
   lead(u) {
     this.showLead = false; const tg = this.aimTarget; if (!tg || this.assist !== 'full') return;
-    const def = u.gun ? u.gun.def : WEAPONS[u.selKey]; if (!def || !def.speed || (def.type !== 'gun' && def.type !== 'shell')) return;
+    const def = u.gun ? u.gun.def : u.kind === 'soldier' ? u.w.def : WEAPONS[u.selKey]; if (!def || !def.speed || (def.type !== 'gun' && def.type !== 'shell')) return;
     const from = u.kind === 'soldier' && u.gun ? u.gun.unit : u, own = u.kind === 'soldier' && !u.gun ? null : from.vel; // rifle rounds do not carry the shooter's speed
     let tof = from.pos.distanceTo(tg.pos) / def.speed;
     for (let k = 0; k < 2; k++) { this.leadPoint.copy(tg.pos).addScaledVector(tg.vel, tof); if (own) this.leadPoint.addScaledVector(own, -tof); tof = from.pos.distanceTo(this.leadPoint) / def.speed; }

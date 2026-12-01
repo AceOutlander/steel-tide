@@ -9,6 +9,7 @@ import { attachAI } from '../sim/ai.js';
 import { weapons } from '../sim/weapons.js';
 import { wrecks } from '../sim/wreck.js';
 import { cosmetics } from '../core/cosmetics.js';
+import { loadout } from '../core/loadout.js';
 import { applyPaint } from '../gfx/paint.js';
 import { wearEmblem } from '../gfx/emblem.js';
 import { audio } from '../audio/audio.js';
@@ -137,7 +138,7 @@ export const battle = {
       else { u.pos.set(0, 150, s * 3000); u.yaw = facing(n); u.state = 'fly'; u.rpm = 1; }
       world.add(u);
     } else {
-      u = createUnit('marine', n);
+      u = createUnit('marine', n); u.setLoadout(loadout.carry(n));   // the guns, attachments and reticle colour set in the Gunsmith
       const sd = opts.sd && world.units.find((x) => x.type === 'superdestroyer' && x.nation === n && x.alive);
       if (sd) { const hp = sd.model.helipads[0].pos; u.placeOn(sd, new V3(hp.x + 4, hp.y, hp.z - 14)); u.look = sd.yaw; } // by the helipad, facing the hatch that leads below
       else if (cv && cv.alive) { const hp = cv.model.helipads[0].pos; u.placeOn(cv, new V3(hp.x - 9, hp.y, hp.z - 17)); u.look = cv.yaw + Math.PI * 0.85; } else { const p = world.pads[n === 'aethia' ? 0 : 1]; u.placeAt(p.x, world.terrain(p.x, p.z), p.z); }
