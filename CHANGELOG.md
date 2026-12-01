@@ -1,5 +1,23 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.8.1 (ranks)
+
+- **Ranks.** Every battle now earns rank XP from the same things that pay Credits: your kills and assists, taking
+  part, and winning (one XP per Credit of pay, and 900 for taking part). Twelve ranks run from Seaman Recruit to
+  Admiral, each with its own badge, and your badge shows beside your name in the kill feed.
+- Ranks pay out as you climb: Credits at Seaman, Petty Officer, Ensign and Commander; a permanent Credits bonus from
+  Lieutenant (+10%) up to Admiral (+50%, the highest reached counts); a silver name plate at Rear Admiral and a gold
+  one at Admiral.
+- Chief Petty Officers unlock the Chief's Emblem, a marking worn on every unit you command in place of your nation's
+  insignia (Hangar, Emblems).
+- A bar in the Credits box on the HUD shows how close the next rank is, the results screen shows what each battle
+  earned, and crossing a threshold in battle gets a PROMOTED banner and fanfare.
+- Players with a service record start with XP for the kills and battles already on it.
+- The whole ladder is on the new Ranks page, opened from the title screen.
+- For the code: everything about ranks is in `js/core/ranks.js` (`RANKS`); XP is only added in
+  `js/core/economy.js`; the rules test is `tools/tests/rankcheck.js`. Two later rank rewards (a paint and a
+  uniform) stay hidden until their art is built.
+
 ## Beta 0.8.0 (the Big Build, phase 1: quick fixes and safety; all eight helmets and three uniforms rebuilt)
 
 Fixes and safety:
