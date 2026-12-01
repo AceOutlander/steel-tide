@@ -1,5 +1,28 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.10.0 (marine weapons and the Gunsmith: first step)
+
+- **Two guns a marine.** Extro marines carry the M4A1 and the USP .45, Aethian marines the AUG A3 and the Glock 17.
+  Switch with 1 / 2, the mouse wheel or the WEAPON button; each gun has its own magazine and reload. Fire from the
+  hip or aim (right mouse / AIM): aiming is slower to bring up and far more accurate.
+- **Attachments that do something.** Rifles: 1x holographic, 1.5x ACOG and 3x telescopic sights; vertical grip, angled
+  grip, laser, flashlight; flash hider, suppressor, muzzle brake. Pistols: 1x cobra and 1x reflex sights; laser,
+  flashlight; suppressor, muzzle brake. Each one helps something and costs something: a suppressed shot is heard
+  from 88 m instead of 400 m and does not show on enemy radar, but reaches less far; grips tame recoil; the laser
+  tightens hip fire; the flashlight (F / LIGHT) lights dark interiors and dazzles computer-controlled enemies up close.
+- **The Gunsmith**, a new Hangar tab: pick a gun, turn it around, try attachments on and watch the stat bars move, and
+  see what unlocks each one: a price in Credits **or** a challenge played with that gun (either one will do).
+  Loadouts are saved per nation. It works on phones.
+- **Reticle colours.** Red is free; green, blue, yellow, teal, pink and orange, the Sunset, Ocean and Cupcakes
+  gradients and the "No Reticle" joke are bought with Credits. Prismatic shows as "Coming soon".
+- **Computer-controlled marines** carry the same guns with a mix of attachments, switch to the pistol when the rifle
+  is empty, hear shots at the distance the gun is loud, and see a marine at 150 m (it was 400 m).
+- **The guns and attachments are simple stand-in shapes for now.** Detailed models are the next step, and after
+  them the shields, the buyable guns, the DMRs and the sniper.
+- Every attachment price and challenge, and every gun stat, is a placeholder waiting for the owner's numbers: all of
+  them are in one file, `js/core/arsenal.js`. Also for the code: `js/core/loadout.js`, `js/units/v2/guns.js`,
+  `js/ui/gunsmith.js`, `docs/WEAPONS.md` (the contract for the model files), test `tools/tests/guncheck.js`.
+
 ## Beta 0.9.1 (callsigns, unit names, fairer rank XP, the marine shuttle flies)
 
 - **Callsigns.** You are no longer "You". On first play the game asks for a callsign (free, 3 to 16 characters, change
