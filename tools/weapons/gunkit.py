@@ -284,7 +284,8 @@ def reticle(pos, r=None, w=None, h=None, mask=False, seg=40):
     pts = [(math.cos(2 * PI * i / seg) * r, math.sin(2 * PI * i / seg) * r) for i in range(seg)] if r else [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
     hw, hh = (r, r) if r else (w / 2, h / 2)
     f = bm.faces.new([bm.verts.new(B((x + u, y + v, z))) for u, v in pts])
-    for l, (u, v) in zip(f.loops, pts): l[uv].uv = (0.5 + u / hw / 2, 0.5 + v / hh / 2)
+    # (the glTF exporter turns V over, and the game's reticle shader reads the file's V as up: so V is written upside down here)
+    for l, (u, v) in zip(f.loops, pts): l[uv].uv = (0.5 + u / hw / 2, 0.5 - v / hh / 2)
     me = bpy.data.meshes.new('reticle'); bm.to_mesh(me); bm.free(); ob = kit.link(bpy.data.objects.new('reticle', me))
     if (ob.data.polygons[0].normal.y > 0): ob.data.flip_normals()     # Blender -Y is game +Z: toward the eye
     me.materials.append(kit.gltf_material('reticle', color=(0.01, 0.01, 0.012), rough=0.1, alpha=0.2))
