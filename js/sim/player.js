@@ -228,11 +228,11 @@ export const player = {
     }
     if (!act && u.inside && u.on && u.on.docked && u.on.model.dock.under && u.local.y < u.on.model.interior.bay.y + 1) {
       const ship = u.on, sub = ship.docked;
-      act = { text: `<kbd>E</kbd> Board the ${sub.def.label} ${sub.name}`, run: () => { u.isPlayer = false; world.remove(u); this.soldier = null; sub.ai = null; sub.homeShip = ship; this.setUnit(sub); world.say('Aboard the submarine. E launches through the hull doors.', 'info'); } };
+      act = { text: `<kbd>E</kbd> Board the ${sub.def.label} ${sub.name}`, run: () => { u.isPlayer = false; world.remove(u); this.soldier = null; sub.ai = null; sub.homeShip = ship; this.setUnit(sub); world.say(input.mode === 'touch' ? 'Aboard the submarine. LAUNCH takes it out through the hull doors.' : 'Aboard the submarine. E launches through the hull doors.', 'info'); } };
     }
     if (!act) for (const h of world.units) {
       if (h.kind !== 'heli' || !h.alive || h.nation !== u.nation || h.state !== 'landed' || h.pos.distanceTo(u.pos) > 11) continue;
-      if (h.type === 'transport' && h.ai) act = { text: `<kbd>E</kbd> Board the ${h.def.label} as a passenger`, run: () => { u.board(h, false); world.say('Aboard. T takes the controls.', 'info'); } };
+      if (h.type === 'transport' && h.ai) act = { text: `<kbd>E</kbd> Board the ${h.def.label} as a passenger`, run: () => { u.board(h, false); world.say(input.mode === 'touch' ? 'Aboard. FLY takes the controls.' : 'Aboard. T takes the controls.', 'info'); } };
       else if (!h.pilot && !h.isPlayer) act = { text: `<kbd>E</kbd> Fly the ${h.def.label}`, run: () => { u.board(h, true); h.ai = null; u.isPlayer = false; this.setUnit(h); } };
       break;
     }
