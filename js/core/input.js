@@ -32,6 +32,8 @@ export const input = {
     // a phone or tablet starts with the touch controls; a computer starts with mouse and keyboard, touch-screen or not
     if (mobile || (this.hasTouch && mm('(pointer: coarse)') && !mm('(any-pointer: fine)'))) this.mode = 'touch';
     addEventListener('keydown', (e) => {
+      // typing in a text box (the callsign, a unit name, the account email): the keys are the text's, not the game's
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return;
       if (this.capture) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code); return; }
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow') || (this.locked && (e.ctrlKey || e.code === 'F1'))) e.preventDefault();
       if (!e.repeat) { down.add(e.code); hit.add(e.code); this.sawKey = true; this.evidence(4); }

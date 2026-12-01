@@ -10,6 +10,8 @@ import { STORE_CONFIG } from './storeconfig.js';
 import { save } from './save.js';
 import { devlock } from './devlock.js';
 import { rankOf } from './ranks.js';
+import { reports, REPORTS } from './report.js';
+import { checkName } from './namefilter.js';
 
 const SESSION_KEY = 'steelTide.session.v1';
 // Developer checks may point the game at a test backend (steelTide.devApi). Players cannot: it is read only on the local
@@ -44,6 +46,9 @@ export const store = {
   adopt(me) {
     if (!me) return; this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = me.owned.slice(); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email;
     if (Number.isFinite(me.xp)) { e.xp = Math.max(0, Math.floor(me.xp)) + this.pendingXp(); e.rankPaid = rankOf(e.xp); }
+    // the callsign and the custom unit names, once the server keeps them (me.callsign, me.names): the server's word, as for Credits
+    if (typeof me.callsign === 'string' && checkName(me.callsign).ok) save.data.profile = { ...(save.data.profile || {}), callsign: me.callsign, picked: true, asked: true };
+    if (me.names && typeof me.names === 'object') e.names = { aethia: {}, extro: {}, ...me.names };
     save.write(); this.onChange && this.onChange();
   },
   forget() { try { if (site()) site().clear(); localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } this.me = null; delete save.data.econ.account; save.write(); this.onChange && this.onChange(); },
@@ -63,6 +68,10 @@ export const store = {
     save.write();
   },
   async buyCosmetic(id) { const r = await this.call('/cosmetics/buy', { id }); if (r.ok) { const e = save.data.econ; e.owned = r.owned; e.credits = r.credits + this.pending(); if (this.me) { this.me.credits = r.credits; this.me.owned = r.owned; } save.write(); this.onChange && this.onChange(); } return r; },
+  // Names with an account: the server runs the same filter (js/core/namefilter.js), keeps callsigns unique and takes the
+  // Credits for a unit name itself; the game then takes its answer ({ ok, me } or { ok: false, message }).
+  async setCallsign(name) { const r = await this.call('/callsign', { name }); if (r.ok && r.me) this.adopt(r.me); return r; },
+  async nameUnit(nation, unit, name) { const r = await this.call('/names/unit', { nation, unit, name }); if (r.ok && r.me) this.adopt(r.me); return r; },
   saveEquip() { if (this.signedIn) { clearTimeout(this._eq); this._eq = setTimeout(() => this.call('/equip', { equip: save.data.econ.equip }), 800); } },
   async loadPacks() { const r = await this.call('/packs'); if (r.ok) this.packs = r.packs; return r; },
   // open Stripe Checkout in a new tab, then watch the balance for up to a minute
@@ -78,5 +87,7 @@ export const store = {
   async signOut() { const h = site(); if (h) { save.write(); save.frozen = true; await h.signOut(); location.reload(); return; } await this.call('/signout', {}); this.forget(); },
   async deleteAccount() { const h = site(); if (h) { save.write(); save.frozen = true; const r = await h.deleteAccount(); if (r.ok) location.reload(); else save.frozen = false; return r; } const r = await this.call('/account/delete', {}); if (r.ok) this.forget(); return r; },
   // signing in happens on the site's own page (which says the account starts fresh), then comes straight back here
+  // "Report name" (js/core/report.js): the queue in the save is posted only while a backend is switched on
+  wireReports() { reports.post = (body) => (this.enabled ? this.call(REPORTS.path, body) : Promise.resolve({ ok: false, error: 'off' })); if (!this.enabled) reports.post = null; else reports.flush(); },
   goSignIn() { const h = site(); if (!h) return false; save.write(); save.frozen = true; location.href = '/account/?mode=signin&game=steel-tide&back=' + encodeURIComponent(location.pathname + location.search); return true; },
 };

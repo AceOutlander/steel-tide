@@ -259,3 +259,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .prow > div { display: flex; flex-direction: column; gap: .15em; } .prow b { color: #ffe07a; letter-spacing: .1em; text-transform: uppercase; } .prow span { color: #ffe9a8; font-size: .9em; }
 @keyframes prowin { from { opacity: 0; transform: translateY(.5em); } }
 @media (prefers-reduced-motion: reduce) { .prow { animation: none; } }
+
+/* ---- callsign and custom unit names (js/core/names.js; the screens are in js/ui/menus.js) ---- */
+.rankchip em { grid-column: 1 / -1; font-style: normal; font-weight: 700; color: #ffe9a8; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rkhead em.rkme { font-style: normal; font-weight: 700; color: #ffe9a8; letter-spacing: .04em; }
+.csrow { display: inline-flex; align-items: center; gap: .8em; flex-wrap: wrap; justify-content: flex-end; }
+.panel > .sbme { margin: .2em 0 .8em; } .stat .nt { font-weight: 700; }
+.uname { color: #ffe07a; font-weight: 700; letter-spacing: .03em; text-transform: none; }
+.field input:focus { outline: 2px solid #6db3f0; outline-offset: 1px; }
+/* "Report name" (js/ui/reportbtn.js): a small button beside somebody else's name. No hover-only state. */
+.reportbtn { margin-left: .6em; font-size: .72em; } .reportbtn.ask { border-color: #ff9c92; color: #ffd0cb; background: rgba(96, 30, 24, .85); } .reportbtn.done, .reportbtn:disabled { opacity: .6; cursor: default; }
+/* a callsign keeps the capitals it was typed with, wherever the row around it is in capitals */
+.stat span.nt { text-transform: none; letter-spacing: .03em; color: var(--ink); font-size: 1em; } .sbme .nt > span, .csrow .nt > span { text-transform: none; }

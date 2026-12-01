@@ -19,6 +19,7 @@ import { ranks, fmtXp } from './core/ranks.js';
 import { applyPaint } from './gfx/paint.js';
 import { store } from './core/store.js';
 import { cosmetics } from './core/cosmetics.js';
+import { names } from './core/names.js';
 import { devlock } from './core/devlock.js';
 import { BUILDERS } from './sim/factory.js';
 import { hud } from './ui/hud.js';
@@ -43,7 +44,7 @@ export const app = {
     // the loading bar (js/core/loading.js): the code is in (js/boot.js counted it), the files stage follows the bytes of
     // the people and standard cosmetics files, and each building step below reports itself and lets the bar be drawn
     const txt = el('boot-text'); const prog = (p, t) => loading.set('build', p / 100, t);
-    save.load();
+    save.load(); names.init(); // (a save without a callsign gets its guest name here: "Sailor" and four digits)
     const canvas = el('game');
     loading.mark('code'); loading.set('scripts', 1, 'Mustering the crew');
     // Blender-built cosmetics: the standard helmet every marine wears is waited for (at most 4 s), so crowds baked at the
@@ -61,7 +62,7 @@ export const app = {
         world.onAdd = (u) => { if (!battle.spawning) battle.dressRandom(u); }; // not the unit the player is about to take
         wrecks.paintFn = applyPaint;
         world.onBattleEnd = (won) => { econ.finish(won); store.refresh(); }; // with an account: send the result to be checked, then take the server's balance
-        if (store.signedIn) store.refresh();
+        if (store.signedIn) store.refresh(); store.wireReports();
         world.onPay = (u, by) => {
           const pu = player.unit; if (!pu || u.nation === world.playerNation || !(this.state === 'battle' || this.state === 'dead')) return null;
           const mine = by && (by === pu || by.isPlayer || (pu.gun && pu.gun.unit === by));
@@ -258,7 +259,7 @@ export const app = {
     if (fpsWatch <= 0) { if (this._low >= 4 && !save.settings.fast && !save.settings.fastAsked) { this.setFast(true, true); menus.notice('Frame rate was low, so Fast Graphics was turned on.', 'Turn it off', () => this.setFast(false)); } this._low = 0; }
   },
 };
-window.__steelTide = { app, world, player, gfx, battle, input, save, audio, hud, THREE };
+window.__steelTide = { app, world, player, gfx, battle, input, save, audio, hud, THREE, names };
 Object.assign(window.__steelTide, { touch, phone });
 Object.assign(window.__steelTide, { loading, guard, device });
 app.boot();

@@ -140,6 +140,7 @@ export const ranks = {
 /**
  * Who the player is wherever a name is shown (kill feed, score sheet): the name, the rank (for the badge and the
  * silver or gold plate) and the subscription tier (null until subscriptions exist; js/ui/insignia.js already knows how
- * to dress 'hunter' ... 'champion'). The game has no player names yet, so the name is "You".
+ * to dress 'hunter' ... 'champion'). The name is the player's callsign (js/core/names.js keeps it in the save: a guest is
+ * "Sailor" and four digits until they pick one).
  */
-export function playerIdentity() { const r = ranks.info; return { name: 'You', rank: r.n, rankName: r.name, sub: null }; }
+export function playerIdentity() { const r = ranks.info, p = save.data.profile; return { name: (p && p.callsign) || 'Sailor', rank: r.n, rankName: r.name, sub: null }; }

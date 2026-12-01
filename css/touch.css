@@ -142,3 +142,6 @@ html.mobile #h-promo { top: 3.3em; gap: .9em; padding: .6em 1.5em .6em 1em; font
 html.mobile #hud.promo #h-warn { top: 27%; } html.mobile #hud.promo #h-msg { top: 36%; } /* (the banner ends above both here) */
 html.mobile #h-map { place-items: center start; padding-left: .5em; } html.mobile #h-map .mapwrap { gap: 1em; max-height: 96%; padding: .7em; } html.mobile #h-map canvas { width: 20em; height: 20em; }
 html.mobile .scoreboard { width: 20em; font-size: .78em; } html.mobile .sbmore, html.mobile .sbhelp { display: none; } html.mobile .sbme { margin-bottom: .6em; padding-bottom: .4em; }
+/* text boxes (the callsign, a unit's name): a full-height tap target, and 16 px text so iPhone Safari does not zoom in on focus */
+html.mobile .field input { min-height: 44px; font-size: max(16px, 1.15em); }
+html.mobile .csrow { gap: .5em; }

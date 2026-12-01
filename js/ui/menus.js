@@ -9,12 +9,15 @@ import { NATIONS, UNITS, UNIT_ORDER, WEAPONS, QUALITY, DEFAULT_KEYS, KEY_LABELS,
 import { el, KTS, clamp } from '../core/util.js';
 import { world } from '../world/world.js';
 import { BUILDERS } from '../sim/factory.js';
-import { econ, fmtCredits, PAY, PAY_TABLE, CREDIT } from '../core/economy.js';
+import { econ, fmtCredits, PAY, PAY_TABLE, CREDIT, NAME_PRICES } from '../core/economy.js';
+import { names, NAMEABLE } from '../core/names.js';
+import { NAME_RULES, checkName } from '../core/namefilter.js';
+import { reportClick } from './reportbtn.js';
 import { cosmetics, ITEMS, ITEM, TIERS, SLOTS, PAINT_UNITS, MAX_ACCESSORIES, ready, rankRewards } from '../core/cosmetics.js';
 import { applyPaint } from '../gfx/paint.js';
 import { store } from '../core/store.js';
-import { RANKS, FAST_TRACK, XP, ranks, progress, rankInfo, fmtXp, fmtCad, xpBonusPct } from '../core/ranks.js';
-import { rankBadgeUrl } from './insignia.js';
+import { RANKS, FAST_TRACK, XP, ranks, progress, rankInfo, fmtXp, fmtCad, xpBonusPct, playerIdentity } from '../core/ranks.js';
+import { rankBadgeUrl, nameTag } from './insignia.js';
 import { applyEmblem } from '../gfx/emblem.js';
 import { battle } from '../world/battle.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
@@ -32,12 +35,18 @@ const insignia = (n) => n === 'aethia'
 const fastRow = () => `<div class="fastrow"><button class="switch" role="switch" data-fast aria-checked="${save.settings.fast}" aria-label="Fast Graphics"></button><div><b>Fast Graphics</b><span>For older laptops and PCs without a graphics card. Takes effect at once.</span></div></div>`;
 const keyName = (c) => (c || '').replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Shift').replace('ControlLeft', 'Ctrl').replace('ControlRight', 'Ctrl').replace('ShiftRight', 'Shift').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('Escape', 'Esc').replace('Equal', '+').replace('Minus', '-').replace('NumpadAdd', 'Num +').replace('NumpadSubtract', 'Num -');
 
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// the player's callsign with the rank badge (and the silver or gold plate), as HTML
+const meTag = () => { const me = playerIdentity(); return nameTag(me.name, me).outerHTML; };
+const nameRules = `${NAME_RULES.min} to ${NAME_RULES.max} characters: letters, numbers, spaces, _ and -.`;
+const nameInput = (id, value, hint) => `<input id="${id}" type="text" maxlength="${NAME_RULES.max}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${esc(value)}" placeholder="${esc(hint)}">`;
+const cs = { first: false, msg: '' }; // the callsign screen: is it the first-play prompt, and its message
 const wallet = () => `<div class="wallet" title="Credits">${CREDIT} ${Math.round(econ.credits).toLocaleString('en-US')}</div>`;
 // ---- ranks ----
 const badge = (n, em, cls = '') => `<img class="badge ${cls}" src="${rankBadgeUrl(n, false)}" alt="${rankInfo(n).name}" draggable="false" style="width:${em}em;height:${em}em">`;
 const xpLine = (p, xp) => (p.next ? `${fmtXp(xp)} / ${fmtXp(p.next.xp)} XP` : `${fmtXp(xp)} XP · top rank`);
 // the rank button on the title screen: badge, rank, XP; opens the rank page
-const rankChip = () => { const p = ranks.progress; return `<button class="rankchip" data-go="ranks" title="Your rank">${badge(p.rank.n, 2.4)}<span><b>${p.rank.name}</b><small>${xpLine(p, ranks.xp)}</small><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></span></button>`; };
+const rankChip = () => { const p = ranks.progress; return `<button class="rankchip" data-go="ranks" title="Your callsign and rank">${badge(p.rank.n, 2.4)}<span><em>${esc(names.callsign)}</em><b>${p.rank.name}</b><small>${xpLine(p, ranks.xp)}</small><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></span></button>`; };
 // "Rank Up Now": prices only, and only while the Credit store's own switch is on. Nothing here takes a payment.
 const rankUpArea = () => {
   const p = ranks.progress; if (!store.enabled || !p.next) return '';
@@ -56,6 +65,14 @@ const SCREENS = {
       ${fastRow()}
       <a class="homelink" href="/">← Back to HunterAceDev</a>
     </div><div class="ver">${VERSION} · PC and phone</div></div>`,
+  // The callsign: the first-play prompt (it can be skipped: the guest name stays) and the screen Settings opens. Free.
+  callsign: () => `<div class="screen center"><div class="panel" style="width:30em"><h2>${cs.first ? 'Choose your callsign' : 'Callsign'}</h2>
+      <p style="color:var(--dim);line-height:1.5">${cs.first ? 'Your callsign is your name in the kill feed, on the score sheet and on the results screen, beside your rank badge. It is free, and you can change it at any time in Settings.' : 'Your name in the kill feed, on the score sheet and on the results screen, beside your rank badge. Changing it is free.'}</p>
+      <div class="stat"><span>${cs.first ? 'For now you are' : 'You are'}</span><span>${meTag()}</span></div>
+      <label class="field">Callsign${nameInput('cs-name', names.picked ? names.callsign : '', names.callsign)}</label>
+      <p class="hnote">${nameRules} Offensive names are not allowed.</p>
+      <p class="hmsg" id="cs-msg">${esc(cs.msg)}</p>
+      <div class="actions">${cs.first ? `<button class="btn" data-csskip>Skip for now</button>` : '<button class="btn" data-back>Cancel</button>'}<button class="btn primary" data-cssave>Save callsign</button></div></div></div>`,
   nation: () => `<div class="screen center"><div><div class="topbar" style="position:static;margin-bottom:1.5em"><h1>Choose your nation</h1><button class="btn small" data-back>Back</button></div>
       <div class="nations">${['aethia', 'extro'].map((n) => `<button class="nation-card" data-nation="${n}">${insignia(n)}<h3 style="color:${NATIONS[n].color}">${NATIONS[n].name}</h3><p>${NATIONS[n].blurb}</p></button>`).join('')}</div>
       <p style="color:var(--dim);margin-top:1.4em;text-align:center">Both nations field the same unit types with identical performance. Only the look and the names differ.</p></div></div>`,
@@ -70,6 +87,8 @@ const SCREENS = {
     const s = save.settings, q = s.quality;
     const slider = (id, label, min, max, step, val, fmt) => `<div class="row"><label>${label}</label><span><input type="range" data-set="${id}" min="${min}" max="${max}" step="${step}" value="${val}"> <span class="val" id="v-${id}">${fmt(val)}</span></span></div>`;
     return `<div class="screen center"><div class="panel" style="width:46em"><h2>Settings</h2>
+      <h3>Player</h3>
+      <div class="row"><label>Callsign<br><small style="color:var(--dim)">Your name in the kill feed and on the score sheet. Free to change</small></label><span class="csrow">${meTag()}<button class="btn small" data-go="callsign">Change</button></span></div>
       <h3>Graphics</h3>
       <div class="row"><label>Fast Graphics<br><small style="color:var(--dim)">No shadows or effects, simpler water, lower resolution</small></label><button class="switch" role="switch" data-fast aria-checked="${s.fast}" aria-label="Fast Graphics"></button></div>
       <div class="row"><label>Quality <small style="color:var(--dim)" id="q-note"></small></label><div class="seg" id="q-seg">${['auto', ...(gfxDevice.mobile || q === 'mobile' ? ['mobile'] : []), 'low', 'medium', 'high', 'ultra'].map((k) => `<button data-q="${k}" class="${q === k ? 'on' : ''}">${k === 'auto' ? 'Auto' : QUALITY[k].label}</button>`).join('')}</div></div>
@@ -146,7 +165,7 @@ const SCREENS = {
     const row = (r) => { const st = r.n < p.rank.n ? 'done' : r.n === p.rank.n ? 'here' : 'todo';
       return `<div class="lrow ${st}">${badge(r.n, 2.4)}<div class="ln"><b>${r.n} · ${r.name}</b><small>${fmtXp(r.xp)} XP</small></div><div class="lr">${rankRewards(r.n).join(' · ')}</div><span class="ls">${st === 'done' ? 'Reached' : st === 'here' ? 'Your rank' : fmtXp(r.xp - xp) + ' XP to go'}</span></div>`; };
     return `<div class="screen center"><div class="panel" style="width:54em"><h2>Ranks</h2>
-      <div class="rkhead">${badge(p.rank.n, 5)}<div><b>${p.rank.name}</b><span>${xpLine(p, xp)}${p.next ? ` · ${fmtXp(p.left)} XP to ${p.next.name}` : ''}</span><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></div></div>
+      <div class="rkhead">${badge(p.rank.n, 5)}<div><em class="rkme">${esc(names.callsign)}</em><b>${p.rank.name}</b><span>${xpLine(p, xp)}${p.next ? ` · ${fmtXp(p.left)} XP to ${p.next.name}` : ''}</span><i><u style="width:${(p.frac * 100).toFixed(1)}%"></u></i></div></div>
       <p style="color:var(--dim);line-height:1.5">A normal battle is worth about 2,000 to 3,000 rank XP in any unit: ${fmtXp(XP.participation)} XP for taking part, ${fmtXp(XP.win)} more for a win, and XP for your kills and assists${boost ? ` (plus ${boost}% from your subscription)` : ''}. Kills count at a rate set for the unit you are in, so a Patrol Boat's few kills are worth as much as a Super Destroyer's many. Above ${fmtXp(XP.soft.from)} XP in one battle, more still earns more, only less and less. A rank is kept for good; its reward is paid once.</p>
       <div class="ladder">${RANKS.map(row).join('')}</div>
       ${rankUpArea()}
@@ -168,13 +187,17 @@ const SCREENS = {
     const r = econ.last || {}, row = (a, b, note = '') => `<div class="stat"><span>${a}${note ? ` <em>${note}</em>` : ''}</span><span>${fmtCredits(b || 0)}</span></div>`;
     const x = r.xp || { kills: 0, participation: 0, win: 0, total: 0, from: ranks.xp, to: ranks.xp, mult: 1 }, xrow = (a, b) => `<div class="stat"><span>${a}</span><span>${fmtXp(b || 0)} XP</span></div>`, p0 = progress(x.from);
     const ups = (r.ranksUp || []).map((n) => `<div class="prow" data-rank="${n}" hidden>${badge(n, 3.4)}<div><b>Promoted: ${rankInfo(n).name}</b><span>${rankRewards(n).join(' · ')}</span></div></div>`).join('');
+    // who fought, and in what: the callsign with its rank badge, then each unit type used (with the name the player gave it)
+    const fought = (r.units || []).map((t) => { const cn = names.unit(world.playerNation, t), k = (r.by || {})[t] || 0; return UNITS[t] ? `<div class="stat"><span>${UNITS[t].label}${cn ? ` <b class="uname">${esc(cn)}</b>` : ''}</span><span>${k ? fmtCredits(k) + ' of kills' : 'no kills'}</span></div>` : ''; }).join('');
     return `<div class="screen center"><div class="panel" style="width:30em"><h2 style="color:${r.won ? 'var(--good)' : 'var(--bad)'}">${r.won ? 'Victory' : 'Defeat'}</h2>
+      <div class="sbme">${meTag()}<span>${ranks.info.name} · ${NATIONS[world.playerNation].name}</span></div>
       <p style="color:var(--dim)">${r.won ? 'The enemy carrier is sunk.' : 'Our carrier is lost.'} Your kills: ${r.kills || 0}${r.assists ? `, assists: ${r.assists}` : ''}.</p>
       ${row('Ships and submarines', r.ships)}${row('Aircraft', r.aircraft)}${row(`Infantry (${fmtCredits(PAY.infantryCap)} max)`, r.infantry, r.capped ? 'limit reached' : '')}${row('Participation', r.participation)}${row('Win bonus', r.win)}
       ${r.bonus ? row(`Rank bonus (+${r.bonusPct}%)`, r.bonus) : ''}
       <div class="stat total"><span>This battle</span><span>${fmtCredits((r.total || 0) + (r.bonus || 0))}</span></div>
       ${r.rankCredits ? row('Rank rewards', r.rankCredits) : ''}
       <div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>
+      ${fought ? `<h3>Fought in</h3>${fought}` : ''}
       <h3>Rank XP</h3>
       ${xrow('Kills and assists', x.kills)}${xrow('Participation', x.participation)}${xrow('Win bonus', x.win)}
       <div class="stat total"><span>This battle${x.mult > 1 ? ` <em>includes +${Math.round((x.mult - 1) * 100)}% XP</em>` : ''}${x.eased ? ` <em>a big battle: XP above ${fmtXp(XP.soft.from)} counts for less</em>` : ''}</span><span>+${fmtXp(x.total)} XP</span></div>
@@ -320,6 +343,8 @@ export const menus = {
     app = a; root = el('screens');
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
     store.onChange = () => { if (cur === 'title' || cur === 'units' || cur === 'hangar' || cur === 'ranks') this.refresh(); };
+    // Enter in the callsign box presses Save
+    root.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.target.id !== 'cs-name') return; const b = root.querySelector('[data-cssave]'); if (b) { e.preventDefault(); b.click(); } });
     root.addEventListener('click', (e) => { if (cur === 'results' && xa.on) xpAnimStop(true); this.click(e); }); // any click finishes the XP bar
     const pts = new Map(), spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
     root.addEventListener('pointerdown', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); hg.drag = true; hg.px = e.clientX; if (pts.size === 2) hg.pinch = spread(); try { e.target.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } } });
@@ -337,7 +362,10 @@ export const menus = {
     nation = save.data.last.nation; unit = save.data.last.unit;
   },
   show(name, o = {}) {
-    if (cur && name !== cur && (name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
+    // first play (and the first visit after signing in to a fresh account): the title screen asks for a callsign, once
+    if (name === 'title' && names.ask) { name = 'callsign'; cs.first = true; cs.msg = ''; stack = []; }
+    else if (name === 'callsign' && cur !== 'callsign') { cs.first = !!o.first; cs.msg = ''; }
+    if (cur && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
     if (name === 'hangar' && !hg.sel) { hg.nation = world.playerNation || nation; hg.sel = ITEMS.find((i) => i.kind === hg.tab).id; }
@@ -370,6 +398,17 @@ export const menus = {
   click(e) {
     const t = e.target.closest('button, a'); if (!t || t.tagName === 'A') return; const d = t.dataset; audio.init(); audio.play('click');
     if (d.fast !== undefined) { app.setFast(!save.settings.fast, true); return; }
+    if (d.report !== undefined) { reportClick(e); return; } // a "Report name" control (js/ui/reportbtn.js)
+    // ---- the callsign (free) ----
+    if (d.cssave !== undefined) {
+      const box = el('cs-name'), text = box ? box.value : '', say = (m) => { cs.msg = m; const o = el('cs-msg'); if (o) o.textContent = m; };
+      const r = checkName(text); if (!r.ok) { say(r.reason); if (box) box.focus(); return; }
+      const done = () => { const first = cs.first; cs.first = false; cs.msg = ''; names.asked(); if (first) this.show('title'); else this.back(); this.notice(`Your callsign is ${names.callsign}.`); };
+      // with an account the server has the last word (it keeps callsigns unique); without one the save does
+      if (store.signedIn) { say('Saving…'); store.setCallsign(r.name).then((a) => { if (a.ok) { names.setCallsign(r.name); done(); } else say(a.error === 'offline' ? 'The server cannot be reached. Try again in a moment.' : a.message || 'That callsign is taken or not allowed.'); }); return; }
+      names.setCallsign(r.name); done(); return;
+    }
+    if (d.csskip !== undefined) { names.asked(); cs.first = false; this.show('title'); return; }
     if (d.go === 'account' && !store.signedIn && store.goSignIn()) return; // the site's sign-in page, then back
     if (d.go) { this.show(d.go); return; }
     // touch options (kept per device by js/ui/touch.js, not in the save)
@@ -424,7 +463,7 @@ export const menus = {
     if (d.resetkeys !== undefined) { save.settings.keys = {}; save.write(); const s = stack; this.show('settings'); stack = s; }
   },
   inputEv(e) {
-    const ds = e.target.dataset;
+    const ds = e.target.dataset; if (e.target.id === 'cs-name') return;
     if (ds.tset) { const v = Number(e.target.value); touch.setOpt(ds.tset, v); const o = el('v-t' + ds.tset); if (o) o.textContent = v.toFixed(2); return; }
     if (ds.cz) { touch.customizeSet(ds.cz, Number(e.target.value)); return; }
     const id = ds.set; if (!id) return; const v = Number(e.target.value), s = save.settings; s[id] = v; save.write();
