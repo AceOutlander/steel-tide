@@ -173,6 +173,7 @@ export const MOUNT = {
   palm: [-0.03, -0.083, 0.002],
   grip: { navyknife: [0, 0, 8], machete: [0, 0, 8], hatchet: [0, 0, 6], butterfly: [0, 0, 188], karambit: [0, 0, 60] },
   finger: [-0.015, -0.017, -0.047], fingerR: 0.0105, ring: [0, 0, -90],
+  finger2: [0, -0.021, 0], fingerR2: 0.0102,               // on the Blender-built hand (js/units/v2/fparms.js): the ring's middle ON the index finger's own axis, 21 mm below the knuckle, in that finger's first bone (knife.userData.seat)
   thumb: [-0.95, 0.35, 0],                                 // the thumb's turn (radians) at `thumb` = 1: closed over the fingers
   far: [-0.034, -0.112, -0.047],
   // IN A HAND the small knives are drawn larger than their files (which are real size): the game's gloved hand is a
@@ -198,10 +199,10 @@ const quatDeg = (q, a) => q.setFromEuler(_e.set(a[0] * D2R, a[1] * D2R, a[2] * D
 export function seatMelee(knife, P, onFinger) {
   const ud = knife.userData, id = ud.id, kp = P['knife.pos'], kr = P['knife.rot'], spin = (P['knife.spin'] || 0) * Math.PI * 2;
   quatDeg(_q, onFinger ? MOUNT.ring : MOUNT.grip[id] || MOUNT.grip.navyknife); _q.multiply(quatDeg(_q2, kr)); _q.multiply(_q2.setFromAxisAngle(XA, spin));
-  const seat = onFinger ? MOUNT.finger : ud.ring ? MOUNT.far : MOUNT.palm, k = MOUNT.scale[id] || 1;
+  const seat = onFinger ? ud.seat || MOUNT.finger : ud.ring ? MOUNT.far : MOUNT.palm, k = MOUNT.scale[id] || 1;
   knife.scale.setScalar(k); knife.quaternion.copy(_q); knife.position.copy(ud.pivot).multiplyScalar(-k).applyQuaternion(_q); knife.position.x += seat[0] + kp[0]; knife.position.y += seat[1] + kp[1]; knife.position.z += seat[2] + kp[2];
   if (onFinger && ud.ring) {   // the ring rides out from the finger toward the weapon's weight (the grip is the origin of the weapon's frame)
-    _v.copy(ud.pivot).negate(); _v.x = 0; const l = _v.length(); if (l > 1e-5) { _v.multiplyScalar(Math.max(0, ud.ring.r * k - MOUNT.fingerR) / l).applyQuaternion(_q); knife.position.add(_v); }
+    _v.copy(ud.pivot).negate(); _v.x = 0; const l = _v.length(); if (l > 1e-5) { _v.multiplyScalar(Math.max(0, ud.ring.r * k - (ud.seat ? MOUNT.fingerR2 : MOUNT.fingerR)) / l).applyQuaternion(_q); knife.position.add(_v); }
   }
   if (ud.parts) setButterfly(knife, P.blade, P.bite, P.latch);
 }

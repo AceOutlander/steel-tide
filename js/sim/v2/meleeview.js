@@ -49,6 +49,8 @@ export function meleeView() {
         const hold = MELEE_HANDS[knife.userData.id] || 'fist';
         fparms.set(arms, 1, 'open'); fparms.mix(arms, 1, hold, P.fingers, 'fingers'); fparms.mix(arms, 1, hold, P.index, 'index'); fparms.mix(arms, 1, hold, P.thumb, 'thumb');
         fparms.set(arms, -1, 'relaxed'); fparms.apply(arms, 0);
+        // the Karambit's ring goes on the modelled index finger itself (its first bone), not on the stand-in finger bone
+        if (knife.userData.onFinger && !knife.userData.seat) { arms.userData.fp.sides[1].B.idx1.add(knife); knife.userData.seat = MOUNT.finger2; }
       }
       seatMelee(knife, P, knife.userData.onFinger);
       return P;

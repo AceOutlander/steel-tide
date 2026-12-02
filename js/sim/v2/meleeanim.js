@@ -114,9 +114,13 @@ const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 //   frame at 60 a second, well under a third of a turn), 'out' (it slows, running a little past), then back home: the snap.
 //   KGP, KFP: in those two grips the ring is drawn a little way into the palm (in the finger's own frame), so the handle
 //       lies under the fingers and not on top of them; while it spins the ring is centred on the finger (ZERO).
-const KG = 0.5, KF = 0, KGP = [-0.022, 0.006, 0], KFP = [-0.012, 0.004, 0], ZERO = [0, 0, 0];
+// (run 7: the ring now hangs on the modelled index finger's own axis, so the weapon needs next to no push off its seat)
+const KG = 0.5, KF = 0, KGP = [-0.004, 0.002, 0], KFP = [0, 0, 0], ZERO = [0, 0, 0];
 function karambit() {
-  const idle = { 'hand.pos': [0.17, -0.11, -0.34], 'hand.rot': [-27, -146, 79], 'knife.spin': KG, 'knife.pos': KGP, fingers: 1, index: 1, thumb: 1 };
+  // The hold (run 7): the forearm comes up from the lower right, the back of the fist to the player, the wrist nearly straight
+  // (17 degrees), and the weapon rises from the little-finger side with the FLAT of its blade to the player. It was
+  // [0.17, -0.11, -0.34] / [-27, -146, 79]: the blade edge-on and the wrist bent 58 degrees.
+  const idle = { 'hand.pos': [0.05, -0.155, -0.35], 'hand.rot': [-40, 80, 180], 'knife.spin': KG, 'knife.pos': KGP, fingers: 1, index: 1, thumb: 1 };
   const A = plain(idle, 1, 'stab'), H = idle['hand.pos'], R = idle['hand.rot'], w = (r, x, y, z) => [r[0] + x, r[1] + y, r[2] + z];
   // While the weapon spins the index finger is out, pointing ahead and a little up and left, so the player looks at the
   // flat of the turning blade; the other fingers stay closed, behind it. The hand is turned over from the hold it fights
@@ -186,7 +190,8 @@ function butterfly() {
     blade: [[0, 0], [0.17, 0], [0.29, 0.86, 'in'], [0.34, 1, 'lin'], [0.39, 0.94, 'out'], [0.45, 1, 'in'], [0.52, 1], [0.6, 0.93, 'out'], [0.7, 1, 'in']],
     bite: [[0, 0], [0.2, 0], [0.34, 0.5, 'in'], [0.43, 0.87, 'lin'], [0.48, 0.8, 'out'], [0.53, 0.78, 'io'], [0.66, 0.1, 'io'], [0.72, 0.16, 'out'], [0.83, 1, 'in'], [0.87, 0.95, 'out'], [0.92, 1, 'in']],
     latch: [[0, 0], [0.12, 0], [0.2, 1, 'out'], [0.83, 1], [0.95, 0, 'settle']],
-    fingers: [[0, 0.9], [0.62, 0.9], [0.7, 0.6, 'out'], [0.8, 0.6], [0.88, 1, 'in']], index: [[0, 0.9], [0.62, 0.9], [0.7, 0.5, 'out'], [0.8, 0.5], [0.88, 1, 'in']], thumb: [[0, 0.8], [0.62, 0.8], [0.7, 0.3, 'out'], [0.82, 0.3], [0.9, 1, 'in']],
+    // (run 7, the modelled fingers: the three outer fingers open right out before the bite handle comes round, 0.66 to 0.83 s, and close only once it is home; the thumb and the index finger keep the safe handle)
+    fingers: [[0, 0.9], [0.58, 0.9], [0.68, 0.08, 'out'], [0.84, 0.08], [0.93, 1, 'in']], index: [[0, 0.9], [0.6, 0.9], [0.69, 0.3, 'out'], [0.84, 0.3], [0.92, 1, 'in']], thumb: [[0, 0.8], [0.62, 0.8], [0.7, 0.45, 'out'], [0.84, 0.45], [0.92, 1, 'in']],
     'cam.rot': [[0, [0, 0, 0]], [0.28, [0.7, 0, -0.2], 'in'], [0.4, [0.2, 0, 0], 'out'], [0.52, [-0.6, 0.1, 0.2], 'in'], [0.76, [0.5, 0, -0.2], 'io'], [0.86, [-0.5, 0.1, 0.2], 'in'], [1.1, [0, 0, 0], 'out']],
     blur: [[0.2, 0], [0.26, 0.8, 'io'], [0.34, 0, 'io'], [0.56, 0], [0.62, 0.6, 'io'], [0.68, 0, 'io'], [0.74, 0], [0.79, 0.8, 'io'], [0.85, 0, 'io']],
   } };
