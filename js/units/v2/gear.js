@@ -80,6 +80,9 @@ export const GEAR_ITEMS = {
   // is how far (m) it moves away from the body over the other Blender-built uniforms (a weight belt, hip armour);
   // over a code-built uniform it follows the cloth's thickness (human.js addAcc). side: -1 worn on the left, 1 on the right.
   'acc.flaregun': { file: 'acc_flaregun', kind: 'acc', nations: ['extro'], side: -1, out: { drysuit: 0.03, heavy: 0.016 } },
+  // wrap: the item's '_opt' part is straps round a limb: scaled [x, z] about the limb's axis `c` ([x, z]) per uniform
+  // (`code`: over any code-built uniform, whose legs are thinner than the fatigues' boots); outCode: the same for `out`.
+  'acc.diveknife': { file: 'acc_diveknife', kind: 'acc', side: -1, out: { heavy: 0.02 }, outCode: -0.006, wrap: { c: [-0.1, 0.017], heavy: [1.36, 1.24], code: [0.92, 0.94] } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
