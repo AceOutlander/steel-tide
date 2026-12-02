@@ -569,6 +569,10 @@ function cradle(c, turn) {
   let k = CRADLE.get(turn); if (!k) { const rz = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, turn)); k = { q: rz.clone().multiply(QGL), n: HN.clone().applyQuaternion(rz), f: HF.clone().applyQuaternion(rz) }; CRADLE.set(turn, k); }
   return { w: new THREE.Vector3(c[0], c[1], c[2]).addScaledVector(k.n, -0.044).addScaledVector(k.f, -0.076), q: k.q };
 }
+// A vertical grip in the fist: the hand upright (thumb side up), the palm on the grip's left side, the fingers going forward
+// round its front; the wrist behind and left of it. c: the middle of the grip.
+const QVG = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.35, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2, 0, 0)));
+const vgripWrist = (c) => new THREE.Vector3(c[0], c[1], c[2]).sub(new THREE.Vector3(0.027, -0.09, 0).applyQuaternion(QVG));
 const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
 // pistol-sized files of the parts the rifles also take: assets/weapons/att/p_<id>.glb (the sights have one size).
 // A sight variant is drawn from the file its arsenal entry names (Holo A: holo, Reflex A: reflex, Red Dot B: cobra); a
@@ -700,11 +704,11 @@ function assemble(id, fit, o) {
   // hands its own way: both wrists and the hands' turn are given (hand); a long gun's left hand presses on its handguard or grip
   const N = file && D.file ? D.file : D, wl = N.wristL || D.wristL, turn = !wl && f.under !== 'vgrip' ? N.cradle || 0 : 0,
     hp = N.back && ATT[f.under] && (ATT[f.under].laser || ATT[f.under].light) ? [I.hold[0], I.hold[1], I.hold[2] + N.back] : I.hold,   // a laser or flashlight hangs where the hand would hold: the hand moves back
-    cr = turn ? cradle(hp, turn) : null, hold = wl ? V(wl) : cr ? cr.w : wristFor(hp), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
+    cr = turn ? cradle(hp, turn) : null, vg = !wl && f.under === 'vgrip', hold = wl ? V(wl) : vg ? vgripWrist(hp) : cr ? cr.w : wristFor(hp), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
   const hand = D.hand || null;
   r.userData = {
     id, fit: f, mag, magPos: mp, butt: V(N.butt || D.butt), muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(N.wristR || D.wristR), wristL: hold,
-    handR: hand ? hand.r : null, handL: hand ? hand.l : cr ? cr.q : null, thumb: hand ? hand.thumb : null,
+    handR: hand ? hand.r : null, handL: hand ? hand.l : vg ? QVG : cr ? cr.q : null, thumb: hand ? hand.thumb : null,
     // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
     rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
     eye: I.eye.clone(), zoom: I.zoom, hip: V(N.hip || D.hip), pistol: !!D.pistol, armsZ: D.armsZ, len: D.len, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,

@@ -32,6 +32,7 @@ const HIP = new THREE.Vector3(0.108, -0.168, -0.4), ADS = new THREE.Vector3(0, -
 const _p = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _lh = new THREE.Vector3(), _rl = {}, _t = new THREE.Vector3();
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const QGRIP_R = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.92, 0, 0)), GRIP_IN = 0.03;   // (the right hand's turn on a long gun's grip, as human.js QGR)
 let arms = null, rifle = null, flash = null, built = '', gunOf = null, retOf = '', verOf = -1, show = false, fast = false, torch = null;
 const casings = []; let casingN = 0;
 const S = { vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, fireT: -9, deck: 0, tilt: 0, ads: 0, gun: '' };
@@ -231,6 +232,7 @@ export const fpview = {
     if (shk > 0 && shieldG && !rl) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }   // the left hand is on the shield's handle
     // the hands: the gun's own grip poses (the index finger lies along the frame until a shot), the magazine, the shield's handle
     if (fparms.dress(arms)) {
+      if (!ud.pistol) { _q.copy(rifle.quaternion).multiply(QGRIP_R); _v.copy(ud.wristR).applyQuaternion(rifle.quaternion).add(rifle.position).add(_t.set(0, -GRIP_IN, 0).applyQuaternion(_q)); reachArm(arms, 1, _v, _q, 1); }   // the modelled hand's palm is shorter than the code-built mitten's: it sits further onto a long gun's pistol grip
       const gh = gunHands(w.id, ud.pistol, ud.fit && ud.fit.under);
       fparms.set(arms, 1, (u.ctl && u.ctl.fire && !rl) || S.t - S.fireT < 0.25 ? gh.fire : gh.R); fparms.set(arms, -1, gh.L);
       if (rl) fparms.mix(arms, -1, 'magazine', 1); else if (shk > 0 && shieldG) fparms.mix(arms, -1, SHIELD_HANDS[SH.id] || 'shieldHeavy', shk);

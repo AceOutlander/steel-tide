@@ -10,6 +10,8 @@
 // handPose(name) gives it as HAND_N radians: fingers 4 x 4, thumb 3 x 3, cup. PARTS says which numbers are the index
 // finger, the other fingers (with the cup) and the thumb, so a melee animation's `index`, `fingers` and `thumb` tracks
 // (js/sim/v2/meleeanim.js) each open and close their own part.
+// The finger angles of each hold were FITTED onto its own handle in the game (tools/tests/handshots.js `fit`: each joint closed
+// until its finger bone touches the weapon), so they differ hold by hold: do not copy one hold's numbers to another.
 // gunHands(id, pistol, under) names the three poses a gun asks for; MELEE_HANDS the hold of each melee weapon.
 export const HAND_POSES = {
   // empty hands
@@ -19,15 +21,15 @@ export const HAND_POSES = {
   // a rifle's pistol grip: three fingers round it, the index finger straight along the receiver; `trigger` brings it in
   rifleGrip: { idx: [10, 14, 8, 5], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
   rifleTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
-  // the support hand: under a rifle's handguard (a wide, flat-bottomed tube), round the AUG's folding foregrip, round a
+  // the support hand: under a rifle's handguard (a wide, flat-bottomed tube), under the AUG's short fore-end (`foregrip`: its model has no folding grip), round a
   // vertical grip, and laid along an angled grip
-  handguard: { idx: [46, 56, 34, 3], mid: [50, 60, 36, 0], rng: [52, 62, 36, -1], pnk: [54, 62, 36, -3], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 8 },
-  foregrip: { idx: [70, 88, 50, 0], mid: [74, 90, 52, 0], rng: [76, 92, 52, 0], pnk: [80, 92, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  handguard: { idx: [58, 4, 58, 3], mid: [72, 16, 58, 0], rng: [78, 8, 62, -1], pnk: [86, 4, 20, -3], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 8 },
+  foregrip: { idx: [80, 18, 10, 0], mid: [80, 44, 10, 0], rng: [80, 56, 10, 0], pnk: [80, 48, 10, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
   vgrip: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
-  agrip: { idx: [40, 52, 30, 2], mid: [46, 56, 32, 0], rng: [50, 58, 34, -1], pnk: [54, 60, 34, -3], th: [[-18, 14, 0], [0, 0, -10], [0, 0, -8]], cup: 7 },
+  agrip: { idx: [72, 4, 18, 2], mid: [84, 14, 8, 0], rng: [86, 10, 8, -1], pnk: [80, 16, 8, -3], th: [[-18, 14, 0], [0, 0, -10], [0, 0, -8]], cup: 7 },
   // a pistol in two hands: the firing hand, its index finger along the frame until a shot; the support hand wrapped over it
-  pistolGrip: { idx: [8, 10, 6, 4], mid: [72, 92, 54, 0], rng: [76, 94, 54, 0], pnk: [80, 94, 54, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
-  pistolTrigger: { idx: [34, 66, 28, 2], mid: [72, 92, 54, 0], rng: [76, 94, 54, 0], pnk: [80, 94, 54, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  pistolGrip: { idx: [8, 10, 6, 4], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  pistolTrigger: { idx: [34, 66, 28, 2], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   pistolSupport: { idx: [60, 76, 44, 0], mid: [63, 78, 46, 0], rng: [66, 80, 46, 0], pnk: [68, 80, 46, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 9 },
   // the left hand on other things: a magazine being changed, a shield's handle
   magazine: { idx: [48, 60, 34, 2], mid: [52, 62, 36, 0], rng: [56, 64, 36, 0], pnk: [60, 64, 36, -2], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
@@ -35,11 +37,11 @@ export const HAND_POSES = {
   shieldTactical: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
   // melee weapons: a hammer grip sized to each handle; the Karambit's index finger goes through the ring; the Butterfly
   // Knife's two thin handles are held more lightly
-  navyknife: { idx: [74, 92, 56, 0], mid: [78, 94, 58, 0], rng: [82, 96, 58, 0], pnk: [86, 96, 58, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
-  machete: { idx: [70, 88, 52, 0], mid: [74, 90, 54, 0], rng: [78, 92, 54, 0], pnk: [82, 92, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
-  hatchet: { idx: [68, 86, 50, 0], mid: [72, 88, 52, 0], rng: [76, 90, 52, 0], pnk: [80, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  navyknife: { idx: [78, 68, 38, 0], mid: [86, 72, 28, 0], rng: [78, 60, 46, 0], pnk: [36, 84, 12, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
+  machete: { idx: [76, 64, 42, 0], mid: [84, 64, 46, 0], rng: [76, 60, 48, 0], pnk: [26, 94, 12, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  hatchet: { idx: [80, 78, 28, 0], mid: [80, 92, 12, 0], rng: [80, 74, 32, 0], pnk: [52, 70, 46, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
   karambit: { idx: [60, 66, 36, 0], mid: [80, 94, 58, 0], rng: [84, 96, 58, 0], pnk: [88, 96, 58, 0], th: [[-16, 48, -20], [-4, 0, -36], [0, 0, -34]], cup: 12 },
-  butterfly: { idx: [66, 84, 50, 0], mid: [70, 88, 52, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-16, 50, -22], [-4, 0, -40], [0, 0, -40]], cup: 10 },
+  butterfly: { idx: [80, 84, 12, 0], mid: [80, 94, 12, 0], rng: [80, 80, 14, 0], pnk: [74, 46, 64, 0], th: [[-16, 50, -22], [-4, 0, -40], [0, 0, -40]], cup: 10 },
 };
 export const HAND_N = 26, FINGERS = ['idx', 'mid', 'rng', 'pnk'];
 /** which of the HAND_N numbers each part owns: [from, to) pairs */
