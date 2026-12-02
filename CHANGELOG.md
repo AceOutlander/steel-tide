@@ -1,5 +1,12 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.11.2 (the game and the web shop share a sign-in; nothing new to see)
+
+- The web shop page (hunteracedev.com/shop/, tester-only for now) uses the same sign-in as the game. When a sign-in
+  or sign-out happened there, the game now notices on its next start: a new sign-in puts the guest's save aside
+  before the account's wallet is shown, and a sign-out brings the guest's save back.
+- The store stays closed for everyone without the tester switch.
+
 ## Beta 0.11.1 (groundwork for the store; nothing new to see)
 
 - The store stays closed ("Store coming soon"). This version adds the owner's own test path for it, switched on per
