@@ -85,16 +85,20 @@ MPFB extension installed:
 onto it: arms and legs straight down, joints on the skeleton's joints. Cloth (shirt, trousers) is exported as the bare
 body surface; human.js pushes it out and creases it per uniform (`clothShape`, `U.fit`). Helmets, vests, boots and
 accessories are still built in code; gear written for the old head goes through `headFix`.
-**Accessories from files** (the Flare Gun, Dive Knife, Binoculars, Sidearm Holster, Mag Pouches, Radio, Grenade Pouches,
-Tac-Pack and both Oxygen Tanks so far; `docs/MODELS.md` says which): `GEAR_ITEMS['acc.<key>']` in
+**Accessories from files** (every accessory now; `docs/MODELS.md` has a row for each): `GEAR_ITEMS['acc.<key>']` in
 `js/units/v2/gear.js` (kind `acc`, fetched the first time one is worn, the code-built shape drawn until then) and
 `addAcc` in human.js, each in its own figure slot. How an entry places its file: `side` + `out` / `outCode` (a hip or leg
 item moved sideways per uniform), `wrap` (its `_opt` straps scaled about a limb), `chest` (a chest item modelled on the
 plate carrier and moved to each uniform's chest front; with `back` / `backs` a pack or tank set moved to each
 uniform's back: the code-built `zb` is 1 to 3 cm too far out, so `backs` and addAcc use measured numbers), `inst` (the
-file is ONE pouch drawn at several places: `vest`, `plain`, or a uniform's own list). Scripts:
-`tools/cosmetics/acc_*.py` on `acckit.py` (fit check against the uniform files, shared materials, bake, export,
-pictures), then `tools/mobile/build.py -- <file>`. To see and measure them worn: `tools/tests/accshots.js` in a
+file is ONE pouch drawn at several places: `vest`, `plain`, or a uniform's own list), `spread` (a two-sided item:
+`out` moves each side away from the middle), `chest.dArm` / `dPlain` (an item on the TOP of the chest: corrections to the
+code-built chest fronts at that height), `wrap.both` (a strap round each thigh; a wrap entry may add a sideways and a
+forward move, and a code-built uniform may have its own entry), `optAnchor` (the `_opt` part is modelled on the origin
+and rides on the helmet's anchor of that name: the strobe), `glow` (the colour map also lights the item: the light
+sticks). `ACC_SETS` lists an accessory that is drawn with other accessories' files (the Pad Set). Scripts:
+`tools/cosmetics/acc_*.py` on `acckit.py` (fit check against the uniform files, `body_tree` / `ray` to measure a
+uniform file, shared materials, bake, export, pictures), then `tools/mobile/build.py -- <file>`. To see and measure them worn: `tools/tests/accshots.js` in a
 battle page (`sheet()`: one cell per uniform and view, saved through the test server; `probe()`: rays against a
 figure in its bind pose, the code-built vest included, which the Blender fit check cannot see). To look at a figure:
 `dev.person({ role, nation, skin, helmet, uniform, acc, state })` and `dev.lineup([...])` save pictures through the
