@@ -101,6 +101,11 @@ export const GEAR_ITEMS = {
   // Blender-built uniform's back really is, the plate carrier's included)
   // and moves with each uniform's back, fading out between by0 and by1; the straps' ends on the chest move with the chest
   'acc.tacpack': { file: 'acc_tacpack', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
+  // (a wrap entry's third number moves the strap toward the middle (negative) after scaling, its fourth forward (negative): the code-built legs'
+  // axes are nearer the middle than the fatigues'; a code-built uniform may have its own entry, else `code`)
+  // the parachute's worn pack, placed as the Tac-Pack is; its '_opt' part is the two leg straps (wrap, `both`: one
+  // round each thigh, scaled about that thigh's own axis and not moved with the chest)
+  'acc.parachute': { file: 'acc_parachute', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 }, wrap: { both: true, c: [0.112, -0.028], drysuit: [1.0, 1.04], heavy: [1.04, 1.06, 0, -0.006], code: [1.15, 1.02, -0.018], arctic: [1.55, 1.16, -0.018] } },
   // the breathing sets: backplate, cylinders and harness, placed as the pack is
   'acc.oxygen': { file: 'acc_oxygen', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
   'acc.dualoxygen': { file: 'acc_dualoxygen', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
@@ -109,6 +114,8 @@ export const GEAR_ITEMS = {
   // both shoulder guards in one file, each on its upper arm; spread: `out` moves each side away from the middle
   // (the Heavy suit has its own shoulder guards: human.js draws none over it). The Pad Set is these two files (ACC_SETS).
   'acc.shoulderpads': { file: 'acc_shoulderpads', kind: 'acc', nations: ['extro'], spread: true, out: { drysuit: 0.008 } },
+  // the respirator: shaped round the game's heads, added as it is (human.js leaves it off under the helmets that cover the face)
+  'acc.gasmask': { file: 'acc_gasmask', kind: 'acc' },
   // on the top of the chest (the plate carrier's upper edge): dArm / dPlain correct the code-built chest fronts, which
   // are worked out for the middle of the chest, to this height (over a vest, over plain cloth)
   'acc.dogtags': { file: 'acc_dogtags', kind: 'acc', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, dArm: -0.032, dPlain: -0.045, y0: 1.445, y1: 1.5 } },
