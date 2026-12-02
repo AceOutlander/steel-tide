@@ -121,7 +121,9 @@ export const GEAR_ITEMS = {
   'acc.dogtags': { file: 'acc_dogtags', kind: 'acc', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, dArm: -0.032, dPlain: -0.045, y0: 1.445, y1: 1.5 } },
   // glow: the item's own colours light it (the light sticks; the rest of it is near black). optAnchor: its '_opt' part
   // (the strobe, modelled standing on the origin) goes on that anchor of the helmet worn (human.js addAcc)
-  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.3, blink: 4, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, y0: 1.6, y1: 1.7 } },
+  // blink: the strobe's lens flashes (its brightness lit). chest.dCode: a code-built uniform's own step forward (the
+  // Tac-Ops vest carries gear high on the chest: 3 cm brings the sticks clear of it, measured with accshots fit())
+  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.3, blink: 4, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, dCode: { tacops: 0.03 }, y0: 1.6, y1: 1.7 } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 // An accessory that is drawn with other accessories' files (it has none of its own): human.js fetches and draws these.
