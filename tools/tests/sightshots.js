@@ -6,6 +6,9 @@
 //   await m.aimed('reflex_c', 'red', 'name', { side: true })      the same with the sidearm
 //   await m.frame('scope3')                                       milliseconds a frame, aimed through a sight ('' = iron sights)
 //   await m.look('sky' | 'water' | 'level')                        where the marine looks (a bright sky, dark water, the horizon)
+//   await m.sheet([[sight, colour], ...], name)                   several of those side by side, labelled
+//   await m.grounds([[sight, colour]], name)                      one reticle against a bright sky, dark water and an interior
+//   await m.icons(name, ['red', 'sunset'])                        every sight's Gunsmith icon in one picture
 // Pictures go through the test server's /__save into C:\dev\steel-tide-covers\<dir>\ (dir defaults to mega-phase2).
 import * as A from '../../js/core/arsenal.js';
 
@@ -77,4 +80,31 @@ export async function icons(name = '5-sight-icons', rets = ['red'], dir = DIR) {
     c.font = '600 19px system-ui, sans-serif'; c.fillStyle = '#fff'; c.fillText(A.ATT[id].name.toUpperCase(), x + 20, y + 36); c.font = '14px system-ui, sans-serif'; c.fillStyle = '#aeb6bd'; c.fillText(A.RET[ret].name, x + 20, y + ch - 22);
   }
   return post(out, name, dir);
+}
+/**
+ * One reticle against three grounds, in one picture: a bright sky, dark water (over the side of the deck) and the inside of
+ * the ship's deckhouse. cells = [[sight, reticle colour], ...]: a row of three for each.
+ */
+export async function grounds(cells, name, o = {}) {
+  const s = S(), u = s.player.unit, ship = u.on, T = s.THREE, home = u.local.clone(), cw = o.cw || 520, shots = [];
+  const deck = ship.model.decks.find((k) => home.x > k.x0 && home.x < k.x1 && home.z > k.z0 && home.z < k.z1 && Math.abs(k.y - home.y) < 1), zone = ship.model.interior && ship.model.interior.zones[0];
+  const abeam = () => Math.atan2(-Math.cos(ship.yaw), Math.sin(ship.yaw));   // facing out over the ship's side (its own +x)
+  for (const [sight, ret] of cells) for (const where of ['a bright sky', 'dark water', 'a dark interior']) {
+    await give(sight, ret, o);
+    if (where === 'a dark interior' && zone) { u.placeOn(ship, new T.Vector3((zone.x0 + zone.x1) / 2, zone.y0 + 0.05, zone.z0 + (zone.z1 - zone.z0) * 0.3)); u.vy = 0; s.app.advance(0.4); look(0, ship.yaw + Math.PI); }
+    else { u.placeOn(ship, new T.Vector3(deck ? deck.x1 - 1.2 : home.x, home.y, home.z)); u.vy = 0; s.app.advance(0.4); look(where === 'a bright sky' ? 0.62 : -0.62, abeam()); }
+    aim(true); shots.push([grab(o.crop || 0.42, cw), `${A.ATT[sight].name} · ${A.RET[ret].name} · ${where}`]); s.input.mrmb = false; s.app.advance(0.4);
+  }
+  u.placeOn(ship, home); u.vy = 0; s.app.advance(0.4);
+  const ch = shots[0][0].height, out = document.createElement('canvas'); out.width = 3 * cw; out.height = Math.ceil(shots.length / 3) * ch; const c = out.getContext('2d');
+  shots.forEach(([im, label], i) => { const x = (i % 3) * cw, y = Math.floor(i / 3) * ch; c.drawImage(im, x, y); c.font = '600 17px system-ui, sans-serif'; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x, y, c.measureText(label).width + 16, 26); c.fillStyle = '#fff'; c.fillText(label, x + 8, y + 19); });
+  return post(out, name, o.dir || DIR);
+}
+/** stand the marine at the edge of the deck looking out to sea, level: sky above, water below, nothing else in the picture */
+export function seaward(pitch = 0.03, side = 1) {   // side: 1 = over the ship's own +x side, -1 = the other
+  const s = S(), u = s.player.unit, ship = u.on, T = s.THREE, l = u.local.clone();
+  if (s.app.state === 'paused') s.app.resume();
+  const deck = ship.model.decks.find((k) => l.x > k.x0 && l.x < k.x1 && l.z > k.z0 && l.z < k.z1 && Math.abs(k.y - l.y) < 1);
+  if (deck) { u.placeOn(ship, new T.Vector3(side > 0 ? deck.x1 - 1.2 : deck.x0 + 1.2, l.y, l.z)); u.vy = 0; s.app.advance(0.4); }
+  look(pitch, Math.atan2(-side * Math.cos(ship.yaw), side * Math.sin(ship.yaw))); s.app.advance(1);   // (and let him settle)
 }

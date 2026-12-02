@@ -1,6 +1,7 @@
 // The Gunsmith: the Armory's page for the marines' guns (it was a Hangar tab until the Armory was built). Pick the main gun and the sidearm (per nation), try and fit
 // attachments slot by slot with the stat bars showing what each one changes, buy with Credits or see how far its challenge
-// has come, and choose the reticle colour with a live picture of the reticle.
+// has come, and choose the reticle colour with a live picture of the reticle: the chosen sight's own, through that sight, over
+// sky and sea, drawn by the same shader as in battle (js/ui/retpreview.js).
 // Every number, name and price comes from js/core/arsenal.js; what is owned and fitted lives in js/core/loadout.js.
 // js/ui/menus.js draws this inside the Armory, from the Hangar's shared parts (.unitlist, .hitem, .unitinfo, .hact, .stat), so it is
 // touch-friendly without rules of its own. Nothing here is hover-only.
@@ -10,13 +11,15 @@ import { store } from '../core/store.js';
 import { input } from '../core/input.js';
 import { GUN, ATT, RET, RETICLES, BARS, BETTER, CLASS_NAMES, SLOT_NAMES, SIGHT_TYPE, gunStats, unlockFor, typeUnlock, sightBase, magnifies, noneName } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
-import { RETICLE_KIND } from '../units/v2/guns.js';
+import { reticleClock } from '../units/v2/guns.js';
+import { drawPreview } from './retpreview.js';
 import { sightIcon, ironIcon } from './sighticons.js';
 
 // page: 'main' | 'side' | 'ret'. gun: the gun on the bench. pick: the part being tried on ({ slot, id }; id '' = the slot left empty).
 // hover: the sight card under the mouse ({ slot, id }): it is shown on the bench while the pointer is on it, nothing else changes.
-// rpick: the reticle colour being looked at. confirm: the purchase waiting for its second press.
-export const gs = { page: 'main', gun: '', pick: null, hover: null, rpick: '', confirm: '', msg: '' };
+// rpick: the reticle colour being looked at. rsight: the sight its picture is seen through ('' = the one the main gun wears).
+// confirm: the purchase waiting for its second press.
+export const gs = { page: 'main', gun: '', pick: null, hover: null, rpick: '', rsight: '', confirm: '', msg: '' };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FMT = { dmg: (v) => v.toFixed(0), rof: (v) => v.toFixed(1) + '/s', rangeFar: (v) => Math.round(v) + ' m', hip: (v) => v.toFixed(1), ads: (v) => v.toFixed(1), recoil: (v) => v.toFixed(2) + '°', aim: (v) => v.toFixed(2) + ' s', move: (v) => Math.round(v * 100) + '%', noise: (v) => Math.round(v) + ' m' };
@@ -27,6 +30,10 @@ function sync(nation) {
   else { gs.gun = loadout.set(nation).main; if (!RET[gs.rpick]) gs.rpick = loadout.set(nation).ret; }
 }
 const fitted = (nation) => loadout.fit(nation, gs.gun);
+// the Reticle page: every sight this nation's guns take, and the one the picture is seen through (the player's pick; else
+// the sight on the main gun, else the sidearm's, else Holo A)
+function retSights(nation) { const out = []; for (const slot of ['main', 'side']) for (const g of loadout.guns(nation, slot)) for (const id of g.slots.sight || []) if (!out.includes(id)) out.push(id); return out; }
+function retSight(nation) { const all = retSights(nation), s = loadout.set(nation); if (all.includes(gs.rsight)) return gs.rsight; return loadout.fit(nation, s.main).sight || loadout.fit(nation, s.side).sight || (all.includes('holo_a') ? 'holo_a' : all[0]); }
 // the bench gun with the picked part tried on
 function tried(nation) { const f = { ...fitted(nation) }; if (gs.pick && gs.page !== 'ret' && GUN[gs.gun].slots[gs.pick.slot]) f[gs.pick.slot] = gs.pick.id; return f; }
 // ... and, while the mouse is on a sight card, with that sight instead (the bench only: the bars and the card stay with the pick)
@@ -66,11 +73,11 @@ export const gunsmith = {
     let h = `<div class="seg" style="margin:.2em 0 .5em">${pages.map((p) => `<button data-gspage="${p[0]}" class="${gs.page === p[0] ? 'on' : ''}">${p[1]}</button>`).join('')}</div>`;
     if (gs.page === 'ret') {
       const using = loadout.set(nation).ret;
-      h += '<p class="hnote">One colour for every sight and scope. The lit part of the reticle takes it; etched lines stay dark.</p>';
+      h += '<p class="hnote">One colour for every sight and scope. The lit parts of the reticle take it and glow; a scope\'s etched lines stay black.</p>';
       h += RETICLES.map((r) => {
-        const own = loadout.ownsRet(r.id), sw = r.prismatic ? 'background:conic-gradient(#f33,#fc3,#3f6,#3cf,#96f,#f3c,#f33)' : r.none ? 'background:transparent;border-style:dashed;border-color:#9aa7b0' : `background:linear-gradient(${r.colors[0]},${r.colors[1] || r.colors[0]})`;
-        const st = using === r.id ? 'IN USE' : own ? 'OWNED' : r.money ? 'COMING SOON' : LOCK + fmtCredits(r.price);
-        return `<button class="hitem${gs.rpick === r.id ? ' on' : ''}" data-gsret="${r.id}" style="--tier:${r.colors[0] || '#9aa7b0'}"><b><i class="gssw" style="${sw}"></i>${esc(r.name)}</b><small>${r.colors.length > 1 ? 'Gradient' : r.prismatic ? 'Rainbow wave' : r.none ? 'No reticle at all' : 'Solid colour'}</small><span class="st">${st}</span></button>`;
+        const own = loadout.ownsRet(r.id), sw = r.prismatic ? 'background:conic-gradient(#f33,#fc3,#3f6,#3cf,#96f,#f3c,#f33)' : r.none ? 'background:transparent;border-style:dashed;border-color:#9aa7b0' : r.bands ? `background:repeating-linear-gradient(135deg,${r.colors[0]} 0 18%,${r.colors[1]} 30% 44%,${r.colors[0]} 56%)` : `background:linear-gradient(${r.colors[0]},${r.colors[1] || r.colors[0]})`;
+        const st = using === r.id ? 'IN USE' : own ? 'OWNED' : r.money ? 'COMING SOON' : r.exclusive ? 'EXCLUSIVE' : LOCK + fmtCredits(r.price);
+        return `<button class="hitem${gs.rpick === r.id ? ' on' : ''}" data-gsret="${r.id}" style="--tier:${r.colors[0] || '#9aa7b0'}"><b><i class="gssw" style="${sw}"></i>${esc(r.name)}</b><small>${r.bands ? 'Striped gradient' : r.colors.length > 1 ? 'Gradient' : r.prismatic ? 'Rainbow wave' : r.none ? 'No reticle at all' : 'Solid colour'}</small><span class="st">${st}</span></button>`;
       }).join('');
       return h;
     }
@@ -94,12 +101,14 @@ export const gunsmith = {
     const getCredits = (short) => `<p class="need">Need ${fmtCredits(short)} more</p><button class="btn" data-store>${store.enabled ? 'Get Credits' : 'Get Credits (store coming soon)'}</button>`;
     if (gs.page === 'ret') {
       const r = RET[gs.rpick], own = loadout.ownsRet(r.id), using = loadout.set(nation).ret === r.id, short = Math.max(0, (r.price || 0) - econ.credits);
+      const sights = retSights(nation), seen = retSight(nation);
       const act = r.money ? '<button class="btn" disabled>Coming soon</button>'
-        : using ? '' : own ? `<button class="btn primary" data-gsact="useret">Use this colour</button>`
+        : using ? '' : r.exclusive && !own ? '<button class="btn" disabled>Exclusive: not for sale</button>' : own ? `<button class="btn primary" data-gsact="useret">Use this colour</button>`
           : short > 0 ? getCredits(short) : `<button class="btn primary" data-gsact="buyret">${gs.confirm === 'ret:' + r.id ? `Confirm: pay ${fmtCredits(r.price)}` : `Buy for ${fmtCredits(r.price)}`}</button>`;
-      return `<h2>${esc(r.name)}</h2><div class="cls" style="color:${N.color}">Reticle colour</div><canvas class="gsret" id="gsret" width="288" height="288" aria-label="Reticle preview"></canvas><p>${esc(r.desc)}</p>
-        <div class="stat"><span>Price</span><span>${r.money ? `$${r.cad.toFixed(2)} CAD` : r.price ? fmtCredits(r.price) : 'Free'}</span></div><div class="stat"><span>Status</span><span>${using ? 'In use' : own ? 'Owned' : r.money ? 'Coming soon' : 'Preview only'}</span></div>${wallet}
-        <p class="hmsg">${esc(gs.msg) || (r.money ? 'Not on sale yet. Nothing can be bought with real money today.' : own ? '' : 'You are looking at it. A reticle colour is a look only.')}</p><div class="hact">${act}</div>${note}`;
+      return `<h2>${esc(r.name)}</h2><div class="cls" style="color:${N.color}">Reticle colour</div><canvas class="gsret" id="gsret" width="384" height="384" aria-label="Reticle preview: ${esc(ATT[seen].name)}, ${esc(r.name)}"></canvas>
+        <p class="hnote gsrsn">Seen through the <b>${esc(ATT[seen].name)}</b>. Try another sight:</p><div class="gsrs">${sights.map((id) => `<button class="${id === seen ? 'on' : ''}" data-gsrsight="${id}" title="${esc(ATT[id].name)}" aria-label="${esc(ATT[id].name)}">${sightIcon(id, r.id)}</button>`).join('')}</div><p>${esc(r.desc)}</p>
+        <div class="stat"><span>Price</span><span>${r.money ? `$${r.cad.toFixed(2)} CAD` : r.exclusive ? 'Not for sale' : r.price ? fmtCredits(r.price) : 'Free'}</span></div>${r.exclusive ? `<div class="stat"><span>From</span><span>${esc(r.source)}</span></div>` : ''}<div class="stat"><span>Status</span><span>${using ? 'In use' : own ? 'Owned' : r.money ? 'Coming soon' : 'Preview only'}</span></div>${wallet}
+        <p class="hmsg">${esc(gs.msg) || (r.money ? 'Not on sale yet. Nothing can be bought with real money today.' : own ? '' : r.exclusive ? 'An exclusive: it is a prize, and it cannot be bought. You are looking at a preview.' : 'You are looking at it. A reticle colour is a look only.')}</p><div class="hact">${act}</div>${note}`;
     }
     const g = GUN[gs.gun], s = loadout.set(nation), f = fitted(nation), cur = gunStats(g.id, f), pre = gunStats(g.id, tried(nation));
     const bars = BARS.map(([k, label, max, low]) => {
@@ -149,6 +158,7 @@ export const gunsmith = {
       return true;
     }
     if (d.gsret) { gs.rpick = d.gsret; gs.confirm = ''; gs.msg = ''; return true; }
+    if (d.gsrsight) { gs.rsight = d.gsrsight; return true; }
     if (!d.gsact) return false;
     sync(nation);
     const act = d.gsact, p = gs.pick, said = (r, ok) => { gs.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
@@ -169,27 +179,17 @@ export const gunsmith = {
     return true;
   },
 
-  // ---- the reticle's live picture (a small canvas on the Reticle page) ----
-  // Drawn flat, in the same shapes the sights use in battle (js/units/v2/guns.js): the lit part in the colour with a dark
-  // outline, etched lines dark. Prismatic drifts slowly through the rainbow; this is called every frame while it shows.
-  drawReticle(nation, t = 0) {
-    const cv = document.getElementById('gsret'); if (!cv || gs.page !== 'ret') return;
-    const r = RET[gs.rpick] || RET.red; if (cv._r === r.id && !r.prismatic) return; cv._r = r.id;
-    const c = cv.getContext('2d'), w = cv.width, cx = w / 2, cy = w / 2, u = w / 100, kind = RETICLE_KIND[loadout.fit(nation, loadout.set(nation).main).sight] ?? 0;
-    const bg = c.createLinearGradient(0, 0, 0, w); bg.addColorStop(0, '#9db6c4'); bg.addColorStop(0.55, '#c9d6dc'); bg.addColorStop(0.56, '#3b5568'); bg.addColorStop(1, '#22384a'); c.fillStyle = bg; c.fillRect(0, 0, w, w);
-    if (r.none) return;
-    let col;
-    if (r.prismatic) { col = c.createLinearGradient(cx - 34 * u, cy - 20 * u, cx + 34 * u, cy + 20 * u); const ph = (t / (r.cycle || 7)) % 1; for (let i = 0; i <= 12; i++) col.addColorStop(i / 12, `hsl(${((i / 12 - ph) * 360 + 720) % 360},100%,60%)`); }
-    else if (r.colors.length > 1) { col = c.createLinearGradient(0, cy - 30 * u, 0, cy + 30 * u); col.addColorStop(0, r.colors[0]); col.addColorStop(1, r.colors[1]); }
-    else col = r.colors[0];
-    const dark = 'rgba(6,8,10,.62)', etch = 'rgba(8,10,12,.92)';
-    const lit = (path, lw) => { c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = dark; c.lineWidth = (lw + 2.2) * u; c.beginPath(); path(); c.stroke(); c.strokeStyle = col; c.lineWidth = lw * u; c.beginPath(); path(); c.stroke(); };
-    const dot = (rad) => { c.fillStyle = dark; c.beginPath(); c.arc(cx, cy, (rad + 1.1) * u, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(cx, cy, rad * u, 0, 7); c.fill(); };
-    const line = (x0, y0, x1, y1, lw) => { c.strokeStyle = etch; c.lineWidth = lw * u; c.lineCap = 'butt'; c.beginPath(); c.moveTo(cx + x0 * u, cy + y0 * u); c.lineTo(cx + x1 * u, cy + y1 * u); c.stroke(); };
-    if (kind === 0) { lit(() => { c.arc(cx, cy, 27 * u, 0, 7); for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { c.moveTo(cx + x * 27 * u, cy + y * 27 * u); c.lineTo(cx + x * 35 * u, cy + y * 35 * u); } }, 2.2); dot(3.2); }
-    else if (kind === 1) dot(6);
-    else if (kind === 2) lit(() => { c.moveTo(cx - 14 * u, cy + 19 * u); c.lineTo(cx, cy); c.lineTo(cx + 14 * u, cy + 19 * u); }, 4.4);
-    else if (kind === 3) { line(0, 14, 0, 44, 1.2); for (let i = 1; i <= 3; i++) line(-(12 - i * 2.5), 12 + i * 9, 12 - i * 2.5, 12 + i * 9, 1.2); lit(() => { c.moveTo(cx - 8 * u, cy + 11 * u); c.lineTo(cx, cy); c.lineTo(cx + 8 * u, cy + 11 * u); }, 3.2); }
-    else { line(-50, 0, -6, 0, 0.8); line(6, 0, 50, 0, 0.8); line(0, -50, 0, -6, 0.8); line(0, 6, 0, 50, 0.8); line(-50, 0, -24, 0, 3.4); line(24, 0, 50, 0, 3.4); line(0, 24, 0, 50, 3.4); dot(2.6); }
+  // ---- the reticle's live picture (the canvas on the Reticle page) ----
+  // The chosen sight's own reticle in the colour being looked at, through that sight, over sky and sea: drawn by the game's
+  // renderer with the sight's own material (js/ui/retpreview.js), so it is what the player gets in battle. Called every
+  // frame BEFORE the showroom is drawn; it draws only when the colour, the sight or the canvas has changed, or every frame
+  // for Prismatic (its wave drifts).
+  drawReticle(nation, t = 0, renderer = null) {
+    const cv = document.getElementById('gsret'); if (!cv || gs.page !== 'ret' || !renderer) return;
+    const r = RET[gs.rpick] || RET.red, sight = retSight(nation), key = r.id + '|' + sight; if (cv._k === key && !r.prismatic) return; cv._k = key;
+    if (r.prismatic) reticleClock.value = t;
+    try { drawPreview(renderer, cv, sight, r.id); } catch (e) { if (!this._warned) { this._warned = true; console.warn('reticle preview not drawn: ' + e.message); } }
   },
+  /** what the Reticle page is showing: { colour, sight } (for the checks) */
+  get showing() { return { ret: gs.rpick, sight: gs.rsight }; },
 };

@@ -524,7 +524,7 @@ function nameInfo() {
 }
 function hangarInfo() {
   const tab = tabNow();
-  if (tab === 'guns') { const box = el('hinfo'); if (box) { box.innerHTML = gunsmith.info(hg.nation); gunsmith.drawReticle(hg.nation, show.t); } return; }
+  if (tab === 'guns') { const box = el('hinfo'); if (box) box.innerHTML = gunsmith.info(hg.nation); return; }   // (the reticle's picture is drawn with the next frame: renderShowroom)
   if (tab === 'loadout') return loadoutInfo();
   if (tab === 'names') return nameInfo();
   const box = el('hinfo'), it = ITEM[hg.sel]; if (!box || !it) return;
@@ -798,7 +798,7 @@ export const menus = {
   },
   renderShowroom(dt) {
     if (!show.scene || !show.model) return; show.t += dt; if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (shop() ? 0.22 : 0.35);
-    if (cur === 'armory' && am.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t);   // (the Prismatic reticle's picture drifts)
+    if (cur === 'armory' && am.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t, gfx.renderer);   // the reticle's picture, before the frame (it uses a corner of this canvas; Prismatic drifts)
     const c = show.cam, a = 0.5, z = shop() ? hg.zoom : 1; c.aspect = gfx.w / gfx.h; c.updateProjectionMatrix();
     // the Gunsmith's gun sits in the middle of the gap between the panels, not of the screen
     const dr = show.unit === 'gun' ? el('hdrag') : null;

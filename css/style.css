@@ -214,7 +214,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gsbar b { font-weight: 600; min-width: 4.2em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .gsbar b .up { color: var(--good); } .gsbar b .down { color: var(--bad); }
 .gsprog { height: .45em; background: rgba(255, 255, 255, .1); border-radius: .3em; overflow: hidden; margin: .4em 0 .2em; } .gsprog u { display: block; height: 100%; background: #ffcf4a; }
 .gspm { margin: .2em 0; font-size: .86em; line-height: 1.35; } .gspm.good::before { content: "+ "; color: var(--good); font-weight: 700; } .gspm.cost::before { content: "\2212  "; color: var(--bad); font-weight: 700; }
-.gsret { display: block; width: 9em; height: 9em; margin: .5em auto; border-radius: .5em; border: 1px solid var(--line); }
+.gsret { display: block; width: min(100%, 22em, 58vh); height: auto; aspect-ratio: 1; flex: none; margin: .5em auto; border-radius: .5em; border: 1px solid var(--line); background: #0b1c2b; }
+/* the Reticle page: the row of sights the picture can be seen through (small icon buttons) */
+.gsrsn { margin: .2em 0 .3em; } .gsrs { display: flex; flex-wrap: wrap; gap: .3em; margin: 0 0 .8em; }
+.gsrs button { flex: none; width: 3.3em; padding: .2em; border: 1px solid var(--line); border-radius: .3em; background: rgba(44, 46, 48, .78); cursor: pointer; } .gsrs button .sgi { width: 100%; filter: none; }
+.gsrs button:hover, .gsrs button.tapped { background: rgba(72, 70, 64, .92); } .gsrs button.on { outline: 2px solid #c8873a; background: rgba(86, 72, 50, .95); }
+html.mobile .gsrs button { width: 44px; min-height: 44px; }
 .gssw { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.15em; margin-right: .5em; border: 1px solid rgba(0, 0, 0, .6); }
 /* The Gunsmith's sight picker: cards in two columns (one where two do not fit). A card: name top left, lock state under it, a selection circle bottom left, the sight's icon on the right. */
 .sghead { margin-top: .8em; color: #e8edf1; letter-spacing: .18em; }

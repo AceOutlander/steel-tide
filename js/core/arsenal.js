@@ -284,7 +284,11 @@ export const HANDLING = {
 };
 
 // ---- RETICLE COLOURS (the owner's table: exact prices, exact descriptions) ---------------------------------------------------------
-// colors: one colour = solid, two = a gradient from the first to the second. none: the reticle is not drawn at all.
+// The colour goes to the LIT (illuminated) parts of a reticle; a scope's etched lines are always black (js/units/v2/guns.js).
+// colors: one colour = solid; two = a gradient ACROSS the lit parts, the first colour at the top and the second at the bottom,
+//   so both show at once on every reticle shape.   bands: the two colours repeat this many times across the lit parts, on a
+//   slant, blending smoothly (0 or none = one plain gradient).   none: nothing is lit at all (a scope's etched lines stay).
+// exclusive: not for sale, given by an event (`source` says which).
 // money: true = a real-money item: it stays SWITCHED OFF (the screen says "Coming soon"; nothing can be charged).
 export const RETICLES = [
   { id: 'red', name: 'Red', price: 0, colors: ['#ff2a1f'], desc: 'Changes reticle colour to red.' },
@@ -297,6 +301,11 @@ export const RETICLES = [
   { id: 'sunset', name: 'Sunset', price: 4999, colors: ['#ff2a1f', '#ff9a1f'], desc: 'A soothing sunset touch to your reticle to calm down while firing your gun.' },
   { id: 'ocean', name: 'Ocean', price: 4999, colors: ['#1fe0c8', '#2f6bff'], desc: 'Cool ocean blues for your reticle. Stay calm and steady, even in the deep end.' },
   { id: 'cupcakes', name: 'Cupcakes', price: 4999, colors: ['#ff6fc0', '#9a4dff'], desc: 'A sweet pink and purple treat for your reticle. Sugar-coated, but still deadly.' },
+  // EXCLUSIVE: the Holiday Advent Calendar's day 10 prize ("Candy Cane reticle gradient red/white"). NOT FOR SALE: it has
+  // no price, and it is owned only once the calendar has given it (its id in the save's reticle list); until then it can
+  // be looked at in the Gunsmith's preview and never used. PLACEHOLDERS: `bands` and the description.
+  { id: 'candycane', name: 'Candy Cane', exclusive: true, source: 'Holiday Advent Calendar, day 10', colors: ['#ff2a1f', '#ffffff'], bands: 2,
+    desc: 'Red and white, striped like a candy cane. A holiday exclusive.', placeholder: ['bands', 'desc'] },
   { id: 'none', name: 'No Reticle', price: 14999, colors: [], none: true, desc: 'oh wow tryhard flexing here' },
   { id: 'prismatic', name: 'Prismatic', money: true, cad: 1.99, enabled: false, colors: [], prismatic: true, cycle: 7 /* seconds for one full rainbow */,
     desc: 'Changes your reticle to a rainbow wave that cycles through every colour of the rainbow.' },

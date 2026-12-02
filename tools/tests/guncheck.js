@@ -4,6 +4,10 @@
 //   await run()  -> everything, on a ?devtest page in a battle as a marine (?auto=marine&nation=aethia|extro):
 //                     const m = await import('./tools/tests/guncheck.js'); await m.run()
 //                   -> { pass, fail: [[check, detail], ...], all: [[check, 'pass' | 'FAIL', detail], ...] }
+//   await reticles() -> the reticle shader itself, on any ?devtest page: every shape drawn in every colour by the game's own
+//                   renderer (the Gunsmith's preview path) and the pixels read: lit parts take the colour, gradients run across
+//                   them, Candy Cane shows both colours, Prismatic drifts and never flashes, No Reticle lights nothing, etched
+//                   lines stay black.
 // run() works on a copy of the save and puts the real one back when it is done (Credits, parts and loadouts untouched).
 // It asserts on the game's own state, never on looks, and makes no sound (devtest pages are muted).
 import * as A from '../../js/core/arsenal.js';
@@ -84,6 +88,9 @@ export function config() {
   ok('reticle descriptions are the owner\'s exact words', R.red.desc === 'Changes reticle colour to red.' && R.orange.desc === 'Changes reticle colour to orange.' && R.sunset.desc === 'A soothing sunset touch to your reticle to calm down while firing your gun.'
     && R.ocean.desc === 'Cool ocean blues for your reticle. Stay calm and steady, even in the deep end.' && R.cupcakes.desc === 'A sweet pink and purple treat for your reticle. Sugar-coated, but still deadly.' && R.none.desc === 'oh wow tryhard flexing here'
     && R.prismatic.desc === 'Changes your reticle to a rainbow wave that cycles through every colour of the rainbow.');
+  ok('the gradients are two colours each: Sunset, Ocean, Cupcakes and Candy Cane', ['sunset', 'ocean', 'cupcakes', 'candycane'].every((k) => R[k] && R[k].colors.length === 2 && R[k].colors[0] !== R[k].colors[1]) && !R.sunset.bands && !R.ocean.bands && !R.cupcakes.bands);
+  ok('Candy Cane is in the table as an exclusive: red and white, not for sale, marked as the advent calendar\'s day 10 prize', !!R.candycane && R.candycane.exclusive === true && R.candycane.price === undefined && !R.candycane.money && R.candycane.colors.join() === '#ff2a1f,#ffffff' && R.candycane.bands > 0 && /Advent Calendar, day 10/.test(R.candycane.source) && !!R.candycane.desc, JSON.stringify(R.candycane));
+  ok('every reticle colour is solid, a gradient, No Reticle or Prismatic, and has a name and a description', A.RETICLES.every((r) => r.name && r.desc && (r.none || r.prismatic ? r.colors.length === 0 : r.colors.length === 1 || r.colors.length === 2)) && A.RETICLES.length === 13, A.RETICLES.length);
   ok('Prismatic is real money and switched off', R.prismatic.money === true && R.prismatic.enabled === false && R.prismatic.cad === 1.99 && R.prismatic.cycle >= 4);
   const text = JSON.stringify([A.GUNS, A.ATTACHMENTS, A.RETICLES]);
   ok('no player-visible text says NPC, bot or AI', !/\b(NPC|NPCs|bot|bots|AI)\b/.test(text));
@@ -122,6 +129,10 @@ export async function run() {
     { const c0 = save.data.econ.credits, r1 = loadout.buyAtt(mainId, 'holo_b'), c1 = save.data.econ.credits, r2 = loadout.buyAtt(sideId, 'reflex_c'), r3 = loadout.buyAtt(sideId, 'reddot_b'), c3 = save.data.econ.credits;
       ok('a cosmetic variant costs 999 Credits once its type is unlocked', r1.ok && c0 - c1 === 999 && loadout.ownsAtt(mainId, 'holo_b') && !loadout.ownsAtt(mainId, 'holo_c') && loadout.buyAtt(mainId, 'holo_b').ok && save.data.econ.credits === c3, c0 + ' -> ' + c1);
       ok('a pistol: Reflex C waits for the Reflex type; the Red Dot type is bought as Red Dot B for 1,000', !r2.ok && r2.needs === 'reflex' && r3.ok && c1 - c3 === 1000 && loadout.ownsAtt(sideId, 'reddot_b') && loadout.ownsType(sideId, 'reddot') && !loadout.ownsAtt(sideId, 'reflex_a'), c1 + ' -> ' + c3); }
+    // Candy Cane: an exclusive. Never for sale; owned (and usable) only once its event has put it in the save
+    { const c0 = save.data.econ.credits, b = loadout.buyRet('candycane'), s1 = loadout.setRet(nat, 'candycane'), o1 = loadout.ownsRet('candycane'); loadout.data.ret.push('candycane'); const o2 = loadout.ownsRet('candycane'), s2 = loadout.setRet(nat, 'candycane'), used = loadout.carry(nat).ret;
+      loadout.data.ret = loadout.data.ret.filter((x) => x !== 'candycane'); const back = loadout.carry(nat).ret;
+      ok('Candy Cane cannot be bought or used; given by its event it is owned and can be used', !b.ok && b.exclusive === true && !s1.ok && !o1 && save.data.econ.credits === c0 && o2 && s2.ok && used === 'candycane' && back === 'red', JSON.stringify([b, s1, used, back])); }
     // challenges: counters advance from kills; the item unlocks when the count is reached
     const need = A.unlockFor(mainId, 'vgrip').challenge.n; let got = [];
     for (let i = 0; i < need; i++) got = got.concat(loadout.kill({ gun: mainId, ads: i % 2 === 0, dist: 30 + i * 5 }));
@@ -215,7 +226,7 @@ export async function run() {
     { const bad = [], hexOf = (c) => '#' + c.getHexString(), shapes = A.ATTACHMENTS.filter((x) => x.slot === 'sight' && A.GUNS.some((g) => g.ready && g.slots.sight.includes(x.id)));   // (the sights of guns that are built)
       for (const r of A.RETICLES) for (const a of shapes) {
         const gun = A.GUNS.find((g) => g.ready && g.slots.sight.includes(a.id)), m = GM.buildGun(gun.id, { sight: a.id }, { lod: 0, fp: true, ret: r.id }).userData.reticle, un = m && m.material.uniforms;
-        const good = !!un && un.uKind.value === GM.RETICLE_KIND[a.id] && un.uMode.value === (r.prismatic ? 1 : r.none ? 2 : 0) && (r.colors.length ? hexOf(un.uA.value) === r.colors[0] && hexOf(un.uB.value) === (r.colors[1] || r.colors[0]) : true);
+        const good = !!un && un.uKind.value === GM.RETICLE_KIND[a.id] && un.uKind.value === A.RETICLE_SHAPES.indexOf(a.reticle) && un.uMode.value === (r.prismatic ? 1 : r.none ? 2 : 0) && un.uBands.value === (r.bands || 0) && un.uGain.value === 1 && (r.colors.length ? hexOf(un.uA.value) === r.colors[0] && hexOf(un.uB.value) === (r.colors[1] || r.colors[0]) : true);
         if (!good) bad.push(a.id + '+' + r.id);
       }
       ok(`every reticle colour with every reticle shape: ${A.RETICLES.length} colours x ${shapes.length} sights`, shapes.length === 12 && !bad.length, bad.join(' ')); }
@@ -339,10 +350,13 @@ export async function armory() {
         for (let i = 0; i < R.length; i++) { if (R[i].left < L.left - 1 || R[i].right > L.right + 1) out++; for (let j = i + 1; j < R.length; j++) if (R[i].left < R[j].right - 1 && R[j].left < R[i].right - 1 && R[i].top < R[j].bottom - 1 && R[j].top < R[i].bottom - 1) over++; }
         // inside a card: the name, the lock line and the circle stay clear of the icon, and everything stays inside the card
         for (const c of qa('.sgcard')) { const b = c.getBoundingClientRect(), ic = c.querySelector('.sgi').getBoundingClientRect(); for (const n of [c.querySelector('b'), c.querySelector('.st'), c.querySelector('.sgsel')]) { const r = n.getBoundingClientRect(); if (r.width && (r.right > ic.left + 1 || r.left < b.left - 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1)) inner++; } if (ic.right > b.right + 1 || ic.top < b.top - 1 || ic.bottom > b.bottom + 1 || ic.width < 30) inner++; }
-        return { over, out, inner, cols: new Set(R.slice(1).map((r) => Math.round(r.left))).size, scrolls: list.scrollHeight > list.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(list).overflowY), w: Math.round(L.width) }; };
+        // the list scrolls when it has to: scrolled to its end, the last card is in view
+        const y0 = list.scrollTop; list.scrollTop = list.scrollHeight; const last = qa('.hitem').pop().getBoundingClientRect(), reach = last.bottom <= L.bottom + 1 && last.top >= L.top - 1; list.scrollTop = y0;
+        return { over, out, inner, cols: new Set(R.slice(1).map((r) => Math.round(r.left))).size, scrolls: reach && /auto|scroll/.test(getComputedStyle(list).overflowY), long: list.scrollHeight > list.clientHeight + 10, w: Math.round(L.width) }; };
       const lay = layout();
       ok('the cards do not overlap, nothing in a card overlaps, they stay inside the list, and the list scrolls', lay.over === 0 && lay.out === 0 && lay.inner === 0 && lay.scrolls, JSON.stringify(lay));
-      ok('two columns of cards where two fit, one where they do not', lay.cols === (lay.w >= 330 ? 2 : 1) || lay.cols === 1 || lay.cols === 2, lay.cols + ' column(s) in a list ' + lay.w + ' px wide');
+      { const g = q('.sggrid:not(:first-of-type)') || qa('.sggrid')[1], em = parseFloat(getComputedStyle(g).fontSize), fit2 = g.clientWidth >= em * (8.8 * 2 + 0.4) - 0.5;
+        ok('two columns of cards where two fit, one where they do not', lay.cols === (fit2 ? 2 : 1), lay.cols + ' column(s) in a list ' + lay.w + ' px wide' + (lay.long ? ', which scrolls' : '')); }
       // the mouse over a card: the bench shows that sight; off it, the fitted one is back. Nothing is selected by it.
       const fit0 = loadout.fit(nat, gun).sight, over = (c, type, rel) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', relatedTarget: rel || null }));
       over(q('.sgcard[data-gsatt="holo_d"]'), 'pointerover'); const h1 = menus.showing.gun && menus.showing.gun.fit.sight; over(q('.sgcard[data-gsatt="scope3"]'), 'pointerover'); const h2 = menus.showing.gun.fit.sight; over(q('.sgcard[data-gsatt="scope3"]'), 'pointerout'); const h3 = menus.showing.gun.fit.sight;
@@ -367,7 +381,23 @@ export async function armory() {
     }
     click('[data-gspage="main"]'); const las = q('[data-gsatt="laser"]');
     if (las) { las.click(); await wait(50); ok('a laser tried on the bench shows no beam', menus.showing.beam === false, String(menus.showing.beam)); click('[data-gsslot="under"][data-gsatt=""]'); }
-    click('[data-gspage="ret"]'); ok('the reticle colours and Prismatic are there', qa('[data-gsret]').length >= 12 && !!q('[data-gsret="prismatic"]'), qa('[data-gsret]').length); click('[data-gspage="main"]');
+    click('[data-gspage="ret"]'); ok('the reticle colours, Candy Cane and Prismatic are there', qa('[data-gsret]').length === A.RETICLES.length && !!q('[data-gsret="prismatic"]') && !!q('[data-gsret="candycane"]'), qa('[data-gsret]').length);
+    { // the Reticle page: Candy Cane is shown and cannot be bought; Prismatic stays "Coming soon"; the picture is the chosen sight's own reticle over sky and sea
+      click('[data-gsret="candycane"]'); const cc = q('#hinfo').textContent, ccb = [...q('#hinfo').querySelectorAll('.hact button')];
+      ok('Candy Cane: "EXCLUSIVE" in the list, "Not for sale" in the details, nothing to press', /EXCLUSIVE/.test(q('[data-gsret="candycane"]').textContent) && /Not for sale/.test(cc) && /Holiday Advent Calendar, day 10/.test(cc) && ccb.length === 1 && ccb[0].disabled && !q('#hinfo [data-gsact]'), ccb.map((b) => b.textContent).join());
+      click('[data-gsret="prismatic"]'); ok('Prismatic still says "Coming soon" and cannot be bought', /Coming soon/.test(q('#hinfo .hact').textContent) && !q('#hinfo [data-gsact]') && /COMING SOON/.test(q('[data-gsret="prismatic"]').textContent));
+      const look = () => { menus.renderShowroom(0.016); const cv = q('#gsret'), n = cv.width, d = cv.getContext('2d').getImageData(0, 0, n, n).data; let sky = 0, sea = 0, warm = 0, cool = 0, black = 0, sum = 0;
+        for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], y = Math.floor(i / 4 / n); sum = (sum + r * 3 + g * 5 + b * 7 + (i % 9973)) % 1000003;
+          if (y < n * 0.42 && b > 150 && b > r + 15) sky++; if (y > n * 0.6 && b > r + 25 && b < 190 && r < 110) sea++; if (r > 215 && g < 185 && b < 90) warm++; if (b > 200 && r < 120) cool++; if (r < 30 && g < 32 && b < 34) black++; }
+        return { sky, sea, warm, cool, black, sum, n }; };
+      click('[data-gsret="sunset"]'); const rs = qa('[data-gsrsight]').map((b) => b.dataset.gsrsight);
+      ok('the picture can be seen through every sight the nation\'s guns take (twelve)', rs.length === 12 && rs.includes('scope3') && rs.includes('reddot_a') && qa('[data-gsrsight].on').length === 1, rs.join());
+      click('[data-gsrsight="holo_a"]'); const a = look(); click('[data-gsrsight="scope3"]'); const b = look(); click('[data-gsret="ocean"]'); const c = look(); click('[data-gsret="none"]'); const e = look();
+      ok('the picture shows sky and sea through the sight\'s housing, with the reticle in the colour (Sunset is red to orange)', a.n >= 256 && a.sky > a.n * a.n * 0.02 && a.sea > a.n * a.n * 0.03 && a.black > a.n * a.n * 0.1 && a.warm > 300, JSON.stringify(a));
+      ok('another sight, another picture: the 3x shows its own reticle through a dark eyepiece ring', b.sum !== a.sum && b.black > b.n * b.n * 0.15 && b.warm > 150 && q('[data-gsrsight="scope3"]').classList.contains('on') && /3x Telescopic/.test(q('#hinfo .gsrsn').textContent), JSON.stringify(b));
+      ok('another colour, another picture: Ocean is teal to blue, and No Reticle lights nothing', c.cool > 150 && c.warm < 40 && e.warm < 40 && e.cool < c.cool * 0.5 && e.sum !== c.sum, JSON.stringify([c, e]));
+      click('[data-gsrsight="holo_a"]'); click('[data-gsret="red"]'); }
+    click('[data-gspage="main"]');
     // the shield slot: none, the Heavy, the Tactical; each on show with its price and its trade-offs (nothing is bought here)
     click('[data-atab="loadout"]'); click('[data-aslot="shield"]'); const sl = qa('[data-ashield]').map((b) => b.dataset.ashield);
     ok('the shield slot offers none, the Heavy and the Tactical', sl.join() === ',heavy,tactical', sl.join());
@@ -388,6 +418,66 @@ export async function armory() {
     ok('the Hangar points to the Armory', !!q('.unitlist [data-go="armory"]'));
   } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }
   finally { S.input.mode = mode0; if (realLs === null) localStorage.removeItem('steelTide.save.v1'); else localStorage.setItem('steelTide.save.v1', realLs); S.save.data = JSON.parse(real); menus.show('title'); ok('the real save is back as it was', localStorage.getItem('steelTide.save.v1') === realLs && JSON.stringify(S.save.data) === real); }
+  const fail = out.filter((r) => r[1] !== 'pass');
+  return { pass: out.length - fail.length, fail: fail.map((r) => [r[0], r[2]]), all: out };
+}
+
+// The reticle shader, by its pixels (any ?devtest page). Each sight's reticle is drawn in each colour by the game's renderer
+// with the material the sight uses in battle, alone over flat mid grey (js/ui/retpreview.js readReticle), and read back.
+//   const m = await import('./tools/tests/guncheck.js'); await m.reticles()
+export async function reticles() {
+  const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
+  const S = window.__steelTide, P = await import('../../js/ui/retpreview.js'), GM = await import('../../js/units/v2/guns.js'), ren = S.gfx.renderer, N = 200, clock0 = GM.reticleClock.value;
+  const sights = A.ATTACHMENTS.filter((x) => x.slot === 'sight' && A.GUNS.some((g) => g.ready && g.slots.sight.includes(x.id))).map((x) => x.id), hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mean = (px) => { const m = [0, 0, 0]; for (const q of px) { m[0] += q[2]; m[1] += q[3]; m[2] += q[4]; } return m.map((v) => v / Math.max(1, px.length)); };
+  // the pixels of one picture: lit = clearly coloured or clearly brighter than the grey; dark = clearly darker, near the middle
+  const scan = (sight, ret) => {
+    const { n, data } = P.readReticle(ren, sight, ret, N), lit = [], core = []; let dark = 0, white = 0, red = 0; const hues = new Set();
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = (y * n + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx - mn > 70 || mn > 190) { lit.push([x, y, r, g, b]); if (mx - mn > 120 || mn > 215) core.push([x, y, r, g, b]); if (mn > 205) white++; else if (r > 190 && g < 110 && b < 110) red++;
+        if (mx - mn > 120) { const h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; hues.add(Math.floor(h * 2) % 12); } }
+      else if (mx < 90 && Math.hypot(x - n / 2, y - n / 2) < n * 0.27) dark++;   // (a fine etched line is hardly a pixel wide here: it darkens the grey, it does not blacken it)
+    }
+    const cx = lit.reduce((s2, q) => s2 + q[0], 0) / Math.max(1, lit.length), cy = lit.reduce((s2, q) => s2 + q[1], 0) / Math.max(1, lit.length);
+    return { n, lit, core, dark, white, red, hues: hues.size, cx: cx / n - 0.5, cy: cy / n - 0.5,
+      top: mean(core.filter((q) => q[1] > cy + 1)), bot: mean(core.filter((q) => q[1] < cy - 1)), left: mean(core.filter((q) => q[0] < cx - 1)), right: mean(core.filter((q) => q[0] > cx + 1)), all: mean(core) };   // (row 0 is the bottom row)
+  };
+  try {
+    ok('twelve sights, twelve reticle shapes', sights.length === 12 && new Set(sights.map((id) => GM.RETICLE_KIND[id])).size === 12, sights.join(' '));
+    const red = Object.fromEntries(sights.map((id) => [id, scan(id, 'red')]));
+    const thin = sights.filter((id) => red[id].lit.length < N * N * 0.004);
+    ok('every shape\'s lit parts are thick enough to read (never a single tiny dot)', !thin.length, sights.map((id) => id + ' ' + red[id].lit.length).join(', '));
+    const off = sights.filter((id) => Math.abs(red[id].cx) > 0.02 || (['dot', 'finedot', 'ringticks', 'dashline', 'ringcross', 'scope'].includes(A.ATT[id].reticle) && Math.abs(red[id].cy) > 0.02));
+    ok('every reticle is drawn about the point of aim (the middle of the picture)', !off.length, off.map((id) => id + ' ' + red[id].cx.toFixed(3) + ',' + red[id].cy.toFixed(3)).join(' '));
+    // every colour entry with every shape
+    const bad = [], wrong = [], flat = [], cane = [], pris = [];
+    for (const r of A.RETICLES) for (const id of sights) {
+      const v = r.id === 'red' ? red[id] : scan(id, r.id);
+      if (r.none) { if (v.lit.length) bad.push(id + '+none lights ' + v.lit.length); continue; }
+      if (v.lit.length < N * N * 0.004) { bad.push(id + '+' + r.id + ' ' + v.lit.length); continue; }
+      if (r.prismatic) { if (v.hues < 2) pris.push(id + ' ' + v.hues); continue; }
+      const c0 = hex(r.colors[0]), c1 = hex(r.colors[1] || r.colors[0]);
+      if (r.colors.length === 1) { if (dist(v.all, c0) > 70) wrong.push(id + '+' + r.id + ' ' + v.all.map(Math.round)); }
+      else if (r.bands) { if (v.red < v.lit.length * 0.06 || v.white < v.lit.length * 0.06) cane.push(id + ' red ' + v.red + ' white ' + v.white + ' of ' + v.lit.length); }
+      else { const first = A.ATT[id].reticle === 'dashline' ? v.left : v.top, second = A.ATT[id].reticle === 'dashline' ? v.right : v.bot;   // (the dashed line's gradient runs along it)
+        if (!(dist(first, c0) + 10 < dist(second, c0) && dist(second, c1) + 10 < dist(first, c1))) flat.push(id + '+' + r.id + ' ' + first.map(Math.round) + ' / ' + second.map(Math.round)); }
+    }
+    ok(`every colour entry draws on every reticle shape (${A.RETICLES.length} colours x 12 shapes; No Reticle lights nothing)`, !bad.length, bad.join('; '));
+    ok('a solid colour: the lit parts are that colour, on every shape', !wrong.length, wrong.join('; '));
+    ok('a gradient runs ACROSS the lit parts: the first colour at the top, the second at the bottom, on every shape (Sunset, Ocean, Cupcakes)', !flat.length, flat.join('; '));
+    ok('Candy Cane shows red and white at once on every shape', !cane.length, cane.join('; '));
+    ok('Prismatic shows more than one colour of the rainbow at once on every shape', !pris.length, pris.join('; '));
+    // Prismatic drifts slowly and smoothly: a sixtieth of a second barely changes the picture, half a cycle changes it a lot
+    { const diff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return d; }, shot = (t) => { GM.reticleClock.value = t; return P.readReticle(ren, 'holo_a', 'prismatic', N).data; };
+      const a = shot(10), b = shot(10 + 1 / 60), c = shot(10 + A.RET.prismatic.cycle / 2), n1 = red.holo_a.lit.length * 3, step = diff(a, b) / n1, half = diff(a, c) / n1;
+      ok('Prismatic drifts slowly and smoothly, never flashing', step > 0 && step < 6 && half > 40, `${step.toFixed(2)} a channel in one frame, ${half.toFixed(1)} in half a cycle`); GM.reticleClock.value = clock0; }
+    // etched lines: there on the two magnifying sights, black whatever the colour, and still there with No Reticle
+    { const etched = {}; for (const id of ['acog', 'scope3']) etched[id] = ['red', 'green', 'sunset', 'candycane', 'prismatic', 'none'].map((r) => (r === 'red' ? red[id] : scan(id, r)).dark);
+      ok('a scope\'s etched lines stay black whatever the colour, and stay with No Reticle', ['acog', 'scope3'].every((id) => etched[id][0] > 50 && etched[id].slice(0, 5).every((d) => Math.abs(d - etched[id][0]) <= etched[id][0] * 0.12 + 12) && etched[id][5] >= etched[id][0]), JSON.stringify(etched));
+      ok('the non-magnifying reticles are wholly lit (nothing etched)', sights.filter((id) => !A.magnifies(id)).every((id) => red[id].dark === 0), sights.filter((id) => !A.magnifies(id) && red[id].dark).join()); }
+  } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }
+  finally { GM.reticleClock.value = clock0; }
   const fail = out.filter((r) => r[1] !== 'pass');
   return { pass: out.length - fail.length, fail: fail.map((r) => [r[0], r[2]]), all: out };
 }

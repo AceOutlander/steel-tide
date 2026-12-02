@@ -12,6 +12,17 @@ sights (`cobra`, `reflex`) and pistol-sized makes of the laser, flashlight, supp
 arsenal.js; only the FILE differs: `assets/weapons/att/p_<id>.glb` (`p_laser`, `p_light`, `p_supp`, `p_brake`), which
 guns.js takes when the gun is a pistol (`PISTOL_PARTS`). Nothing is a stand-in any more unless its file fails to load.
 
+**Sight types and variants (Mega Build run 5).** The three 1x sights became three TYPES with letter VARIANTS, ten in
+all: Red Dot A B C, Holo A B C D, Reflex A B C (`SIGHT_TYPES` in arsenal.js; one stat block a type). The three files
+that exist keep serving the variants the old sights became: `att/holo.glb` is **Holo A**, `att/reflex.glb` is
+**Reflex A**, `att/cobra.glb` is **Red Dot B** (the variant's `file` in arsenal.js names it). The other seven
+(`reddot_a`, `reddot_c`, `holo_b`, `holo_c`, `holo_d`, `reflex_b`, `reflex_c`) are **code-built stand-ins** (`ATTB` in
+guns.js, shaped after the housings in `SIGHT_TYPES`, each with a tinted window and a reticle plane): the next run
+makes all ten as Blender models. **A new sight file:** `assets/weapons/att/<variant id>.glb` (or any name, set as the
+variant's `file`), listed in `index.json`; the contract below is unchanged. Rifles take all ten plus `acog` and
+`scope3`; pistols take `reflex_a`, `reflex_c` and `reddot_b` only, so only those three need to clear a pistol's
+arm's-length sight line. The reticle each one draws is the game's (below, "The reticles").
+
 **Seen in the game (run 3c, not yet released).** Both pistols at the hip and aimed through the iron sights, the cobra
 and the reflex (clear windows, the reticle on the screen's centre), with every part fitted, in third person, in the
 Gunsmith, and at 740 x 360 with the small copies; `guncheck.js` 76 of 76 on both nations and at phone size, the touch
@@ -136,23 +147,71 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
 - Iron sights: the gun's own. Both rifle files carry flip-up sights on the top rail (a rear aperture between two
   wings, a front post between two ears; the sight line is 36 mm above the rail and `ap_eye` is 9 cm behind the
   aperture). The M4A1 stand-in uses a carrying handle and a fixed front post; the pistols a notch and post.
-- **1x holographic**: boxy body, protective hood over a rectangular window (38 x 32 mm), side buttons, a two-screw
-  rail clamp, battery cap. The housing behind the window is kept low and narrow and the eye sits 11.5 cm behind the
-  mount point, so the window takes about a quarter of the aimed view's height and the sight frames the view instead
-  of filling it. Reticle: circle with four ticks and a centre dot.
+- **Holo A** (`holo.glb`, the old 1x holographic): boxy body, protective hood over a rectangular window (38 x 32 mm),
+  side buttons, a two-screw rail clamp, battery cap. The housing behind the window is kept low and narrow and the eye
+  sits 11.5 cm behind the mount point, so the window takes about a quarter of the aimed view's height and the sight
+  frames the view instead of filling it. (The owner's words for it: boxy hooded housing with four corner screws.)
 - **1.5x ACOG**: compact prism sight with a light-gathering fibre along the top and two thumbscrews. The lens takes
-  about 45% of the aimed view's height. Reticle: illuminated chevron over an etched range ladder.
+  about 45% of the aimed view's height.
 - **3x telescopic**: a short tube on a one-piece mount with two rings, two turrets, a power ring, objective bell and
-  a rubber eyepiece. The lens takes about 45% of the aimed view's height. Etched cross-hair with heavy posts; only
-  the centre dot is illuminated.
-- (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 36% for a
-  1x window, 30 to 60% for a lens.)
-- **1x cobra** (pistols, SMGs): open sight, one tall rectangular window (30 x 27 mm) in a frame braced by two side
-  plates, on a squat body with a battery cap and two buttons. Chevron.
-- **1x reflex** (pistols, SMGs): micro dot sight, a low body and a small rounded hood over a 22 x 17 mm window. Dot.
+  a rubber eyepiece. The lens takes about 45% of the aimed view's height.
+- (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 40% for a
+  Holo's window, 10 to 40% for the smaller windows of a Red Dot or a Reflex on a rifle, 30 to 60% for a lens.)
+- **Red Dot B** (`cobra.glb`, the old 1x cobra; rifles and pistols): open sight, one tall rectangular window
+  (30 x 27 mm) in a frame braced by two side plates, on a squat body with a battery cap and two buttons. (The owner's
+  words for the model to come: round window on a tall box mount.)
+- **Reflex A** (`reflex.glb`, the old 1x reflex; rifles and pistols): micro sight, a low body and a small rounded hood
+  over a 22 x 17 mm window. (The owner's words: low-profile open housing with a curved-top window.)
 - Both are built so that everything behind the window stays under the line from the eye to the window's lower edge,
   at a rifle's eye relief and at a pistol's arm's length. On a pistol the window takes 5 to 9% of the aimed view's
   height (the file check wants 4 to 15% there): small, and right for a sight at arm's length.
+- **Still to model** (stand-ins today; the owner's words): **Red Dot A** round tube with a side battery box; **Red Dot
+  C** tube with top and side turrets and a big illumination dial; **Holo B** housing with minus / plus brightness
+  buttons below the window; **Holo C** wide armoured housing with angular side buttons; **Holo D** tall hooded housing
+  on a riser; **Reflex B** round window with a side box and a rear rail post; **Reflex C** small boxy housing with a
+  side battery (pistols too). A tube sight is a real tube: the eye looks through it (`Parts.tube` in guns.js builds the
+  stand-ins' bore; in Blender, a `lathe` with both caps off).
+
+## The reticles (the game's, not the files')
+
+One shader on the sight's `reticle` plane, no textures (`RF` in guns.js). Which shape a sight draws is its `reticle`
+in arsenal.js (`RETICLE_SHAPES`); nothing about it is in a model file.
+
+| Sight | Reticle | Lit / etched |
+|---|---|---|
+| Red Dot A | single dot | all lit |
+| Red Dot B | segmented ring with a chevron | all lit |
+| Red Dot C | single (finer) dot | all lit |
+| Holo A | ring with four tick marks and a centre dot | all lit |
+| Holo B | small ring of four arcs with a chevron | all lit |
+| Holo C | dashed level line with a centre dot | all lit |
+| Holo D | ring with a cross-hair | all lit |
+| Reflex A | triangle (its tip is the point of aim) | all lit |
+| Reflex B | chevron, a short post below it, two side bars | all lit |
+| Reflex C | open triangle with a dot | all lit |
+| 1.5x ACOG | segmented ring round a chevron, over a range ladder and two side lines | ring and chevron lit; stadia etched |
+| 3x telescopic (later the 4x and the 6x / 12x) | thick outer posts thinning toward the middle, a fine centre cross-hair, mil hash marks, holdover bars below the centre; a centre dot, two curved arcs and a segmented outer ring | lines etched; dot, arcs and ring lit |
+
+- **Etched** lines are black whatever the colour. **Lit** parts take the loadout's reticle colour and glow softly; in
+  the shader they are a term of their own (`emis`, strength `aL`, brightness `uGain`) laid over everything dark, so a
+  night-vision pass (not built) can keep exactly that term.
+- **Colours** (`RETICLES` in arsenal.js): solid; a gradient that runs ACROSS the lit parts, the first colour at the
+  top and the second at the bottom (along Holo C's line: left to right), so both show on every shape; `bands` (Candy
+  Cane, an exclusive that is not for sale) repeats the two colours on a slant; Prismatic is a slow rainbow wave over
+  the same parts, never flashing; No Reticle lights nothing and a scope's etched lines stay.
+- The ten non-magnifying shapes are collimated (drawn by the direction the eye looks along, from the sight's own
+  axis), so they stay on the point of aim wherever the eye is; they must fit the smallest window they are seen
+  through (a pistol's Reflex window is about 0.02 of a radian from its middle to its edge at arm's length). The two
+  lens shapes are in the lens's own UVs, the eye on its axis. A lit line is never thinner than about two pixels.
+- **Cost:** measured aimed through each sight on the build PC (1366 x 1256, Ultra). Before the rebuild, looking along
+  the deck: iron sights 1.62 ms a frame, the old holographic 1.62, ACOG 1.61, 3x 1.59, the pistol's two sights 1.66
+  and 1.67. After it, the same view: 1.63 to 1.70 for the sights measured; looking out to sea: iron sights 1.72, the
+  twelve rifle sights 1.67 to 1.76, the pistol's three 1.78 to 1.82. A sight costs the same as iron sights in the same
+  view: the reticle is a few thousand pixels of one shader. `tools/tests/sightshots.js` `frame(sight)` measures it again.
+- **Checks:** `guncheck.js` `await reticles()` (any devtest page) draws every shape in every colour with the game's
+  renderer and reads the pixels; `await run()` aims through every sight and finds its reticle on the middle of the
+  screen. **The Gunsmith's picture** of a reticle colour is the same material, drawn large through the sight's housing
+  over sky and sea (`js/ui/retpreview.js`).
 
 ## Size budgets (PROPOSED, in line with docs/MODELS.md "HERO first-person rifle")
 
@@ -237,10 +296,11 @@ back as its own mesh (for measuring, see "Draw cost" above).
 
 ## To look
 
-- In a battle as a marine on a `?devtest` page with the passcode lock open: `dev.gun({ sight: 'holo', under: 'laser',
-  muzzle: 'supp' }, { sight: 'reflex' }, 'ocean')` fits the main gun and the sidearm for this battle (the save is not
+- In a battle as a marine on a `?devtest` page with the passcode lock open: `dev.gun({ sight: 'holo_a', under: 'laser',
+  muzzle: 'supp' }, { sight: 'reflex_a' }, 'ocean')` fits the main gun and the sidearm for this battle (the save is not
   touched), `dev.aim(true)` brings the sight up, `dev.uishot(name, dir, 2, true)` saves the frame with the
-  first-person gun in it.
+  first-person gun in it. Without the lock: `tools/tests/sightshots.js` (`aimed(sight, colour, name)`, `sheet`,
+  `grounds`, `icons`).
 - Third person: `dev.lineup([{ nation: 'extro', role: 'marine', state: 'aim', gun: { id: 'm4a1', fit: { sight:
   'scope3' } } }, ...], name, dir)`.
 - The Gunsmith (main menu, Armory, Gunsmith tab): every gun and attachment, turned by drag.

@@ -13,7 +13,7 @@
 // stand-in below. No brand names or logos on anything.
 import * as THREE from 'three';
 import { kit } from './humankit.js';
-import { GUN, ATT, ATTACHMENTS, RET, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
+import { GUN, ATT, ATTACHMENTS, RET, RETICLE_SHAPES, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
 import { assetTier } from '../../gfx/perf.js';
 
 const PI = Math.PI, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
@@ -308,46 +308,101 @@ const ATTB = {
 };
 
 // ---- reticles ------------------------------------------------------------------------------------------------------------------------
-// Drawn by a small shader on a plane inside the sight. The illuminated part (kinds 0 to 2: wholly; 3: the chevron;
-// 4: the centre dot) takes the loadout's colour with a thin dark outline; etched lines stay dark. Kinds 0 to 2 are
-// collimated like the real thing: the reticle sits on the gun's line of sight wherever the eye is. Prismatic is a slow
-// rainbow wave across the reticle (RETICLES.prismatic.cycle seconds a turn), never flashing.
+// ONE small shader, on a plane inside the sight; no textures. It draws the twelve shapes of js/core/arsenal.js
+// RETICLE_SHAPES (uKind is the shape's place in that list):
+//   0 dot · 1 segmented ring + chevron · 2 fine dot · 3 ring with ticks + centre dot · 4 small ring of arcs + chevron ·
+//   5 dashed level line + centre dot · 6 ring + cross-hair · 7 triangle (its tip is the point of aim) · 8 chevron + short
+//   post + two side bars · 9 open triangle + dot  (the ten non-magnifying variants: WHOLLY lit) ·
+//   10 the 1.5x: a lit segmented ring round a lit chevron, over fine black stadia (a range ladder and side lines) ·
+//   11 the telescopic (3x; the marksman and sniper scopes will use it): black etched lines (thick outer posts thinning
+//      toward the middle, a fine centre cross-hair, mil hash marks, holdover bars below the centre) and LIT parts (the
+//      centre dot, two curved arcs round the centre, a segmented outer ring).
+// Two kinds of line. ETCHED lines are black whatever the colour. LIT (illuminated) parts carry the loadout's reticle
+// colour and glow softly; they are worked out as a term of their own (`emis`, strength `aL`, brightness uGain) laid over
+// everything dark, so a later night-vision pass can keep exactly that term (and raise uGain) while it treats the rest.
+// Colours (uMode, uA, uB, uBands): a solid colour; a GRADIENT that runs ACROSS the lit parts, the first colour at the top
+// and the second at the bottom (along the dashed line: left to right), so both show at once on any shape; with `bands`
+// the two colours repeat on a slant, blending smoothly (Candy Cane); Prismatic (uMode 1) is a slow rainbow wave over the
+// same parts (RETICLES.prismatic.cycle seconds a turn), never flashing; No Reticle (uMode 2) lights nothing, and a scope's
+// etched lines stay. A lit line is never thinner than about two pixels, so it reads on a phone.
+// Kinds 0 to 9 are collimated like the real thing: the shape is drawn by the direction the eye looks along, measured from
+// the sight's own axis, so it sits on the gun's line of sight wherever the eye is. Kinds 10 and 11 are etched on the lens
+// (the plane's own UVs; the eye is on its axis when aiming), so they too are exactly on the point of aim.
 export const reticleClock = { value: 0 };
 const RV = `varying vec3 vP; varying vec3 vF; varying vec3 vU; varying vec3 vR; varying vec2 vUv;
 void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vP = mv.xyz;
   vF = normalize((modelViewMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz); vU = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vR = normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
   gl_Position = projectionMatrix * mv; }`;
 const RF = `precision highp float;
-uniform vec3 uA; uniform vec3 uB; uniform float uTime; uniform float uCycle; uniform int uKind; uniform int uMode; uniform float uMask; uniform float uTint;
+uniform vec3 uA; uniform vec3 uB; uniform float uTime; uniform float uCycle; uniform float uBands; uniform float uGain; uniform int uKind; uniform int uMode; uniform float uMask; uniform float uTint;
 varying vec3 vP; varying vec3 vF; varying vec3 vU; varying vec3 vR; varying vec2 vUv;
-vec3 rainbow(float h) { return clamp(0.56 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.3333, 0.6667))), 0.0, 1.0); }
+const float TAU = 6.2831853;
+vec3 rainbow(float h) { return clamp(0.56 + 0.5 * cos(TAU * (h + vec3(0.0, 0.3333, 0.6667))), 0.0, 1.0); }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+float box(vec2 p, vec2 h) { vec2 d = abs(p) - h; return max(d.x, d.y); }
+// a ring of radius r cut into n arcs: the distance to the arcs' middle line. gap: the share of each step left open;
+// turn: where the middle of an arc is, in turns from the right
+float arcs(vec2 p, float r, float n, float gap, float turn) {
+  float l = length(p), f = abs(fract((atan(p.y, p.x) / TAU - turn) * n + 0.5) - 0.5), da = (f - 0.5 * (1.0 - gap)) * TAU * l / n, dr = abs(l - r);
+  return da > 0.0 ? length(vec2(dr, da)) : dr;
+}
+float chevron(vec2 p, vec2 leg) { return min(seg(p, vec2(0.0), vec2(-leg.x, -leg.y)), seg(p, vec2(0.0), vec2(leg.x, -leg.y))); }
 void main() {
+  // where this fragment is seen from the eye, off the sight's own axis (in tangents): the collimated reticle's own frame
   vec3 d = normalize(vP); vec2 a = vec2(dot(d, vR), dot(d, vU)) / max(dot(d, vF), 0.2);
-  vec2 p = vUv * 2.0 - 1.0; float rr = length(p), lit = 1e3, etch = 1e3, ext = 0.012; vec2 q = a;
-  if (uKind == 0) { float r = length(q); lit = min(abs(r - 0.02) - 0.001, r - 0.0024);
-    lit = min(lit, max(abs(q.x) - 0.001, abs(abs(q.y) - 0.0235) - 0.003)); lit = min(lit, max(abs(q.y) - 0.001, abs(abs(q.x) - 0.0235) - 0.003)); ext = 0.0265; }
-  else if (uKind == 1) { lit = length(q) - 0.0036; ext = 0.0036; }
-  else if (uKind == 2) { lit = min(seg(q, vec2(0.0), vec2(-0.009, -0.0125)), seg(q, vec2(0.0), vec2(0.009, -0.0125))) - 0.0015; q.y += 0.0065; ext = 0.008; }
-  else if (uKind == 3) { q = p * 0.05; lit = min(seg(q, vec2(0.0), vec2(-0.0035, -0.005)), seg(q, vec2(0.0), vec2(0.0035, -0.005))) - 0.0008;
-    etch = max(abs(q.x) - 0.0004, abs(q.y + 0.024) - 0.016);
-    for (int i = 1; i <= 3; i++) { float y = -0.008 - float(i) * 0.008; etch = min(etch, max(abs(q.y - y) - 0.0004, abs(q.x) - (0.008 - float(i) * 0.0015))); }
-    q.y += 0.0025; ext = 0.004; }
-  else { q = p * 0.05; float ax = abs(q.x), ay = abs(q.y);
-    etch = min(max(ay - 0.0003, ax - 0.05), max(ax - 0.0003, ay - 0.05));                                  // fine cross
-    etch = min(etch, min(max(ay - 0.0014, 0.02 - ax), max(ax - 0.0014, max(0.02 - ay, q.y))));              // heavy posts left, right and below
-    etch = max(etch, 0.0026 - length(q)); lit = length(q) - 0.0011; ext = 0.0011; }
+  vec2 p = vUv * 2.0 - 1.0; float rr = length(p); bool lens = uKind >= 10;
+  vec2 q = lens ? p * 0.05 : a;                                   // (a lens's edge is at 0.05)
   float px = max(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))) + 1e-6;
-  float aL = 1.0 - smoothstep(-px, px, lit), aO = (1.0 - smoothstep(px, px * 3.0, lit)) * 0.6, aE = (1.0 - smoothstep(-px, px, etch)) * 0.94;
-  vec3 col = uMode == 1 ? rainbow((q.x * 0.6 + q.y) / (ext * 3.2) - uTime / uCycle) : mix(uB, uA, clamp(q.y / (ext * 2.0) + 0.5, 0.0, 1.0));
-  if (uMode == 2) { aL = 0.0; aO = 0.0; aE = 0.0; }
-  float sh = uMask * smoothstep(0.7, 0.99, rr);
-  float al = max(max(sh, aE), max(aO, uTint));
-  gl_FragColor = vec4(mix(vec3(0.012, 0.014, 0.016), col, aL), max(al, aL));
+  float w = max(lens ? 0.00052 : 0.0013, px * 1.1), e = max(0.00026, px * 0.62);   // half the width of a lit line, and of a fine etched one
+  float lit = 1e3, etch = 1e3, ext = 0.01, gc = 0.0, l = length(q), ax = abs(q.x), ay = abs(q.y); vec2 gax = vec2(0.0, 1.0);
+  if (uKind == 0) { lit = l - 0.0048; ext = 0.0052; }
+  else if (uKind == 1) { lit = min(arcs(q, 0.019, 6.0, 0.3, 0.25), chevron(q, vec2(0.0064, 0.0078))) - w; ext = 0.0205; }
+  else if (uKind == 2) { lit = l - 0.0034; ext = 0.0038; }
+  else if (uKind == 3) { lit = min(abs(l - 0.0205) - w, l - 0.0027);
+    lit = min(lit, min(box(vec2(ax - 0.0238, q.y), vec2(0.0033, w)), box(vec2(q.x, ay - 0.0238), vec2(w, 0.0033)))); ext = 0.0272; }
+  else if (uKind == 4) { lit = min(arcs(q, 0.0128, 4.0, 0.34, 0.125) - w, chevron(q, vec2(0.0046, 0.0056)) - w * 0.85); ext = 0.0142; }
+  else if (uKind == 5) { lit = min(l - 0.0028, min(box(vec2(ax - 0.0085, q.y), vec2(0.0027, w)), min(box(vec2(ax - 0.0172, q.y), vec2(0.0036, w)), box(vec2(ax - 0.0262, q.y), vec2(0.0026, w)))));
+    gax = vec2(-1.0, 0.0); ext = 0.0288; }
+  else if (uKind == 6) { lit = min(abs(l - 0.0185) - w, min(box(vec2(ax - 0.0112, q.y), vec2(0.0073, w * 0.85)), box(vec2(q.x, ay - 0.0112), vec2(w * 0.85, 0.0073)))); ext = 0.0198; }
+  else if (uKind == 7) { lit = max((ax * 0.0115 + q.y * 0.0068) / 0.01336, -q.y - 0.0115) - 0.0002; gc = -0.0058; ext = 0.006; }
+  else if (uKind == 8) { lit = min(chevron(q, vec2(0.0062, 0.0074)) - w, min(box(q - vec2(0.0, -0.0138), vec2(w, 0.003)), box(vec2(ax - 0.0135, q.y), vec2(0.0042, w)))); gc = -0.0078; ext = 0.0092; }
+  else if (uKind == 9) { vec2 t = vec2(0.0, 0.0112), bl = vec2(-0.0104, -0.0068), br = vec2(0.0104, -0.0068);
+    lit = min(min(seg(q, t, bl), seg(q, t, br)), seg(q, bl, br)) - w; lit = min(lit, l - 0.0016); gc = 0.0022; ext = 0.0105; }
+  else if (uKind == 10) {
+    lit = min(arcs(q, 0.0118, 4.0, 0.28, 0.125), chevron(q, vec2(0.0046, 0.0056))) - w; ext = 0.013;
+    etch = box(q - vec2(0.0, -0.03), vec2(e, 0.015));                                                          // the stadia line below the ring
+    for (int i = 1; i <= 4; i++) etch = min(etch, box(q - vec2(0.0, -0.0165 - float(i) * 0.0065), vec2(0.0085 - float(i) * 0.0014, e)));   // its rungs, narrower with range
+    etch = min(etch, box(vec2(ax - 0.032, q.y), vec2(0.015, e)));                                              // level lines out to the sides
+    etch = min(etch, box(vec2(abs(ax - 0.032) - 0.005, q.y), vec2(e, 0.0018))); }                              // a tick pair on each
+  else {
+    etch = min(box(vec2(ax - 0.0262, q.y), vec2(0.0238, e)), box(vec2(q.x, ay - 0.0262), vec2(e, 0.0238)));     // the fine cross-hair (open at the very middle)
+    float hx = mix(0.0007, 0.0026, smoothstep(0.022, 0.044, ax)), hy = mix(0.0007, 0.0026, smoothstep(0.022, 0.044, -q.y));
+    etch = min(etch, max(ay - hx, 0.0215 - ax)); etch = min(etch, max(ax - hy, 0.0215 + q.y));                  // thick posts left, right and below, thinning toward the middle
+    float kx = floor((ax + 0.002) / 0.004), ky = floor((q.y + 0.002) / 0.004);                                  // mil hash marks along the level line and up the top line: long, short, long ...
+    etch = min(etch, max(max(abs(mod(ax + 0.002, 0.004) - 0.002) - e, ay - (mod(kx, 2.0) < 0.5 ? 0.0019 : 0.0011)), max(0.003 - ax, ax - 0.0212)));
+    etch = min(etch, max(max(abs(mod(q.y + 0.002, 0.004) - 0.002) - e, ax - (mod(ky, 2.0) < 0.5 ? 0.0019 : 0.0011)), max(0.003 - q.y, q.y - 0.0212)));
+    for (int i = 1; i <= 3; i++) etch = min(etch, box(q - vec2(0.0, -0.006 * float(i)), vec2(0.0014 + 0.0014 * float(i), e)));   // holdover bars below the centre, wider with range
+    lit = min(l - 0.0011, min(arcs(q, 0.0092, 2.0, 0.42, 0.0), arcs(q, 0.03, 12.0, 0.34, 0.041667)) - w); ext = 0.0306; }   // centre dot, two arcs, the segmented outer ring
+  // the colour of the lit parts
+  float g = (dot(q, gax) - gc) / ext; vec3 col;                    // -1 .. 1 across them
+  if (uMode == 1) col = rainbow((q.x * 0.6 + q.y - gc) / (ext * 3.2) - uTime / uCycle);
+  else if (uBands > 0.0) col = mix(uA, uB, smoothstep(0.2, 0.8, 0.5 - 0.5 * cos((q.x + q.y - gc) / ext * 1.5708 * uBands)));
+  else col = mix(uB, uA, smoothstep(0.06, 0.94, clamp(g * 0.5 + 0.5, 0.0, 1.0)));
+  float core = 1.0 - smoothstep(-px, px, lit);                     // the lit part itself
+  float halo = 0.5 * exp(-max(lit, 0.0) / (lens ? 0.0007 : 0.0017));   // its soft glow
+  float rim = (1.0 - smoothstep(px, px * 3.0, lit)) * 0.42;        // a thin dark edge, so it stands off a bright sky
+  float aE = (1.0 - smoothstep(-px, px, etch)) * 0.94;
+  if (uMode == 2) { core = 0.0; halo = 0.0; rim = 0.0; }           // No Reticle: nothing is lit (etched lines stay)
+  float sh = uMask * smoothstep(0.7, 0.99, rr);                    // a lens darkens toward its edge
+  float aD = max(max(sh, uTint), max(aE, rim));                    // UNDER: everything dark
+  float aL = max(core, halo);                                      // OVER: the ILLUMINATED term, on its own
+  vec3 emis = col * uGain;
+  float al = aL + aD * (1.0 - aL);
+  gl_FragColor = vec4((emis * aL + vec3(0.012, 0.014, 0.016) * aD * (1.0 - aL)) / max(al, 1e-4), al);
   #include <colorspace_fragment>
 }`;
 const RMAT = new Map();
-function reticleMaterial(kind, retId, mask) {
+export function reticleMaterial(kind, retId, mask) {
   const key = kind + '|' + retId + '|' + (mask ? 1 : 0); let m = RMAT.get(key); if (m) return m;
   const r = RET[retId] || RET[DEFAULT_RETICLE], cs = r.colors.length ? r.colors : ['#ff2a1f'];
   m = new THREE.ShaderMaterial({
@@ -355,14 +410,15 @@ function reticleMaterial(kind, retId, mask) {
     // a scope's lens is drawn first, with the opaque parts, and writes depth: what lies behind it on the gun is then not
     // drawn, so the eye sees the world through the lens and not the inside of the tube
     blending: mask ? THREE.CustomBlending : THREE.NormalBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uA: { value: new THREE.Color(cs[0]) }, uB: { value: new THREE.Color(cs[1] || cs[0]) }, uTime: reticleClock, uCycle: { value: r.cycle || 7 }, uKind: { value: kind }, uMode: { value: r.prismatic ? 1 : r.none ? 2 : 0 }, uMask: { value: mask ? 1 : 0 }, uTint: { value: mask ? 0.03 : 0.05 } },
+    uniforms: { uA: { value: new THREE.Color(cs[0]) }, uB: { value: new THREE.Color(cs[1] || cs[0]) }, uTime: reticleClock, uCycle: { value: r.cycle || 7 }, uBands: { value: r.bands || 0 }, uGain: { value: 1 },
+      uKind: { value: kind }, uMode: { value: r.prismatic ? 1 : r.none ? 2 : 0 }, uMask: { value: mask ? 1 : 0 }, uTint: { value: mask ? 0.03 : 0.05 } },
   });
   RMAT.set(key, m); return m;
 }
-/** the reticle kind each sight draws, by attachment id (the shader's uKind). Until the reticle shader is rebuilt the twelve
- *  shapes of js/core/arsenal.js RETICLE_SHAPES are drawn with the five old ones: 0 circle-and-dot, 1 dot, 2 chevron, 3 chevron + ladder, 4 cross-hair + dot */
-const OLD_KIND = { dot: 1, finedot: 1, ringchevron: 2, ringticks: 0, arcschevron: 2, dashline: 1, ringcross: 0, triangle: 2, chevronbars: 2, triangledot: 1, acog: 3, scope: 4 };
-export const RETICLE_KIND = Object.fromEntries(ATTACHMENTS.filter((a) => a.reticle).map((a) => [a.id, OLD_KIND[a.reticle]]));
+/** the reticle kind each sight draws, by attachment id (the shader's uKind: the place of its shape in RETICLE_SHAPES) */
+export const RETICLE_KIND = Object.fromEntries(ATTACHMENTS.filter((a) => a.reticle).map((a) => [a.id, RETICLE_SHAPES.indexOf(a.reticle)]));
+/** how far each kind's lit parts reach from the point of aim, [across, up and down] (the shader's own units: tangents; a lens's edge is 0.05). The Gunsmith's preview sizes its picture by it. */
+export const RETICLE_REACH = [[0.0052, 0.0052], [0.0205, 0.0205], [0.0038, 0.0038], [0.0272, 0.0272], [0.0142, 0.0142], [0.0288, 0.004], [0.0198, 0.0198], [0.007, 0.0117], [0.0177, 0.017], [0.0117, 0.0125], [0.05, 0.05], [0.05, 0.05]];
 
 // ---- files (run 3b and later) ----------------------------------------------------------------------------------------------------------
 // assets/weapons/index.json: { "guns": ["m4a1"], "att": ["holo"] }. Nothing is asked for that the list does not name, so a

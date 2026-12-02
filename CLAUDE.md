@@ -226,10 +226,23 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   number, name or price lives anywhere else. `placeholder: true` marks what the owner has not set. A gun with
   `ready: false` is hidden everywhere; today the four defaults are ready (M4A1 and USP .45 for Extro, AUG A3 and
   Glock 17 for Aethia). An unlock is `{ credits, challenge: { kind, n, text } }`: either one unlocks it.
+- **Sights: types and variants.** The non-magnifying sights are three TYPES in `SIGHT_TYPES` (Red Dot, Holo, Reflex),
+  each with letter VARIANTS (Red Dot A B C, Holo A B C D, Reflex A B C). A variant is a housing and a reticle shape and
+  nothing else: there is ONE stat block a type and none on a variant, so stats cannot differ within a type. The ten
+  variants become `ATTACHMENTS` entries (`holo_b`: `type`, `letter`, `housing`, `shape`, `reticle`, `file`, `was`). The
+  type's `unlock` (per gun: Credits or a challenge) brings the type's first variant that fits the gun (`sightBase`: A on
+  a rifle, Red Dot B on a pistol); any other variant is cosmetic, its own `look` unlock on top (999 Credits or a
+  challenge: placeholders). Read both through `unlockFor(gun, sight)` (`needs` = the type that must come first).
+  Which gun takes what: rifles all ten plus the ACOG and the 3x; pistols Reflex A, Reflex C and Red Dot B only.
+  Magnifying sights (ACOG 1.5x, 3x, and the 4x and 6x / 12x of guns not built) are plain entries with `zoom` above 1.
+  The old sights map by `was`: holographic -> Holo A, reflex -> Reflex A, cobra -> Red Dot B (`OLD_SIGHTS`).
 - **Owned and carried:** `js/core/loadout.js`, kept in `save.data.econ.guns` (bought guns, attachments as
   `gun:attachment`, reticle colours, challenge counters, the loadout per nation). An old save has no block and gets the
   defaults. Credits go through `econ.spend`. Challenge counters advance in `Unit.kill` (`js/sim/unit.js`) from the
-  player's own kills with a gun. Real-money items (`money: true`: Prismatic) cannot be bought: "Coming soon".
+  player's own kills with a gun. Real-money items (`money: true`: Prismatic) cannot be bought: "Coming soon". An
+  `exclusive` reticle colour (Candy Cane: the advent calendar's day 10 prize) has no price and is owned only once its id
+  is in the save's `ret` list. Sights: `gun:<type id>` = the type is unlocked on that gun, `gun:<variant id>` = a cosmetic
+  variant is (`ownsType`, `ownsAtt`); `migrate()` carries an older save's three sights, unlocks and fits over on every load.
 - **In battle:** `js/sim/soldier.js`. `u.guns` (two carried guns, each with `st` = `gunStats()`, its own `mag` and
   `reloadT`), `u.w` the one in hand, `u.selKey` `'main'` / `'side'` (1 / 2, the wheel, WEAPON), `u.ads`, `u.spread()`,
   `u.lightOn`. `setLoadout(loadout.carry(nation))` for the player (`js/world/battle.js`), `loadout.crew(nation)` for
@@ -245,9 +258,20 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (`guns.need()`: the player is a marine, the Armory shows a marine or the Gunsmith, or a marine is drawn near the
   camera after the player has deployed), the stand-in is drawn meanwhile, and `guns.onLoad` tells the holders (first
   person, every armed figure, the Gunsmith's bench) to rebuild once. Phones and Fast Graphics take the copies in `assets/weapons/m/`
-  (`tools/mobile/build.py -- --weapons`). Reticles are a shader on the sight's plane; a magnifying sight's lens is
-  drawn first and masks the gun behind it. First person: `js/sim/v2/fpview.js` (it also owns the ONE flashlight spot
-  light, the player's, hidden when off). Third person: `opts.gun` / `setFigureGun` in `js/units/v2/human.js`.
+  (`tools/mobile/build.py -- --weapons`). A sight variant is drawn from the file its entry names (Holo A: `holo`,
+  Reflex A: `reflex`, Red Dot B: `cobra`); the other seven are code-built STAND-IN housings (`ATTB`, each with a window)
+  until their Blender models are made. A magnifying sight's lens is drawn first and masks the gun behind it. First
+  person: `js/sim/v2/fpview.js` (it also owns the ONE flashlight spot light, the player's, hidden when off). Third
+  person: `opts.gun` / `setFigureGun` in `js/units/v2/human.js`.
+- **Reticles** are ONE shader on the sight's plane, no textures (`RF` in guns.js; `uKind` = the shape's place in
+  `RETICLE_SHAPES`: ten wholly lit shapes for the ten variants, the ACOG's lit ring and chevron over black stadia, the
+  telescopic's black etched lines with a lit centre dot, two arcs and a segmented outer ring). ETCHED lines are always
+  black; LIT parts take the reticle colour and glow, and are a term of their own in the shader (`emis`, `uGain`) for a
+  later night-vision pass to keep. A gradient runs ACROSS the lit parts (first colour at the top), `bands` repeats the
+  two colours on a slant (Candy Cane), Prismatic is a slow rainbow wave, No Reticle lights nothing (etched lines stay).
+  A lit line is never under about two pixels. Kinds 0 to 9 are collimated; the two lens kinds sit on the lens's axis.
+  A new shape: a name in `RETICLE_SHAPES`, a branch in `RF`, its reach in `RETICLE_REACH`, a drawing in
+  `js/ui/sighticons.js` `GLYPH`, and `tools/tests/guncheck.js` `reticles()` checks it in every colour.
 - **How a gun is held** lives with its model (`MODELS` in guns.js; `file: {}` holds the numbers used while the file
   is drawn): `wristR`, `hip`, `butt`; a long gun's left hand cradles the handguard (`cradle`), takes a fitted grip,
   and moves back behind a laser or flashlight (`back`); a pistol is held in two hands (`hand`, `wristL`, `armsZ`).
@@ -255,14 +279,25 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   the mid and far levels is ONE mesh with vertex colours taken from the file's texture (`mergedGeometry`;
   `guns.setMerge(false)` undoes it for measuring); the first-person gun and the near level keep their parts.
 - **The Gunsmith** is an Armory tab (see "Hangar and Armory" below): `js/ui/gunsmith.js`, drawn by `js/ui/menus.js`
-  from the shared Hangar parts. On its bench a fitted laser shows its unit but never its beam or dot.
+  from the shared Hangar parts. On its bench a fitted laser shows its unit but never its beam or dot. The sight slot is
+  two lists of cards, NON-MAGNIFYING and MAGNIFYING (`sightCards`: name, lock state and price, a selection circle, and
+  the sight's icon from `js/ui/sighticons.js`: a white silhouette drawn as SVG with its reticle in the player's colour).
+  The mouse over a card shows that sight on the bench (`gunsmith.hover`); a click selects it (fits it when owned); by
+  touch the first tap shows it, a second tap on the same card fits it. The Reticle page's picture is
+  `js/ui/retpreview.js`: the chosen sight's own reticle, large, through its housing over a painted sky and sea, drawn by
+  the game's renderer with the sight's own material into a corner of the main canvas before the frame and copied to the
+  page's canvas (no second graphics context); a row of small icons picks the sight it is seen through.
 - **Touch:** WEAPON changes gun, AIM is the sight, `light` (LIGHT) shows only while the gun in hand has a flashlight,
   SHIELD only while a shield is carried.
 - **To look and to check:** behind the passcode lock, `dev.gun(mainFit, sideFit, reticle)` and `dev.aim(true)`;
   `dev.uishot(name, dir, 2, true)` keeps the first-person gun in the picture. `node tools/tests/guncheck.node.mjs`
-  (config: sidegrades, every attachment has a cost, the owner's reticle table), and `guncheck.js` `await run()` on a
-  `?devtest&auto=marine` page (switching, magazines, unlocks, loadouts, effects, the crews' guns; it works on a copy
-  of the save and puts the real one back). The files themselves: `node tools/tests/gunfiles.node.mjs` (the contract,
+  (config: sidegrades, every attachment has a cost, the owner's reticle table, the sight types and their rules), and
+  `guncheck.js` `await run()` on a `?devtest&auto=marine` page (switching, magazines, unlocks, loadouts, an old save's
+  sights carried over, every sight aimed with its reticle on the middle of the screen, effects, the crews' guns; it
+  works on a copy of the save and puts the real one back), `await armory()` on a title page (the Armory, the sight
+  picker by mouse and by touch, the Reticle page) and `await reticles()` on any devtest page (the shader's own pixels:
+  every shape in every colour). Pictures without the lock: `tools/tests/sightshots.js` (`aimed`, `sheet`, `grounds`,
+  `icons`, `frame` for milliseconds a frame aimed through a sight). The files themselves: `node tools/tests/gunfiles.node.mjs` (the contract,
   and guns.js putting every fit of all four guns together), and `blender -b --python tools/weapons/fitcheck.py -- <folder>`
   (pictures of each rifle fitted, from the side and through every sight with the first-person camera's numbers).
   **Look through every new sight in the game** (nothing may lie between `ap_eye` and the `reticle` plane), and look
