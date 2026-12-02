@@ -381,12 +381,42 @@ def holo_x(kind):
     views = [('front', (0.1, 0.09, -0.34), (0, 0.045, -0.01), 60), ('quarter', (0.21, 0.15, 0.25), (0, 0.045, -0.01), 60)]
     return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.15 if kind == 'd' else 0.13)}, extras=ex, size=0.34, at=(0, 0.045, -0.01), views=views)
 
+def acog():
+    """1.5x prism sight: a compact moulded body, ocular and hooded objective with coated glass, a light-gathering fibre
+    along the top, two knurled thumbscrews on the mount, knurled adjuster caps on top and on the right."""
+    gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
+    gk.surface('coat', (0.035, 0.012, 0.06), 0.05, 0.0, wearcol=(0.02, 0.06, 0.05), wear=0.0, wear_metal=0.0, grain=(300, 0.0), mottle=0.9, dust=0.0, scuff=0.0)
+    cy = 0.034
+    add(box('base', (0.031, 0.012, 0.066), (0, 0.006, 0), mat='dotblk', bevel=0.0015))
+    add(box('base_bar', (0.005, 0.011, 0.054), (-0.018, 0.0045, 0), mat='steel', bevel=0.001), small=True)
+    for z in (-0.018, 0.018):
+        add(gear('thumbscrew', 0.0066, 0.0006, 14, -0.0285, -0.0205, 'zy', (z, 0.006), 'knurl'), small=True)
+        add(cyl('cross_bolt_end', 0.0034, 0.0155, 0.0177, (0.006, z), 'x', 6, 'steel', bevel=0.0004), small=True)
+    add(lathe('ocular', [(0.0455, 0.0135), (0.05, 0.0138), (0.05, 0.0168), (0.03, 0.0172), (0.01, 0.0165)], 36, (0, cy), 'z', 'dotblk', bevel=0.0006))
+    # (a RING: a solid plug here would cap the lens and the eye would see rubber, not the world)
+    add(lathe('ocular_ring', [(0.036, 0.0178), (0.0505, 0.0178), (0.0505, 0.0166), (0.036, 0.0166), (0.036, 0.0178)], 40, (0, cy), 'z', 'rubber', False, False, bevel=0.0008))
+    add(cyl('lens_rear', 0.0134, 0.0448, 0.0453, (0, cy), 'z', 28, 'coat', bevel=0))
+    add(gk.loft('housing', [(-0.014, 0.012, 0.052, 0.017), (0.0, 0.012, 0.056, 0.0178), (0.02, 0.012, 0.056, 0.0178), (0.026, 0.016, 0.051, 0.016)], 16, 5.0, 'dotblk'))
+    add(lathe('objective', [(-0.022, 0.016), (-0.03, 0.0178), (-0.056, 0.0178), (-0.058, 0.0168), (-0.058, 0.0148), (-0.046, 0.0146)], 24, (0, cy), 'z', 'dotblk', bevel=0.0006))
+    add(cyl('lens_front', 0.0145, -0.0462, -0.0457, (0, cy), 'z', 24, 'coat', bevel=0))
+    for s in (-1, 1):
+        for z in (-0.006, 0.002, 0.01): add(box('rib', (0.0014, 0.022, 0.0032), (s * 0.0181, cy, z), mat='dotblk', bevel=0.0005), small=True)
+    add(box('fibre_bed', (0.011, 0.005, 0.04), (0, 0.0575, -0.014), mat='dotblk', bevel=0.0012))
+    add(cyl('fibre', 0.0031, -0.032, 0.004, (0, 0.0607), 'z', 8, 'red', bevel=0.0006))
+    for z in (-0.03, 0.002): add(box('fibre_band', (0.0085, 0.0045, 0.003), (0, 0.0607, z), mat='dotblk', bevel=0.0006), small=True)
+    add(gear('adjust_top', 0.0074, 0.0005, 14, 0.055, 0.0618, 'xz', (0, 0.014), 'knurl'), small=True)
+    add(gear('adjust_side', 0.0074, 0.0005, 14, 0.017, 0.0242, 'zy', (-0.004, 0.036), 'knurl'), small=True)
+    zr = 0.0462
+    ex = [gk.reticle((0, cy, zr), r=0.0135, mask=True), disc('glass_rear', 0.0134, (0, cy, 0.0457), (0.05, 0.035, 0.11), 0.5, 1, 28), disc('glass_front', 0.0145, (0, cy, -0.0466), (0.12, 0.04, 0.03), 0.55, -1, 24)]
+    views = [('front', (0.07, 0.06, -0.24), (0, 0.03, 0), 60), ('quarter', (0.16, 0.1, 0.17), (0, 0.03, 0), 60)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.068)}, extras=ex, size=0.24, at=(0, 0.03, 0), views=views)
+
 def holo_b(): return holo_x('b')
 def holo_c(): return holo_x('c')
 def holo_d(): return holo_x('d')
 
 BUILD = dict(scope3=scope3, p_reflex_a=p_reflex_a, p_reflex_c=p_reflex_c, p_reddot_b=p_reddot_b, holo_a=holo_a, reflex_a=reflex_a, reddot_b=reddot_b, reddot_a=reddot_a, reddot_c=reddot_c,
-             holo_b=holo_b, holo_c=holo_c, holo_d=holo_d, reflex_b=reflex_b, reflex_c=reflex_c)
+             holo_b=holo_b, holo_c=holo_c, holo_d=holo_d, reflex_b=reflex_b, reflex_c=reflex_c, acog=acog)
 if __name__ == '__main__':
     ids = [a for a in gk.ARGS if a in BUILD] or list(BUILD)
     for i in ids:

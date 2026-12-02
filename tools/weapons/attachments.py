@@ -1,5 +1,5 @@
 # Steel Tide: the attachments -> assets/weapons/att/<file id>.glb
-#   blender -b --python tools/weapons/attachments.py [-- holo acog ... --probe --preview <folder>]      (no ids: all sixteen)
+#   blender -b --python tools/weapons/attachments.py [-- holo acog ... --probe --preview <folder>]      (no ids: all eleven; the SIGHTS are tools/weapons/sights.py now)
 # For the rifles: sights holo (1x holographic), acog (1.5x prism sight), scope3 (3x telescopic); under the barrel vgrip,
 # agrip, laser, light; on the muzzle fhider, supp, brake. For the pistols (and later the SMGs): sights cobra (1x open
 # sight with a tall window) and reflex (1x micro dot sight); and pistol-sized makes of four parts the rifles also take,
@@ -238,7 +238,8 @@ def p_brake():
     add(cyl('collar', 0.0104, 0.0, 0.0132, (0, 0), 'z', 16, 'steel', bevel=0.0007))
     return dict(tex=512, nodes={'ap_muzzle': (0, 0, -0.032)}, size=0.1, at=(0, 0, -0.012))
 
-BUILD = dict(holo=holo, acog=acog, scope3=scope3, cobra=cobra, reflex=reflex, vgrip=vgrip, agrip=agrip, laser=laser, light=light, fhider=fhider, supp=supp, brake=brake,
+# (the sights are built by tools/weapons/sights.py since Mega Build run 6: holo, acog, scope3, cobra and reflex above are the old makes, kept to read, no longer built)
+BUILD = dict(vgrip=vgrip, agrip=agrip, laser=laser, light=light, fhider=fhider, supp=supp, brake=brake,
              p_laser=p_laser, p_light=p_light, p_supp=p_supp, p_brake=p_brake)
 ids = [a for a in gk.ARGS if a in BUILD] or list(BUILD)
 for i in ids:

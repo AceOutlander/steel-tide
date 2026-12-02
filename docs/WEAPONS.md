@@ -189,7 +189,7 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
   `reddot_c.glb`: a longer tube in two ring mounts, knurled turrets on top and on the right, a big illumination dial
   with a pointer and scale low on the left. The old `holo`, `reflex` and `cobra` files are gone (`OWN_FILES` in
   guns.js sends Holo A, Reflex A and Red Dot B to their own files; their arsenal entries are unchanged).
-  **Holo B** `holo_b.glb`: a rounder window over a rear face with a minus and a plus button (paint-filled signs) and four small screws. **Holo C** `holo_c.glb`: a wide, low armoured housing (window 52 x 30 mm), slanted wings with an angular button on each side. **Holo D** `holo_d.glb`: a tall hooded window on a narrow riser, the battery across the back. **Reflex B** `reflex_b.glb`: a round window in a ring, a box on its left with a slotted screw, a small post at the back of the rail. **Reflex C** `reflex_c.glb`: the small boxy housing with the battery in a tube along its right side. No stand-in is drawn any more unless a file fails. **Not rebuilt:** the ACOG keeps its run 3b file.
+  **Holo B** `holo_b.glb`: a rounder window over a rear face with a minus and a plus button (paint-filled signs) and four small screws. **Holo C** `holo_c.glb`: a wide, low armoured housing (window 52 x 30 mm), slanted wings with an angular button on each side. **Holo D** `holo_d.glb`: a tall hooded window on a narrow riser, the battery across the back. **Reflex B** `reflex_b.glb`: a round window in a ring, a box on its left with a slotted screw, a small post at the back of the rail. **Reflex C** `reflex_c.glb`: the small boxy housing with the battery in a tube along its right side. No stand-in is drawn any more unless a file fails. **The ACOG** `acog.glb` is rebuilt on the same kit: the moulded prism body with ribs, a hooded objective and a rubber ocular ring with coated glass (`glass_front`, `glass_rear`), the fibre along the top under two bands, two knurled thumbscrews, knurled adjuster caps; lens and eye relief as before.
 - (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 40% for a
   Holo's window, 10 to 40% for the smaller windows of a Red Dot or a Reflex on a rifle, 30 to 60% for a lens.)
 - **Red Dot B** (`cobra.glb`, the old 1x cobra; rifles and pistols): open sight, one tall rectangular window
@@ -271,7 +271,7 @@ magazine and iron sights in brackets):
 | `aug` | 5,448 (6,536) | 2,178 (2,612) | 1,500 (1,540) | 3 x 2048 | 862 KB | 3 x 1024, 382 KB |
 | the ten 1x sights (run 6: `holo_a` to `holo_d`, `reflex_a` to `reflex_c`, `reddot_a` to `reddot_c`) | 1,326 to 3,678 | 596 to 1,654 | | 3 x 1024 | 105 to 264 KB | 3 x 512, 52 to 131 KB |
 | a pistol's three (`p_reflex_a`, `p_reflex_c`, `p_reddot_b`) | 1,034 to 1,088 | 464 to 488 | | 3 x 512 | 52 to 55 KB | 3 x 256, 31 to 33 KB |
-| `acog` | 2,280 | 1,026 | | 3 x 1024 | 177 KB | 3 x 512, 86 KB |
+| `acog` (run 6) | 3,100 | 1,394 | | 3 x 1024 | 217 KB | 3 x 512, 108 KB |
 | `scope3` (run 6: the riflescope) | 7,526 | 2,557 | | 3 x 1024 | 327 KB | 3 x 512, 172 KB |
 | `vgrip` | 548 | 246 | | 3 x 512 | 52 KB | 3 x 256, 23 KB |
 | `agrip` | 412 | 184 | | 3 x 512 | 64 KB | 3 x 256, 22 KB |
