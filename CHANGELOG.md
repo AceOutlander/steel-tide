@@ -1,5 +1,29 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.11.0 (the Armory, and two shields)
+
+- **The Armory.** A new screen on the main menu, for marines only. Everything for your marine moved there out of the
+  Hangar, in three tabs: **Loadout** (primary, pistol, melee, shield, night vision, parachute; the last three and
+  melee say "Not available yet" until they are built), **Gunsmith** (attachments, sights, reticle colours) and
+  **Outfits** (helmets, uniforms, accessories). The **Hangar** now holds vehicles only: paint, emblems and names.
+- **Heavy Ballistic Shield** (8,999 Credits): a tall slab that covers you from head to toe. While it is up you
+  cannot fire, sprint, jump or crouch, and you walk slowly; raising it and putting it away each take 3.5 seconds.
+- **Tactical Shield** (5,999 Credits): smaller, with a window. Pistol only: fire from beside its edge at the hip,
+  or aim over its top corner (more accurate, more of you showing). Standing it covers you from the waist up,
+  crouched nearly all of you. Its glass cracks under fire.
+- Both stop bullets from the front; explosions still hurt and knock you back; hits leave marks. Raise and lower
+  with **G** or the SHIELD button. Some computer-controlled marines carry shields too, and theirs stop your
+  bullets the same way.
+- The laser's beam is no longer drawn across the gun on the Gunsmith bench.
+- The store text now says plainly what Credits buy: looks, which never change how a unit performs, and marine gear
+  (attachments, shields), which does.
+- Known: aiming the pistol over the Tactical Shield looks rough in first person; a crouched carrier's helmet shows
+  above the Tactical Shield (it cannot be hit there); shields and weapon parts cannot be bought while signed in to
+  an account yet.
+- For the code: shield numbers in `SHIELDS`, `SHIELD_BODY`, `SHIELD_AI` in `js/core/arsenal.js` (all placeholders
+  but the two prices), models by `tools/weapons/shields.py`, tests `tools/tests/shieldcheck.js` and
+  `shieldcheck.node.mjs`.
+
 ## Beta 0.10.2 (the pistols get real models, and marines hold their guns properly)
 
 - **The USP .45 and the Glock 17 are proper models now:** slide with serrations, ejection port, sights, slide stop,
