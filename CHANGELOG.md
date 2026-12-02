@@ -1,5 +1,29 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.13.0 (sight types with letter variants, a sight picker, and reticles that carry your colour)
+
+- **Sight types.** The non-magnifying sights are now three types with letter variants: **Red Dot A, B, C**, **Holo
+  A, B, C, D** and **Reflex A, B, C**. A variant changes the housing and the reticle shape only; the stats are the
+  same within a type. Rifles take all ten, plus the 1.5x ACOG and the 3x Telescopic; pistols take Reflex A, Reflex C
+  and Red Dot B.
+- **Your old sights carry over.** Holo became Holo A, Reflex became Reflex A, and the Cobra became Red Dot B (with
+  the Red Dot type). What you owned, what you had fitted and your challenge progress all move across on loading.
+- **The Gunsmith's sight picker.** Sights are now cards in two groups, NON-MAGNIFYING and MAGNIFYING, each with a
+  drawn icon of the sight's front and its reticle in your colour. Point at a card (or tap it once) to see it on the
+  gun; click (or tap again) to fit it.
+- **Reticles rebuilt.** Twelve reticle shapes from one shader. The lit parts take your reticle colour and glow; a
+  scope's etched lines stay black. Gradient colours now run across the lit parts.
+- **A real reticle preview.** The Reticle page shows the colour on the chosen sight's own reticle, through its
+  housing, over sky and sea, with a row of buttons to try it through every sight.
+- **Candy Cane** reticle (red and white bands) is listed as an exclusive: it cannot be bought.
+- **Stand-ins for now:** seven of the housings are simple built shapes until the sight models run; Red Dot B and
+  Reflex A still use the older model files, which do not match their new descriptions yet.
+- **Placeholders** (`js/core/arsenal.js` SIGHT_TYPES): variants B, C and D cost 999 Credits or a challenge (Red Dot
+  B 40 kills, Red Dot C 30 aimed kills, Holo B 50 kills, Holo C 20 hip-fire kills, Holo D 5 kills in one life,
+  Reflex B 25 aimed kills, Reflex C 35 kills); the Candy Cane's bands and description.
+- **Known rough edges:** black etched lines are hard to see against dark water; tube sights glare inside the bore.
+- Checks: guncheck 105 in a battle, 11 for reticles and 40 in the Armory; gunfiles 146.
+
 ## Beta 0.12.0 (melee: five blades, quick melee, and two knives that twirl)
 
 - **A melee slot.** Every marine now carries a melee weapon as a third weapon: **3**, the mouse wheel or the
