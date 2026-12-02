@@ -35,10 +35,10 @@ def mats():
     else:
         def alu(n):  # brushed aluminium: fine rings round the cylinder, scuffs
             s = n.sep(n.coord()); v = n.noise(200, 3, 0.6); br = n.noise(6, 2, 0.5, vec=None)
-            col = n.mix(n.ramp(v, 0.0, 1.0, 0.3, 0.7), (0.5, 0.52, 0.54), (0.68, 0.7, 0.72))
+            col = n.mix(n.ramp(v, 0.0, 1.0, 0.3, 0.7), (0.30, 0.315, 0.33), (0.44, 0.455, 0.47))
             ring = n.math('SINE', n.math('MULTIPLY', s['Z'], 2 * PI / 0.0016))
             dirt = n.math('SUBTRACT', 1.0, n.ao(0.012, False, 12)); col = n.mix(n.math('MULTIPLY', dirt, 0.6), col, (0.06, 0.06, 0.055))
-            return dict(color=col, rough=n.ramp(v, 0.3, 0.46, 0.3, 0.7), metal=1.0, normal=n.bump(ring, 0.12, 0.0003))
+            return dict(color=col, rough=n.ramp(v, 0.4, 0.56, 0.3, 0.7), metal=1.0, normal=n.bump(ring, 0.12, 0.0003))
         M['tank'] = kit.material('tank', alu)
     M['boot'] = ak.m_rubber('boot', 0x141516, ('Z', 0.0080), 0.2)
     M['plate'] = ak.m_plastic('plate', 0x1b1d1f, (0.45, 0.62), 1300, 0.25)
