@@ -13,16 +13,34 @@ import { rankOf } from './ranks.js';
 import { reports, REPORTS } from './report.js';
 import { checkName } from './namefilter.js';
 
-const SESSION_KEY = 'steelTide.session.v1';
+const SESSION_KEY = 'steelTide.session.v1', TESTER_KEY = 'steelTide.tester', SAVE_KEY = 'steelTide.save.v1', GUEST_BACKUP = 'steelTide.guestBackup.v1';
+// Signing in without the site account (the tester path, or a developer's test backend) replaces the wallet in this
+// browser's save with the account's. The guest's own save is put aside first and comes back on signing out.
+function backupGuest() { try { if (localStorage.getItem(GUEST_BACKUP) === null) { save.write(); localStorage.setItem(GUEST_BACKUP, localStorage.getItem(SAVE_KEY) || ''); } } catch { /* ignore */ } }
+function restoreGuest() {
+  try {
+    const b = localStorage.getItem(GUEST_BACKUP); if (b === null) return false;
+    save.frozen = true; if (b) localStorage.setItem(SAVE_KEY, b); else localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(GUEST_BACKUP); return true;
+  } catch { return false; }
+}
+// ?tester=1 / ?tester=0 (see js/core/storeconfig.js)
+try {
+  const q = new URLSearchParams(location.search).get('tester');
+  if (q === '1') localStorage.setItem(TESTER_KEY, '1');
+  else if (q === '0' && localStorage.getItem(TESTER_KEY)) { localStorage.removeItem(TESTER_KEY); localStorage.removeItem(SESSION_KEY); if (restoreGuest()) location.replace(location.pathname); }
+} catch { /* ignore */ }
+const tester = () => { try { return !!STORE_CONFIG.testerApi && localStorage.getItem(TESTER_KEY) === '1'; } catch { return false; } };
 // Developer checks may point the game at a test backend (steelTide.devApi). Players cannot: it is read only on the local
 // test server with a developer flag in the address, or once the passcode lock is open (js/core/devlock.js). A backend
 // that says what it likes about Credits must never be one a player can name.
 // the site account (when its script is loaded and switched on) names the backend and holds the sign-in for every game
 const site = () => (window.HACE && window.HACE.enabled ? window.HACE : null);
-const api = () => { try { return (site() && site().api) || (devlock.flag && devlock.trusted && localStorage.getItem('steelTide.devApi')) || (STORE_CONFIG.enabled ? STORE_CONFIG.api : ''); } catch { return ''; } };
+const api = () => { try { return (site() && site().api) || (devlock.flag && devlock.trusted && localStorage.getItem('steelTide.devApi')) || (STORE_CONFIG.enabled ? STORE_CONFIG.api : '') || (tester() ? STORE_CONFIG.testerApi : ''); } catch { return ''; } };
 
 export const store = {
-  me: null, online: true, packs: null, onChange: null,
+  me: null, online: true, packs: null, mode: '', onChange: null,
+  get tester() { return tester(); },
   get enabled() { return !!api(); },
   get site() { return site(); },
   get token() { try { const h = site(); if (h) { const s = h.session(); return s ? s.token : ''; } return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; } },
@@ -57,7 +75,7 @@ export const store = {
   async verify(email, code) {
     const e = save.data.econ; // an account starts fresh: nothing from the local (guest) save is sent
     const r = await this.call('/auth/verify', { email, code });
-    if (r.ok && r.token) { try { localStorage.setItem(SESSION_KEY, r.token); } catch { /* ignore */ } e.queue = (e.queue || []).map((b) => ({ ...b, synced: true })); this.adopt(r.me); }
+    if (r.ok && r.token) { if (!site()) backupGuest(); try { localStorage.setItem(SESSION_KEY, r.token); } catch { /* ignore */ } e.queue = (e.queue || []).map((b) => ({ ...b, synced: true })); this.adopt(r.me); }
     return r;
   },
   async refresh() { if (!this.signedIn) return null; await this.flush(); const r = await this.call('/me'); if (r.ok) this.adopt(r.me); return r; },
@@ -73,7 +91,7 @@ export const store = {
   async setCallsign(name) { const r = await this.call('/callsign', { name }); if (r.ok && r.me) this.adopt(r.me); return r; },
   async nameUnit(nation, unit, name) { const r = await this.call('/names/unit', { nation, unit, name }); if (r.ok && r.me) this.adopt(r.me); return r; },
   saveEquip() { if (this.signedIn) { clearTimeout(this._eq); this._eq = setTimeout(() => this.call('/equip', { equip: save.data.econ.equip }), 800); } },
-  async loadPacks() { const r = await this.call('/packs'); if (r.ok) this.packs = r.packs; return r; },
+  async loadPacks() { const r = await this.call('/packs'); if (r.ok) { this.packs = r.packs; this.mode = r.mode || ''; } return r; },
   // open Stripe Checkout in a new tab, then watch the balance for up to a minute
   async checkout(pack, onDone) {
     const before = this.me ? this.me.credits : 0, r = await this.call('/checkout', { pack }); if (!r.ok || !r.url) return r;
@@ -84,8 +102,8 @@ export const store = {
   },
   // With the site account, signing out (or deleting the account) puts the guest's own save back in this browser and the
   // page reloads: the save is written one last time, then frozen so nothing from this session lands in the guest's save.
-  async signOut() { const h = site(); if (h) { save.write(); save.frozen = true; await h.signOut(); location.reload(); return; } await this.call('/signout', {}); this.forget(); },
-  async deleteAccount() { const h = site(); if (h) { save.write(); save.frozen = true; const r = await h.deleteAccount(); if (r.ok) location.reload(); else save.frozen = false; return r; } const r = await this.call('/account/delete', {}); if (r.ok) this.forget(); return r; },
+  async signOut() { const h = site(); if (h) { save.write(); save.frozen = true; await h.signOut(); location.reload(); return; } await this.call('/signout', {}); this.forget(); if (restoreGuest()) location.reload(); },
+  async deleteAccount() { const h = site(); if (h) { save.write(); save.frozen = true; const r = await h.deleteAccount(); if (r.ok) location.reload(); else save.frozen = false; return r; } const r = await this.call('/account/delete', {}); if (r.ok) { this.forget(); if (restoreGuest()) location.reload(); } return r; },
   // signing in happens on the site's own page (which says the account starts fresh), then comes straight back here
   // "Report name" (js/core/report.js): the queue in the save is posted only while a backend is switched on
   wireReports() { reports.post = (body) => (this.enabled ? this.call(REPORTS.path, body) : Promise.resolve({ ok: false, error: 'off' })); if (!this.enabled) reports.post = null; else reports.flush(); },

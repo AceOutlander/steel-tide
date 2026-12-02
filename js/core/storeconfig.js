@@ -4,4 +4,9 @@
 export const STORE_CONFIG = {
   enabled: false,
   api: '',
+  // The owner's test path while the store is closed. Opening the game once with ?tester=1 in the address switches
+  // accounts and the store on IN THAT BROWSER ONLY, against this fixed address (?tester=0 switches it off again and
+  // puts the guest save back). It is not a way round anything: the server itself decides who may pay (in Stripe test
+  // mode only the accounts on its own testers list), and what an account owns.
+  testerApi: 'https://api.hunteracedev.com',
 };

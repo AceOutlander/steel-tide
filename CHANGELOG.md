@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.11.1 (groundwork for the store; nothing new to see)
+
+- The store stays closed ("Store coming soon"). This version adds the owner's own test path for it, switched on per
+  browser with `?tester=1` and off with `?tester=0` (`js/core/storeconfig.js`, `js/core/store.js`). The server
+  decides who may pay: in Stripe test mode only accounts on its testers list, and no real money moves.
+- Signing in without the site account now puts the guest's save aside and brings it back on signing out; the sign-in
+  text says so (it used to say guest progress moves into the account, which was not what happened).
+- In test mode the Get Credits screen says so and names the test card.
+
 ## Beta 0.11.0 (the Armory, and two shields)
 
 - **The Armory.** A new screen on the main menu, for marines only. Everything for your marine moved there out of the
