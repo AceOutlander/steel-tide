@@ -1,5 +1,23 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.17.0 (the last accessories rebuilt)
+
+Every accessory in the Armory is now a real model. (Night-vision goggles are not a worn item yet; their model comes
+with the night-vision work.)
+
+- **Shoulder Pads:** articulated armoured shoulder plates on straps. **Shoulder and Knee Pad Set:** the new
+  shoulder pads with the new knee pads, matching.
+- **Dog Tags:** two stamped tags on a ball chain at the collar.
+- **Chemlights and IR Strobe:** glowing light sticks clipped to the chest and a strobe on the back of the helmet.
+- **Parachute:** a packed container on the back with harness, chest strap, leg straps and a ripcord handle (the
+  worn pack only; how parachutes work is unchanged).
+- **Gas Mask:** a full-face mask with two lenses, a voice piece and a side filter, fitted under every helmet.
+- A check of every accessory on every uniform moved the Radio and the Grenade Pouches closer to plain cloth, refitted
+  the Parachute's leg straps and seated the strobe on the soft cap and on a bare head.
+- **Known rough edges:** the strobe does not blink yet; on the Tac-Ops uniform the Chemlights and the top of the Dog
+  Tags sit partly under the chest gear; a pack's chest strap crosses the Chemlights; the Parachute's leg straps run
+  under the fatigues' cargo pockets; the Gas Mask's lenses are dark surfaces, not glass.
+
 ## Beta 0.16.0 (nine more accessories rebuilt)
 
 Nine more accessories are now real models (eleven of seventeen done; the shoulder pads, pad set, dog tags,
