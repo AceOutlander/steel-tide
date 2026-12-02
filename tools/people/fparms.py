@@ -254,7 +254,7 @@ def render(rig, arm):
         d['th1R'] = th; d['th2R'] = (th[0] * 0.6, 0, th[2] * 0.8); d['th3R'] = (th[0] * 0.5, 0, th[2] * 0.6); return d
     relaxed = curl(18, 24, 16, (6, 0, -8))
     pose(rig, relaxed); shot('7-blender-elbow-straight', (0.95, 1.12, -0.55), (AX, 1.06, 0))
-    pose(rig, {**relaxed, 'larmR': (-140, 0, 0)}); shot('7-blender-elbow-bent-140', (0.95, 1.22, -0.35), (AX, 1.17, -0.08))
+    pose(rig, {**relaxed, 'larmR': (140, 0, 0)}); shot('7-blender-elbow-bent-140', (0.95, 1.22, -0.35), (AX, 1.17, -0.08))
     pose(rig, {**relaxed, 'handR': (0, 90, 0)}); shot('7-blender-wrist-twist-90', (0.75, 0.98, -0.5), (AX, 0.93, 0))
     pose(rig, relaxed); shot('7-blender-cuff-glove', (0.50, 0.90, -0.22), (AX, 0.87, 0))
     pose(rig, curl(0, 0, 0, (-10, 0, 10))); shot('7-blender-hand-open', (0.56, 0.80, 0.02), (AX, 0.79, -0.01))

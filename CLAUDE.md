@@ -401,6 +401,30 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   `meleecheck.js` `await run()` on a `?devtest&auto=marine` page and `await armory()` on any devtest page (they work on a
   copy of the save; `run()` ends by letting the player's marine be struck down and deploys a fresh one).
 
+## First-person arms and hands
+
+- **The model:** `assets/people/fparms.glb` (made by `tools/people/fparms.py`; the right arm, mirrored in the game for the
+  left; the phone copy in `assets/people/m/` is the same file). Two layers in one skinned mesh: a ring-built sleeve ending
+  in a folded cuff with an inner lip, and a glove (hand, gauntlet that runs up inside the cuff, knuckle pads, wrist strap)
+  joined into one surface. No texture atlas: vertex colours carry the shading and the darker parts; the sleeve wears the
+  uniform's cloth (`kit.cloth`, the nation's camouflage tile or the dyed colour) and the glove the uniform's glove colour.
+- **In the game:** `js/units/v2/fparms.js`. The first-person arms are still a `buildSoldier(..., { parts: 'arms' })` figure
+  and its shoulder, elbow and wrist bones are still posed by `holdRifle`, `poseArms` and `reachArm` in human.js: the new
+  model hangs on those three bones an arm (`fparms.dress(arms)`, which hides the figure's own arm meshes), so where a gun
+  sits and where the wrists go did not change. Bones added and driven by `fparms.apply`: `elbow` (turned by half the
+  forearm's bend so the joint keeps its volume: three.js has no dual-quaternion skinning), `tw1` / `tw2` (a third and two
+  thirds of the wrist's roll), `palm` (the cup), three bones a finger (`idx`, `mid`, `rng`, `pnk`) and the thumb's three.
+  Until the file is in, the code-built arms are drawn.
+- **Hand poses are data:** `js/sim/v2/handposes.js` (imports nothing): every finger joint of each named pose, in degrees,
+  for the right hand. `gunHands(id, pistol, under)` names a gun's firing hand, the same with the finger on the trigger, and
+  its support hand (the M4A1's handguard, the AUG's foregrip, a vertical or an angled grip); `MELEE_HANDS` and
+  `SHIELD_HANDS` the rest. `fpview.js` sets them a frame (`fparms.set` / `mix`), eased between; a melee animation's
+  `fingers`, `index` and `thumb` tracks open and close their own part of the weapon's hold (`meleeview.js`). The index
+  finger lies along the frame and goes onto the trigger while firing.
+- **The Karambit** hangs on the modelled index finger's first bone (`MOUNT.finger2` in melee.js), its ring on the finger.
+- **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
+  uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`, `close`).
+
 ## Hangar and Armory
 
 Two main-menu screens side by side on the title screen (`.menurow`), both in `js/ui/menus.js` and both built from the

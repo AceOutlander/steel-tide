@@ -551,3 +551,5 @@ function buildPanel() {
   document.body.appendChild(box); sync(); setInterval(sync, 1000);
 }
 if (PANEL) buildPrompt();
+// the first-person arms' pose test: every named hand pose, the range-of-motion sweeps, every uniform of both nations (js/sim/v2/handtest.js)
+dev.hands = async (o, name, dir) => (await import('./sim/v2/handtest.js')).handTest(gfx, o, name, dir);
