@@ -36,11 +36,12 @@ export const HAND_POSES = {
   shieldHeavy: { idx: [74, 92, 54, 0], mid: [78, 94, 56, 0], rng: [80, 94, 56, 0], pnk: [84, 94, 56, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
   shieldTactical: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
   // melee weapons: a hammer grip sized to each handle; the Karambit's index finger goes through the ring; the Butterfly
-  // Knife's two thin handles are held more lightly
+  // Knife's two thin handles are held more lightly. (The Karambit's wide handle stands 2 cm off the palm, in the plane of its ring:
+  // the three outer fingers go straight down its back and hook round its edge, they do not make a fist through it.)
   navyknife: { idx: [78, 68, 38, 0], mid: [86, 72, 28, 0], rng: [78, 60, 46, 0], pnk: [36, 84, 12, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
   machete: { idx: [76, 64, 42, 0], mid: [84, 64, 46, 0], rng: [76, 60, 48, 0], pnk: [26, 94, 12, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
   hatchet: { idx: [80, 78, 28, 0], mid: [80, 92, 12, 0], rng: [80, 74, 32, 0], pnk: [52, 70, 46, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
-  karambit: { idx: [60, 66, 36, 0], mid: [80, 94, 58, 0], rng: [84, 96, 58, 0], pnk: [88, 96, 58, 0], th: [[-16, 48, -20], [-4, 0, -36], [0, 0, -34]], cup: 12 },
+  karambit: { idx: [60, 66, 36, 0], mid: [0, 94, 58, 0], rng: [0, 94, 62, 0], pnk: [0, 0, 58, 0], th: [[-16, 48, -20], [-4, 0, -36], [0, 0, -34]], cup: 12 },
   butterfly: { idx: [80, 84, 12, 0], mid: [80, 94, 12, 0], rng: [80, 80, 14, 0], pnk: [74, 46, 64, 0], th: [[-16, 50, -22], [-4, 0, -40], [0, 0, -40]], cup: 10 },
 };
 export const HAND_N = 26, FINGERS = ['idx', 'mid', 'rng', 'pnk'];
