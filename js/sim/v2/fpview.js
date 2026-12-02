@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { LIGHT } from '../../core/arsenal.js';
 import { buildSoldier, holdRifle, reloadPose, reachArm } from '../../units/v2/human.js';
 import { buildShield, shields, shieldDamage } from '../../units/v2/shields.js';
-import { buildGun, guns, reticleClock } from '../../units/v2/guns.js';
+import { buildGun, guns, reticleClock, scopeEye } from '../../units/v2/guns.js';
 import { melee } from '../../units/v2/melee.js';
 import { meleeView } from './meleeview.js';
 import { save } from '../../core/save.js';
@@ -223,6 +223,10 @@ export const fpview = {
     holdRifle(arms, rifle, _lh, rl ? lerp(0.85, 0.7, rl.grab) : 0.85, 1);
     if (shk > 0 && shieldG && !rl) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }   // the left hand is on the shield's handle
     if (ud.lamp) ud.lamp.visible = !!u.lightOn;
+    // scope shadow: the eye is off a magnifying sight's axis while the gun comes up, trails the look, kicks, breathes or steps
+    if (ud.zoom > 1) scopeEye.value.set(clamp(S.lagX * 5 + S.ky * 9 + Math.sin(t * 0.85) * 0.035 + (1 - a2) * 1.3 + Math.sin(S.bob) * 0.16 * S.move + S.deck * 1.5, -1.5, 1.5),
+      clamp(S.lagY * 5 - S.kp * 4.5 + Math.sin(t * 1.7) * 0.045 - (1 - a2) * 0.9 - S.landY * 9, -1.5, 1.5));
+    else scopeEye.value.set(0, 0);
 
     // muzzle flash and spent cases
     S.flashT -= dt; flash.visible = S.flashT > 0;

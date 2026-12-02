@@ -374,7 +374,9 @@ export const player = {
     // right button: a marine on foot only leans into the sights (slight zoom); everything else zooms properly
     // (a marine's sight: 1x sights lean in a little, magnifying ones by their power; over the shoulder it is always the small lean)
     const sightMag = u.kind === 'soldier' && !u.gun && !u.aboard ? (u.hideBody && u.w.st.zoom > 1 ? u.w.st.zoom * HANDLING.opticZoom : HANDLING.adsZoom) - 1 : 2;
-    if (this.zoom > 0.01) fov = fov / (1 + this.zoom * (this.scopeView ? 3 : sightMag));
+    // (through a marine's magnifying sight the zoom eases in and out: slow at both ends, never a jump)
+    const zf = u.kind === 'soldier' && !u.gun && !u.aboard && u.hideBody && u.w.st.zoom > 1 ? this.zoom * this.zoom * (3 - 2 * this.zoom) : this.zoom;
+    if (this.zoom > 0.01) fov = fov / (1 + zf * (this.scopeView ? 3 : sightMag));
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) { cam.fov = fov; cam.near = near; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
   },

@@ -329,12 +329,16 @@ const ATTB = {
 // the sight's own axis, so it sits on the gun's line of sight wherever the eye is. Kinds 10 and 11 are etched on the lens
 // (the plane's own UVs; the eye is on its axis when aiming), so they too are exactly on the point of aim.
 export const reticleClock = { value: 0 };
+// Scope shadow: where the eye is off a magnifying sight's axis, in lens radii (x right, y up). 0, 0: centred, the picture
+// is whole inside its dark ring. Off the centre (the gun still coming up, swaying, kicking: js/sim/v2/fpview.js sets it)
+// a dark crescent closes in from the side the eye has left. Lenses only (uMask).
+export const scopeEye = { value: new THREE.Vector2() };
 const RV = `varying vec3 vP; varying vec3 vF; varying vec3 vU; varying vec3 vR; varying vec2 vUv;
 void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vP = mv.xyz;
   vF = normalize((modelViewMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz); vU = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vR = normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
   gl_Position = projectionMatrix * mv; }`;
 const RF = `precision highp float;
-uniform vec3 uA; uniform vec3 uB; uniform float uTime; uniform float uCycle; uniform float uBands; uniform float uGain; uniform int uKind; uniform int uMode; uniform float uMask; uniform float uTint;
+uniform vec3 uA; uniform vec3 uB; uniform float uTime; uniform float uCycle; uniform float uBands; uniform float uGain; uniform int uKind; uniform int uMode; uniform float uMask; uniform float uTint; uniform vec2 uEye;
 varying vec3 vP; varying vec3 vF; varying vec3 vU; varying vec3 vR; varying vec2 vUv;
 const float TAU = 6.2831853;
 vec3 rainbow(float h) { return clamp(0.56 + 0.5 * cos(TAU * (h + vec3(0.0, 0.3333, 0.6667))), 0.0, 1.0); }
@@ -393,7 +397,7 @@ void main() {
   float rim = (1.0 - smoothstep(px, px * 3.0, lit)) * 0.42;        // a thin dark edge, so it stands off a bright sky
   float aE = (1.0 - smoothstep(-px, px, etch)) * 0.94;
   if (uMode == 2) { core = 0.0; halo = 0.0; rim = 0.0; }           // No Reticle: nothing is lit (etched lines stay)
-  float sh = uMask * smoothstep(0.7, 0.99, rr);                    // a lens darkens toward its edge
+  float sh = uMask * max(smoothstep(0.7, 0.99, rr), smoothstep(0.74, 1.0, length(p + uEye)));   // a lens darkens toward its edge; scope shadow when the eye is off its axis
   float aD = max(max(sh, uTint), max(aE, rim));                    // UNDER: everything dark
   float aL = max(core, halo);                                      // OVER: the ILLUMINATED term, on its own
   vec3 emis = col * uGain;
@@ -411,9 +415,26 @@ export function reticleMaterial(kind, retId, mask) {
     // drawn, so the eye sees the world through the lens and not the inside of the tube
     blending: mask ? THREE.CustomBlending : THREE.NormalBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     uniforms: { uA: { value: new THREE.Color(cs[0]) }, uB: { value: new THREE.Color(cs[1] || cs[0]) }, uTime: reticleClock, uCycle: { value: r.cycle || 7 }, uBands: { value: r.bands || 0 }, uGain: { value: 1 },
-      uKind: { value: kind }, uMode: { value: r.prismatic ? 1 : r.none ? 2 : 0 }, uMask: { value: mask ? 1 : 0 }, uTint: { value: mask ? 0.03 : 0.05 } },
+      uKind: { value: kind }, uMode: { value: r.prismatic ? 1 : r.none ? 2 : 0 }, uMask: { value: mask ? 1 : 0 }, uTint: { value: mask ? 0.03 : 0.05 }, uEye: scopeEye },
   });
   RMAT.set(key, m); return m;
+}
+// ---- sight glass ----------------------------------------------------------------------------------------------------------------------
+// A model file's `glass*` meshes (a window's pane, a scope's two lenses) are drawn with this in place of the file's own
+// material: glass you can see through with a slight tint (the file's colour and alpha), and a thin coating that shows
+// blue looking straight in and turns amber toward a grazing angle. One standard material a pane, no extra pass; the sky's
+// reflection comes from the scene's environment and is left out on phones and Fast Graphics (assetTier).
+const GLASS = new WeakMap();
+export function sightGlass(src) {
+  let m = GLASS.get(src); if (m) return m;
+  m = new THREE.MeshStandardMaterial({ name: 'sightglass', color: src.color ? src.color.clone() : new THREE.Color(0x38525c), roughness: 0.05, metalness: 0, transparent: true,
+    opacity: Math.min(0.6, src.opacity ?? 0.14), depthWrite: false, side: THREE.DoubleSide, envMapIntensity: assetTier() ? 0 : 1.5 });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+    float gF = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
+    outgoingLight += mix(vec3(0.07, 0.16, 0.42), vec3(0.6, 0.34, 0.08), smoothstep(0.12, 0.7, gF)) * (0.035 + 0.45 * gF);
+    diffuseColor.a = clamp(diffuseColor.a + 0.45 * gF, 0.0, 0.85);
+    #include <opaque_fragment>`); };
+  GLASS.set(src, m); return m;
 }
 /** the reticle kind each sight draws, by attachment id (the shader's uKind: the place of its shape in RETICLE_SHAPES) */
 export const RETICLE_KIND = Object.fromEntries(ATTACHMENTS.filter((a) => a.reticle).map((a) => [a.id, RETICLE_SHAPES.indexOf(a.reticle)]));
@@ -646,7 +667,8 @@ function assemble(id, fit, o) {
   if (G.att) r.add(meshOf(G.att, lod));
   if (lod < 2 && !merged) for (const a of I.fileAtt) {
     const rec = FILES.att.get(a.file), L = pick(rec, Math.min(lod, 1)), c = new THREE.Group(); c.name = 'att_' + a.id; c.position.copy(a.pos); c.scale.setScalar(a.k);
-    if (L.body) c.add(meshOfFile(L.body, lod < 1)); for (const e of rec.extras) c.add(meshOfFile(e, false));
+    if (L.body) c.add(meshOfFile(L.body, lod < 1));
+    for (const e of rec.extras) { const g = meshOfFile(e, false); if (/^glass/.test(g.name)) { g.material = sightGlass(e.material); g.renderOrder = 5; } c.add(g); }   // (glass is drawn before the reticle that shows through it)
     // the reticle plane (first person only: nobody else can see into a sight); a scope's lens is drawn first and hides the gun behind it
     if (rec.reticle && o.fp) { const mask = !!rec.reticle.userData.mask, rp = meshOfFile(rec.reticle, false); rp.material = reticleMaterial(RETICLE_KIND[a.id] ?? 0, o.ret || DEFAULT_RETICLE, mask); rp.renderOrder = mask ? -10 : 6; rp.frustumCulled = false; rp.name = 'reticle'; c.add(rp); reticle = rp; }
     r.add(c);

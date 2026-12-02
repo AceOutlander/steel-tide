@@ -133,7 +133,7 @@ Meshes and parts:
 | `ap_muzzle` | muzzle devices | the new muzzle: the front face on the bore line |
 | `ap_grip_l` | vertical and angled grips | where the left hand holds: the same kind of point as a gun's `ap_grip_l` (the middle of what the palm wraps, about 25 mm inside the surface it presses on) |
 | `<id>_lod0`, `<id>_lod1` | all | two detail levels (none far away: attachments are left off at the third level) |
-| any other mesh (`glass`) | sights | drawn as it is at both levels: a 1x window's clear pane, seen from outside |
+| any other mesh (`glass`, `glass_front`, `glass_rear`) | sights | drawn at both levels: a 1x window's pane, a scope's coated lenses. A name starting `glass` gets the game's sight-glass material (below); its own colour and alpha are the tint. A scope's rear glass lies just IN FRONT of the `reticle` plane (never between it and the eye) |
 
 Glass that the reticle shows through (a 1x window) must not write depth or be opaque: leave the window to the
 `reticle` plane and give any front glass a thin transparent material. Illuminated parts are the game's (the shader
@@ -153,8 +153,23 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
   frames the view instead of filling it. (The owner's words for it: boxy hooded housing with four corner screws.)
 - **1.5x ACOG**: compact prism sight with a light-gathering fibre along the top and two thumbscrews. The lens takes
   about 45% of the aimed view's height.
-- **3x telescopic**: a short tube on a one-piece mount with two rings, two turrets, a power ring, objective bell and
-  a rubber eyepiece. The lens takes about 45% of the aimed view's height.
+- **3x telescopic** (`scope3.glb`, rebuilt in Mega Build run 6 by `tools/weapons/sights.py`; any later magnified
+  scope can use the same file): a variable-power riflescope 33 cm long: a one-inch tube, a large objective bell, two
+  ring mounts each on its own rail clamp (hex nut, two cap bolts a side), an elevation turret on top and a windage
+  turret on the right with numbered scales (ticks and the digits 0 to 9, paint-filled, baked into the texture), a
+  wider parallax / illumination knob on the left with a battery cap, a knurled power ring with a fin and the numbers
+  3 to 9 in front of the ocular, a rubber eyepiece, coated glass at both ends (`glass_front`, `glass_rear`). Matte
+  black, lightly worn. No maker's marks. The lens takes about 50% of the aimed view's height; the eye is 8 cm behind
+  it. **Aimed:** the rubber eyepiece frames the picture, the lens darkens to a ring at its edge, and a **scope
+  shadow** (a dark crescent) closes in from one side whenever the eye is off the axis: while the gun is still coming
+  up, trailing a fast look, kicking, on a step or a landing, and very slightly with the breath (`scopeEye` in guns.js,
+  set by fpview.js; the reticle shader's `uEye`). The reticle stays on the middle of the screen throughout. The zoom
+  of a magnifying sight eases in and out (player.js). With the eye dead centre the eyepiece hides the tube behind it,
+  as a real one does: the power ring and turrets show while the gun comes up and at the hip.
+- **Sight glass** (run 6): every mesh of a sight file named `glass*` is drawn with `sightGlass()` in guns.js instead
+  of the file's material: see-through, the file's tint and alpha (capped at 0.6), no depth written, drawn before the
+  reticle; a thin coating shows blue looking straight in and turns amber toward a grazing angle, and the sky reflects
+  off it (the reflection is left out on phones and Fast Graphics). One standard material a pane: no extra pass.
 - (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 40% for a
   Holo's window, 10 to 40% for the smaller windows of a Red Dot or a Reflex on a rifle, 30 to 60% for a lens.)
 - **Red Dot B** (`cobra.glb`, the old 1x cobra; rifles and pistols): open sight, one tall rectangular window
@@ -236,7 +251,7 @@ magazine and iron sights in brackets):
 | `aug` | 5,448 (6,536) | 2,178 (2,612) | 1,500 (1,540) | 3 x 2048 | 862 KB | 3 x 1024, 382 KB |
 | `holo` | 1,708 | 768 | | 3 x 1024 | 136 KB | 3 x 512, 65 KB |
 | `acog` | 2,280 | 1,026 | | 3 x 1024 | 177 KB | 3 x 512, 86 KB |
-| `scope3` | 3,436 | 1,546 | | 3 x 1024 | 214 KB | 3 x 512, 106 KB |
+| `scope3` (run 6: the riflescope) | 7,526 | 2,557 | | 3 x 1024 | 327 KB | 3 x 512, 172 KB |
 | `vgrip` | 548 | 246 | | 3 x 512 | 52 KB | 3 x 256, 23 KB |
 | `agrip` | 412 | 184 | | 3 x 512 | 64 KB | 3 x 256, 22 KB |
 | `laser` | 952 | 428 | | 3 x 512 | 53 KB | 3 x 256, 29 KB |
