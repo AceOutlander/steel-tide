@@ -171,10 +171,13 @@ export const MELEE_MODELS = Object.keys(MELEE_DIMS);
 //   * A figure seen from outside has no such finger: its Karambit turns about `far`, where that finger would be.
 export const MOUNT = {
   palm: [-0.03, -0.083, 0.002],
-  grip: { navyknife: [0, 0, 8], machete: [0, 0, 8], hatchet: [0, 0, 6], butterfly: [0, 0, 8], karambit: [0, 0, 60] },
-  finger: [-0.015, -0.017, -0.047], fingerR: 0.0105, ring: [0, 0, 90],
+  grip: { navyknife: [0, 0, 8], machete: [0, 0, 8], hatchet: [0, 0, 6], butterfly: [0, 0, 188], karambit: [0, 0, 60] },
+  finger: [-0.015, -0.017, -0.047], fingerR: 0.0105, ring: [0, 0, -90],
   thumb: [-0.95, 0.35, 0],                                 // the thumb's turn (radians) at `thumb` = 1: closed over the fingers
   far: [-0.034, -0.112, -0.047],
+  // IN A HAND the small knives are drawn larger than their files (which are real size): the game's gloved hand is a
+  // quarter to a third larger than life (its fist is 12 cm across), and a knife at its true size all but vanishes in it.
+  scale: { navyknife: 1.12, karambit: 1.3, butterfly: 1.25 },
   left: { pos: [-0.3, -0.62, -0.12], rot: [20, 0, 0] },   // the empty left hand in first person: low, out of the picture
 };
 // On the body: which bone, where from that bone's joint (the figure's own axes: x to its right, y up, -z ahead), turned how.
@@ -182,7 +185,7 @@ export const CARRY = {
   navyknife: { bone: 'hips', pos: [-0.172, 0.03, -0.035], rot: [-96, 0, 6] },      // on the left hip, point down
   karambit: { bone: 'hips', pos: [-0.172, 0.02, -0.03], rot: [-100, 0, 6] },
   butterfly: { bone: 'hips', pos: [0.168, 0.05, -0.05], rot: [-90, 0, 0], closed: true },   // closed, clipped at the right hip
-  machete: { bone: 'chest', pos: [0.07, 0.02, 0.165], rot: [-68, 0, -22] },         // across the back, grip over the right shoulder
+  machete: { bone: 'chest', pos: [0.07, 0.04, 0.17], rot: [-104, 0, -22] },         // across the back, grip over the right shoulder
   hatchet: { bone: 'hips', pos: [0.178, -0.06, 0.03], rot: [84, 0, -4] },           // at the right hip, head up
 };
 const D2R = Math.PI / 180, _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), XA = new THREE.Vector3(1, 0, 0);
@@ -195,16 +198,16 @@ const quatDeg = (q, a) => q.setFromEuler(_e.set(a[0] * D2R, a[1] * D2R, a[2] * D
 export function seatMelee(knife, P, onFinger) {
   const ud = knife.userData, id = ud.id, kp = P['knife.pos'], kr = P['knife.rot'], spin = (P['knife.spin'] || 0) * Math.PI * 2;
   quatDeg(_q, onFinger ? MOUNT.ring : MOUNT.grip[id] || MOUNT.grip.navyknife); _q.multiply(quatDeg(_q2, kr)); _q.multiply(_q2.setFromAxisAngle(XA, spin));
-  const seat = onFinger ? MOUNT.finger : ud.ring ? MOUNT.far : MOUNT.palm;
-  knife.quaternion.copy(_q); knife.position.copy(ud.pivot).negate().applyQuaternion(_q); knife.position.x += seat[0] + kp[0]; knife.position.y += seat[1] + kp[1]; knife.position.z += seat[2] + kp[2];
+  const seat = onFinger ? MOUNT.finger : ud.ring ? MOUNT.far : MOUNT.palm, k = MOUNT.scale[id] || 1;
+  knife.scale.setScalar(k); knife.quaternion.copy(_q); knife.position.copy(ud.pivot).multiplyScalar(-k).applyQuaternion(_q); knife.position.x += seat[0] + kp[0]; knife.position.y += seat[1] + kp[1]; knife.position.z += seat[2] + kp[2];
   if (onFinger && ud.ring) {   // the ring rides out from the finger toward the weapon's weight (the grip is the origin of the weapon's frame)
-    _v.copy(ud.pivot).negate(); _v.x = 0; const l = _v.length(); if (l > 1e-5) { _v.multiplyScalar(Math.max(0, ud.ring.r - MOUNT.fingerR) / l).applyQuaternion(_q); knife.position.add(_v); }
+    _v.copy(ud.pivot).negate(); _v.x = 0; const l = _v.length(); if (l > 1e-5) { _v.multiplyScalar(Math.max(0, ud.ring.r * k - MOUNT.fingerR) / l).applyQuaternion(_q); knife.position.add(_v); }
   }
   if (ud.parts) setButterfly(knife, P.blade, P.bite, P.latch);
 }
 /** put a weapon where it is carried when not in use (a child of the bone CARRY names) */
 export function stowMelee(knife) {
-  const c = CARRY[knife.userData.id] || CARRY.navyknife; knife.position.set(c.pos[0], c.pos[1], c.pos[2]); quatDeg(knife.quaternion, c.rot);
+  const c = CARRY[knife.userData.id] || CARRY.navyknife; knife.scale.setScalar(1); knife.position.set(c.pos[0], c.pos[1], c.pos[2]); quatDeg(knife.quaternion, c.rot);
   if (knife.userData.parts) setButterfly(knife, c.closed ? 0 : 1, c.closed ? 0 : 1, 0);
   return c.bone;
 }

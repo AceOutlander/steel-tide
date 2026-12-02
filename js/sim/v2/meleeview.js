@@ -16,7 +16,7 @@ import { poseArms, handBones } from '../../units/v2/human.js';
 import { buildMelee, setButterfly, seatMelee, melee, MOUNT } from '../../units/v2/melee.js';
 import { sampleMelee } from './meleeanim.js';
 
-const D2R = Math.PI / 180, _e = new THREE.Euler(), TH = [0, 0, 0];
+const D2R = Math.PI / 180, _e = new THREE.Euler(), _q = new THREE.Quaternion(), TH = [0, 0, 0];
 
 export function meleeView() {
   let arms = null, knife = null, key = '', ghosts = [], ghostMat = null;
@@ -35,9 +35,9 @@ export function meleeView() {
     pose(anim, t, len, ex) {
       if (!arms || !knife) return P;
       sampleMelee(knife.userData.id, anim, t, len, P);
-      const hp = P['hand.pos'], hr = P['hand.rot'];
+      const hp = P['hand.pos'];
       R.pos.set(hp[0] + (ex ? ex.x : 0), hp[1] + (ex ? ex.y : 0), hp[2] + (ex ? ex.z : 0)).sub(arms.position);
-      R.q.setFromEuler(_e.set(hr[0] * D2R + (ex ? ex.rx : 0), hr[1] * D2R + (ex ? ex.ry : 0), hr[2] * D2R + (ex ? ex.rz : 0), 'YXZ'));
+      const hq = P['hand.q']; R.q.set(hq[0], hq[1], hq[2], hq[3]); if (ex) R.q.premultiply(_q.setFromEuler(_e.set(ex.rx, ex.ry, ex.rz, 'YXZ')));   // (the view's own small sway, turned on top)
       R.curl = P.fingers; R.index = P.index; const tw = MOUNT.thumb, th = P.thumb; TH[0] = tw[0] * th; TH[1] = tw[1] * th; TH[2] = tw[2] * th; R.thumb = TH;
       L.pos.set(MOUNT.left.pos[0], MOUNT.left.pos[1], MOUNT.left.pos[2]).sub(arms.position); L.q.setFromEuler(_e.set(MOUNT.left.rot[0] * D2R, MOUNT.left.rot[1] * D2R, MOUNT.left.rot[2] * D2R, 'XYZ'));
       poseArms(arms, R, L);

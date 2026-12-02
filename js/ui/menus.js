@@ -373,10 +373,10 @@ const mp = { scene: null, cam: null, arms: null, key: '', view: null, id: '', an
 function meleePlay(anim) { const c = MELEE_BY[mp.id]; if (!c) return; mp.anim = anim; mp.t = 0; mp.len = anim === 'equip' ? c.equip : c.inspect; mp.cue = 0; }
 function meleePreview(id, nat) {
   if (!mp.scene) {
-    mp.scene = new THREE.Scene(); mp.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 8); mp.view = meleeView();
-    const sun = new THREE.DirectionalLight(0xffe6c8, 2.6); sun.position.set(-0.5, 1, 0.8); mp.scene.add(sun, new THREE.HemisphereLight(0xcfd8e2, 0x2a2622, 0.9));
+    mp.scene = new THREE.Scene(); mp.cam = new THREE.PerspectiveCamera(40, 1, 0.02, 8); mp.view = meleeView();
+    const sun = new THREE.DirectionalLight(0xffe6c8, 1.7); sun.position.set(-0.5, 1, 0.8); mp.scene.add(sun, new THREE.HemisphereLight(0xcfd8e2, 0x2a2622, 0.6));
   }
-  mp.scene.environment = gfx.scene.environment; mp.scene.environmentIntensity = 0.9;
+  mp.scene.environment = gfx.scene.environment; mp.scene.environmentIntensity = 0.6;
   const uni = cosmetics.outfit(nat).uniform, key = nat + '|' + uni;
   if (key !== mp.key) {
     if (mp.arms) { mp.view.drop(); mp.scene.remove(mp.arms); }
@@ -396,7 +396,7 @@ function meleePreviewDraw(dt) {
   }
   const P = mp.view.pose(mp.anim, mp.t, mp.len, null); mp.view.blur(P.blur, mp.scene);
   // the hands in the middle of the gap between the two panels, seen from a step further back than in battle (the whole of a twirl stays in the picture)
-  const c = mp.cam, dr = el('hdrag'), r = dr ? dr.getBoundingClientRect() : null; c.aspect = gfx.w / gfx.h; c.position.set(0.04, 0.0, 0.2); c.updateProjectionMatrix();
+  const c = mp.cam, dr = el('hdrag'), r = dr ? dr.getBoundingClientRect() : null; c.aspect = gfx.w / gfx.h; c.position.set(0.015, -0.03, 0.5); c.updateProjectionMatrix();
   if (r && r.width) c.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (r.left + r.width / 2), 0, innerWidth, innerHeight); else if (c.view) c.clearViewOffset();
   const R = gfx.renderer, ac = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(mp.scene, c); R.autoClear = ac;
 }

@@ -71,6 +71,28 @@ export async function trio(name, dir = DIR) {
   [[0.5, 0.12, 0.12], [-0.42, 0.2, -0.05]].forEach((p, i) => { cam.position.set(c.x + p[0], c.y + p[1], c.z + p[2]); cam.lookAt(c); cam.updateMatrixWorld(); r.render(fp.scene, cam); g.drawImage(r.domElement, w * 0.5 * (i + 1), 0, w / 2, h / 2); });
   fp.scene.background = bg; return post(out, name, dir);
 }
+/**
+ * For tuning poses: a sheet of first-person frames of weapon `id`, each at its own moment and with its own changes.
+ * list: [{ anim ('' = held), t (seconds into it), idle: { track: value } (changes to the held pose), mount: { ... } (changes
+ * to MOUNT in js/units/v2/melee.js), out: [x, y, z] (seen from there, relative to the weapon, instead of from the eyes) }].
+ * The changes stay until the page is reloaded: copy the ones that work into the files.
+ */
+export async function sheet(name, id, list, cols = 3, dir = DIR) {
+  const s = S(), u = await give(id), A = await import('../../js/sim/v2/meleeanim.js'), K = await import('../../js/units/v2/melee.js'), fp = await fpv(), T = s.THREE, r = s.gfx.renderer;
+  u.switchTo(2); s.app.advance(u.melee.cfg.equip + 0.3);
+  const src = r.domElement, cw = 512, ch = Math.round(cw * src.height / src.width), rows = Math.ceil(list.length / cols), out = document.createElement('canvas'); out.width = cw * cols; out.height = ch * rows;
+  const g = out.getContext('2d'), M = u.melee, W = A.MELEE_ANIMS[id], cam = new T.PerspectiveCamera(30, src.width / src.height, 0.01, 10); g.font = '13px system-ui, sans-serif'; g.textBaseline = 'top';
+  list.forEach((o, i) => {
+    if (o.idle) Object.assign(W.idle, o.idle); if (o.mount) Object.assign(K.MOUNT, o.mount);
+    const an = o.anim ? A.animOf(id, o.anim) : null; M.anim = o.anim || ''; M.t = o.t || 0; M.len = an ? an.len : 0; M.hitAt = -1; M.seq++;
+    s.app.present(0, false, false);
+    if (o.out) { const kn = fp.scene.getObjectByName('meleeknife'), c = new T.Vector3(); kn.getWorldPosition(c); cam.position.set(c.x + o.out[0], c.y + o.out[1], c.z + o.out[2]); cam.lookAt(c); cam.updateMatrixWorld(); const bg = fp.scene.background; fp.scene.background = new T.Color(0x39424c); r.render(fp.scene, cam); fp.scene.background = bg; }
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch; g.drawImage(src, x, y, cw, ch);
+    const label = o.label || `${o.anim || 'held'} ${o.t !== undefined ? o.t.toFixed(2) : ''} ${o.idle ? JSON.stringify(o.idle) : ''}`.slice(0, 84); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, y, cw, 18); g.fillStyle = '#fff'; g.fillText(label, x + 4, y + 2);
+  });
+  M.anim = ''; M.t = 0;
+  return post(out, name, dir, 0.88);
+}
 /** the first-person scene from a camera of your own (pos and look in the first-person camera's frame: x right, y up, -z ahead) */
 export async function outside(name, pos = [0.45, 0.15, 0.1], look = [0.1, -0.12, -0.4], fov = 40, dir = DIR) {
   const s = S(), fp = await fpv(), T = s.THREE, r = s.gfx.renderer, cam = new T.PerspectiveCamera(fov, r.domElement.width / r.domElement.height, 0.01, 10);

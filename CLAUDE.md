@@ -321,6 +321,48 @@ Two shields a marine can carry (Heavy Ballistic Shield 8,999 Credits, Tactical S
 - **Also known:** the crouched figure's head is drawn higher than the crouched hit box (1.25 m), so a crouched carrier's
   helmet shows above the Tactical's top edge although no round can hit it there.
 
+## Melee
+
+Six melee weapons in the owner's table (Navy Knife, Machete, Tactical Hatchet, Karambit, Butterfly Knife; Excalibur is listed
+and NOT built: `ready: false`, "Not available yet"). **Every strike that lands kills in one.**
+
+- **One config block:** `MELEE`, `MELEE_RULES`, `MELEE_AI` in `js/core/arsenal.js`, beside the shields. The owner's: the
+  names, prices and descriptions (word for word), one strike kills, the bigger hit area of the Machete and the Tactical
+  Hatchet, the Karambit and the Butterfly Knife having the Navy Knife's numbers. Everything else is a placeholder
+  (`placeholder: [...]`): reach, width, every timing, the computer-controlled marines' chance and cool-down.
+  `meleeHits` and `meleeBlocked` are pure arithmetic there, so Node can check them.
+- **Owned and carried:** `js/core/loadout.js` (`econ.guns.ml` = weapons bought, `load[nation].melee` = the one in the slot;
+  an older save has neither and carries the Navy Knife). Bought with Credits in the Armory's Loadout, the melee slot.
+- **Keys:** 3 (or the wheel, or WEAPON) takes it in hand as the third weapon; then fire swings (left and right in turn),
+  aim is the second attack (a stab; a chop for the two heavy blades) and X / INSPECT (`inspect`) looks at it. Q / the MELEE
+  touch button (`melee`) is quick melee: one strike from either gun and back to the gun, never the long draw.
+- **In battle:** `js/sim/soldier.js`. `u.melee` = `{ id, cfg, held, quick, anim, t, len, hitAt, hit, next, n, seq, last }`;
+  `switchTo(2)`, `strike('swing' | 'second')`, `quickMelee()`, `inspect()`, `meleeStep` (the clock, the sound cues, the
+  strike landing at its moment), `meleeLand` (the nearest enemy marine inside reach and width dies). `u.w` stays the gun
+  that was put away while the blade is in hand; `u.meleeOn` says a blade is out.
+- **Shields:** a raised shield stops a strike that comes from its front (the same slab test as for a round); from the
+  side or from behind it lands. Behind a raised or moving Heavy there is no striking at all; behind the Tactical quick
+  melee is allowed, and asking for the melee slot puts the Tactical away first.
+- **Computer-controlled marines** (`MarineAI` in `js/sim/ai.js`) quick-strike only at an enemy marine within reach, and only
+  when their gun is empty, being reloaded, or the enemy is within `MELEE_AI.touch`.
+- **Models:** `js/units/v2/melee.js` `buildMelee(id, { lod, fp })`: a file from `assets/weapons/melee/<id>.glb` when
+  `assets/weapons/index.json` lists it under `"melee"` (made by `tools/weapons/melee.py`), else a code-built stand-in.
+  Never fetched at game start (`melee.need()`). The same file holds how a weapon sits in a hand (`MOUNT`, `seatMelee`)
+  and on the body (`CARRY`). In a hand the three small knives are drawn 12 to 30% larger than their real-size files
+  (`MOUNT.scale`): the game's gloved fist is 12 cm across. **docs/WEAPONS.md has the file contract.**
+- **Animations are data:** `js/sim/v2/meleeanim.js` (imports nothing): named keyframe tracks (hand, weapon, the
+  Butterfly Knife's `blade` and `bite`, fingers, camera sway, sound cues) for every draw, inspect, swing, second attack
+  and quick strike. `js/sim/v2/meleeview.js` plays them on first-person arms (the battle's, in `fpview.js`, and the
+  Armory preview's own pair, in `menus.js`); `meleeFigure` in `js/units/v2/human.js` plays the same tracks on a figure
+  seen from outside. The Karambit hangs on the first-person right index finger's own bone (`idxR`, `idx2R`: two bones
+  added to the first-person arms only, `indexGeo` in human.js), so its spin is always about the ring on the finger.
+- **Sounds:** `swish`, `meleeBody`, `meleeHard`, `knifeDraw`, `ringSpin`, `knifeCatch`, `baliTick`, `baliClack` in
+  `js/audio/audio.js`, all made in code. No gore: a struck marine falls like any other.
+- **To look and to check:** `tools/tests/meleeshots.js` (`strip`, `held`, `sheet`, `outside`: pictures through the test
+  server, no lock); `node tools/tests/meleecheck.node.mjs` (config, geometry, tracks, the files' nodes) and
+  `meleecheck.js` `await run()` on a `?devtest&auto=marine` page and `await armory()` on any devtest page (they work on a
+  copy of the save; `run()` ends by letting the player's marine be struck down and deploys a fresh one).
+
 ## Hangar and Armory
 
 Two main-menu screens side by side on the title screen (`.menurow`), both in `js/ui/menus.js` and both built from the

@@ -80,6 +80,22 @@ export function config() {
   ok('every animation ends in the held pose (the weapon home in the grip)', !ends.length, ends);
   const hits = FIVE.flatMap((id) => [['swing1', 'swing'], ['swing2', 'swing'], ['second', 'stab'], ['quick', 'quick']].map(([n, k]) => { const c = A.MELEE_BY[id][k]; return Math.abs(AN.hitShare(id, n) - c[0] / c[1]) > 0.12 ? `${id}.${n}` : null; })).filter(Boolean);
   ok('each attack\'s drawn strike falls at the moment the config lands it', !hits.length, hits);
+  // ---- the two twirls: the Karambit's spins on its ring, the Butterfly Knife's parts on their pins ----
+  const F = 1 / 60, walk = (id, name, ch, fn) => { const an = AN.animOf(id, name), tr = an.tracks[ch]; if (!tr) return; let prev = AN.trackAt(tr, 0); for (let t = F; t <= an.len + 1e-9; t += F) { const v = AN.trackAt(tr, t); fn(v, prev, t); prev = v; } };
+  const spin = (id, name) => { const o = { max: 0, turned: 0, fwd: 0, back: 0, net: 0 }; walk(id, name, 'knife.spin', (v, p) => { const d = v - p; o.max = Math.max(o.max, Math.abs(d)); o.turned += Math.abs(d); if (d > 0) o.fwd += d; else o.back -= d; o.net += d; }); return o; };
+  const ke = spin('karambit', 'equip'), ki = spin('karambit', 'inspect');
+  ok('the Karambit\'s draw turns it about two turns forward on its ring and stops it in the grip', ke.net > 1.7 && ke.net < 2.3 && ke.back < 0.15 && AN.MELEE_ANIMS.karambit.equip.tracks['knife.spin'].at(-1)[1] === AN.MELEE_ANIMS.karambit.idle['knife.spin'], `${r2(ke.net)} turns, ${r2(ke.back)} back`);
+  ok('its inspect spins it forward, back the other way, and forward again: many turns in all', ki.fwd > 4 && ki.back > 1.2 && ki.turned > 6, `${r2(ki.fwd)} forward, ${r2(ki.back)} back`);
+  ok('no spin strobes: never a third of a turn in one frame at 60 a second', ke.max < 1 / 3 && ki.max < 1 / 3 && spin('butterfly', 'inspect').max < 1 / 3 && spin('hatchet', 'inspect').max < 1 / 3, `fastest ${Math.round(Math.max(ke.max, ki.max) * 360)} degrees a frame`);
+  ok('a spin has a rhythm: a fast middle and a stop (the fastest frame is at least twice the average)', ke.max > 2 * (ke.turned / 60) && ki.max > 2.5 * (ki.turned / 240), `draw ${r2(ke.max / (ke.turned / 60))} x, inspect ${r2(ki.max / (ki.turned / 240))} x`);
+  const lim = { lo: 9, hi: -9 }, joint = (name) => { for (const ch of ['blade', 'bite']) walk('butterfly', name, ch, (v) => { lim.lo = Math.min(lim.lo, v); lim.hi = Math.max(lim.hi, v); }); };
+  joint('equip'); joint('inspect');
+  ok('the Butterfly Knife\'s blade and bite handle never turn past their stops (so no part passes through another)', lim.lo >= -1e-9 && lim.hi <= 1 + 1e-9, `${r2(lim.lo)} .. ${r2(lim.hi)}`);
+  const be = AN.MELEE_ANIMS.butterfly.equip.tracks, first = (tr) => tr[0][1], last = (tr) => tr.at(-1)[1];
+  ok('its draw starts closed and ends open in the grip, the bite handle arriving after the blade', first(be.blade) === 0 && first(be.bite) === 0 && last(be.blade) === 1 && last(be.bite) === 1 && be.bite.at(-1)[0] > be.blade.at(-1)[0] && be.blade.find((k) => k[1] === 1)[0] < be.bite.find((k) => k[1] === 1)[0]);
+  let closes = 0, opens = 0; walk('butterfly', 'inspect', 'blade', (v, p) => { if (p > 0.5 && v <= 0.5) closes++; if (p < 0.5 && v >= 0.5) opens++; });
+  let toss = 0; walk('butterfly', 'inspect', 'knife.pos', (v) => { toss = Math.max(toss, Math.hypot(v[0], v[1], v[2])); }); const bs = spin('butterfly', 'inspect');
+  ok('its inspect closes it, rolls it round the fingers, opens and closes it twice, tosses it with a turn in the air, and opens it', closes === 3 && opens === 3 && toss > 0.15 && bs.net > 2.9 && last(AN.MELEE_ANIMS.butterfly.inspect.tracks.blade) === 1 && last(AN.MELEE_ANIMS.butterfly.inspect.tracks.bite) === 1, `${closes} closes, ${opens} opens, a ${Math.round(toss * 100)} cm toss, ${r2(bs.net)} turns`);
   return out;
 }
 
@@ -124,6 +140,7 @@ export async function run() {
     K.melee.need(); for (const id of FIVE) K.buildMelee(id); await K.melee.ready;
     const built = FIVE.map((id) => [0, 1, 2].map((l) => K.buildMelee(id, { lod: l })));
     ok('every weapon builds at three detail levels', built.every((b) => b.every((g) => g.userData.tris > 10 && g.userData.cfg)), built.map((b) => b.map((g) => Math.round(g.userData.tris)).join('/')).join(', '));
+    ok('all five model files load, and each is lighter with distance', FIVE.every((id) => K.melee.hasFile(id)) && built.every((b) => b[0].userData.file && b[0].userData.tris > b[1].userData.tris && b[1].userData.tris > b[2].userData.tris && b[2].userData.tris <= 400), FIVE.map((id) => K.melee.hasFile(id)).join());
     const bf = built[4][0].userData, kr = built[3][0].userData;
     ok('the Butterfly Knife is three parts on their own pins (blade, safe handle, bite handle) and a latch', !!bf.parts && ['blade', 'handle_safe', 'handle_bite', 'latch'].every((k) => bf.parts[k] && bf.parts[k].isObject3D) && bf.parts.handle_bite.parent === bf.parts.blade && bf.parts.latch.parent === bf.parts.handle_bite);
     { const g = built[4][0]; K.setButterfly(g, 0, 0); g.updateMatrixWorld(true); const V = S.THREE.Vector3, tipC = new V(0, -0.006, -0.09).applyMatrix4(g.userData.parts.blade.matrixWorld); K.setButterfly(g, 1, 1); g.updateMatrixWorld(true); const tipO = new V(0, -0.006, -0.09).applyMatrix4(g.userData.parts.blade.matrixWorld);
@@ -249,7 +266,7 @@ export async function armory() {
     menus.show('title'); click('[data-go="armory"]'); click('[data-atab="loadout"]');
     const slot = q('[data-aslot="melee"]');
     ok('the Loadout\'s melee slot is real: it names the Navy Knife, carried', !!slot && !slot.classList.contains('na') && /Navy Knife/.test(slot.textContent) && /CARRIED/.test(slot.textContent) && !/Not available yet/.test(slot.textContent), slot ? slot.textContent : 'none');
-    click('[data-aslot="melee"]');
+    click('[data-aslot="melee"]'); click('[data-amelee="navyknife"]');   // (the weapon looked at last time is remembered: start from the knife carried)
     const rows = qa('[data-amelee]');
     ok('it lists the six weapons, with the owner\'s prices', rows.map((b) => b.dataset.amelee).join() === OWNER.map((r) => r[0]).join() && /1,999/.test(rows[1].textContent) && /1,999/.test(rows[2].textContent) && /4,999/.test(rows[3].textContent) && /4,999/.test(rows[4].textContent), rows.map((b) => b.dataset.amelee).join());
     ok('Excalibur is greyed and says "Not available yet"', rows[5].classList.contains('na') && /Not available yet/.test(rows[5].textContent));

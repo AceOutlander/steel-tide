@@ -1236,7 +1236,7 @@ function shieldPose(rig, P) {
 // (js/sim/v2/meleeanim.js): the wrist's path is measured from the figure's eyes as the first-person one is from the
 // camera, so others see the draw, the swing and the stab, the Karambit turning and the Butterfly Knife opening. It is
 // the simpler version all the same: no finger of its own for the ring, no after-images, the arm reaching as far as it can.
-const KNIFED = new Set(), _MP = {}, _mq = new THREE.Quaternion(), _me = new THREE.Euler(), XAX = new THREE.Vector3(1, 0, 0), D2R = PI / 180;
+const KNIFED = new Set(), _MP = {}, _mq = new THREE.Quaternion(), XAX = new THREE.Vector3(1, 0, 0);
 melee.onLoad(() => { const all = [...KNIFED]; KNIFED.clear(); for (const ref of all) { const root = ref.deref(); if (root && root.userData.melee && root.userData.rig2) setFigureMelee(root, root.userData.melee); } });
 /** give a figure a melee weapon ({ id }), or take it away (null) */
 export function setFigureMelee(model, mo) {
@@ -1254,9 +1254,9 @@ function meleeFigure(rig, MS, on, pitch) {
   const k = ml.lods[Math.min(rig.lod, ml.lods.length - 1)], M = rig.M;
   sampleMelee(ml.id, MS.anim, MS.t, MS.len, _MP);
   // the wrist where the first-person track has it, measured from the eyes and tipped with the look
-  const hp = _MP['hand.pos'], hr = _MP['hand.rot'], pc = clamp(pitch, -1.1, 1.1) * 0.7;
+  const hp = _MP['hand.pos'], pc = clamp(pitch, -1.1, 1.1) * 0.7;
   _mq.setFromAxisAngle(XAX, pc); _hp.set(hp[0], hp[1], hp[2] + 0.02).applyQuaternion(_mq); _t.setFromMatrixPosition(M[HEAD]); _hp.x += _t.x; _hp.y += _t.y + 0.085; _hp.z += _t.z - 0.07;
-  _hq.setFromEuler(_me.set(hr[0] * D2R, hr[1] * D2R, hr[2] * D2R, 'YXZ')).premultiply(_mq);
+  const hq = _MP['hand.q']; _hq.set(hq[0], hq[1], hq[2], hq[3]).premultiply(_mq);
   armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.4);
   seatMelee(k, _MP, false);
 }
