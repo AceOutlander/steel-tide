@@ -1,0 +1,64 @@
+// The first-person hands' named poses, as data (imports nothing). Every finger joint of the arm model built by
+// tools/people/fparms.py and drawn by js/units/v2/fparms.js: three bones a finger, the thumb's three, and the palm's cup.
+//
+// A pose, written for the RIGHT hand in degrees (the left is its mirror image):
+//   idx, mid, rng, pnk   [knuckle, middle joint, end joint, spread]: how far each joint is bent toward the palm (0 = the
+//                        finger straight along the hand), and the finger's sideways lean at the knuckle (+ = toward the thumb)
+//   th                   the thumb's three joints, each [x, y, z]: the base joint (y swings it across the palm, z folds it
+//                        in), the middle and the end joint
+//   cup                  how far the little-finger side of the palm folds in
+// handPose(name) gives it as HAND_N radians: fingers 4 x 4, thumb 3 x 3, cup. PARTS says which numbers are the index
+// finger, the other fingers (with the cup) and the thumb, so a melee animation's `index`, `fingers` and `thumb` tracks
+// (js/sim/v2/meleeanim.js) each open and close their own part.
+// gunHands(id, pistol, under) names the three poses a gun asks for; MELEE_HANDS the hold of each melee weapon.
+export const HAND_POSES = {
+  // empty hands
+  open: { idx: [4, 6, 4, 4], mid: [4, 6, 4, 0], rng: [5, 7, 5, -3], pnk: [6, 8, 5, -7], th: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], cup: 0 },
+  relaxed: { idx: [18, 26, 14, 2], mid: [24, 32, 18, 0], rng: [29, 36, 20, -2], pnk: [33, 38, 22, -5], th: [[-12, 12, -4], [0, 0, -12], [0, 0, -10]], cup: 6 },
+  fist: { idx: [82, 98, 62, 0], mid: [86, 100, 64, 0], rng: [88, 100, 64, 0], pnk: [90, 98, 62, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
+  // a rifle's pistol grip: three fingers round it, the index finger straight along the receiver; `trigger` brings it in
+  rifleGrip: { idx: [10, 14, 8, 5], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  rifleTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  // the support hand: under a rifle's handguard (a wide, flat-bottomed tube), round the AUG's folding foregrip, round a
+  // vertical grip, and laid along an angled grip
+  handguard: { idx: [46, 56, 34, 3], mid: [50, 60, 36, 0], rng: [52, 62, 36, -1], pnk: [54, 62, 36, -3], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
+  foregrip: { idx: [70, 88, 50, 0], mid: [74, 90, 52, 0], rng: [76, 92, 52, 0], pnk: [80, 92, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  vgrip: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
+  agrip: { idx: [40, 52, 30, 2], mid: [46, 56, 32, 0], rng: [50, 58, 34, -1], pnk: [54, 60, 34, -3], th: [[-18, 14, 0], [0, 0, -10], [0, 0, -8]], cup: 7 },
+  // a pistol in two hands: the firing hand, its index finger along the frame until a shot; the support hand wrapped over it
+  pistolGrip: { idx: [8, 10, 6, 4], mid: [72, 92, 54, 0], rng: [76, 94, 54, 0], pnk: [80, 94, 54, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  pistolTrigger: { idx: [34, 66, 28, 2], mid: [72, 92, 54, 0], rng: [76, 94, 54, 0], pnk: [80, 94, 54, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  pistolSupport: { idx: [60, 76, 44, 0], mid: [63, 78, 46, 0], rng: [66, 80, 46, 0], pnk: [68, 80, 46, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 9 },
+  // the left hand on other things: a magazine being changed, a shield's handle
+  magazine: { idx: [48, 60, 34, 2], mid: [52, 62, 36, 0], rng: [56, 64, 36, 0], pnk: [60, 64, 36, -2], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
+  shieldHeavy: { idx: [74, 92, 54, 0], mid: [78, 94, 56, 0], rng: [80, 94, 56, 0], pnk: [84, 94, 56, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
+  shieldTactical: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  // melee weapons: a hammer grip sized to each handle; the Karambit's index finger goes through the ring; the Butterfly
+  // Knife's two thin handles are held more lightly
+  navyknife: { idx: [74, 92, 56, 0], mid: [78, 94, 58, 0], rng: [82, 96, 58, 0], pnk: [86, 96, 58, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
+  machete: { idx: [70, 88, 52, 0], mid: [74, 90, 54, 0], rng: [78, 92, 54, 0], pnk: [82, 92, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  hatchet: { idx: [68, 86, 50, 0], mid: [72, 88, 52, 0], rng: [76, 90, 52, 0], pnk: [80, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  karambit: { idx: [56, 72, 40, 5], mid: [80, 94, 58, 0], rng: [84, 96, 58, 0], pnk: [88, 96, 58, 0], th: [[-16, 48, -20], [-4, 0, -36], [0, 0, -34]], cup: 12 },
+  butterfly: { idx: [66, 84, 50, 0], mid: [70, 88, 52, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-16, 50, -22], [-4, 0, -40], [0, 0, -40]], cup: 10 },
+};
+export const HAND_N = 26, FINGERS = ['idx', 'mid', 'rng', 'pnk'];
+/** which of the HAND_N numbers each part owns: [from, to) pairs */
+export const PARTS = { all: [0, 26], index: [0, 4], fingers: [4, 16, 25, 26], thumb: [16, 25] };
+const D2R = Math.PI / 180, CACHE = {};
+/** a named pose as HAND_N radians (the right hand's; unknown names give `relaxed`) */
+export function handPose(name) {
+  let a = CACHE[name]; if (a) return a;
+  const P = HAND_POSES[name] || HAND_POSES.relaxed; a = new Float32Array(HAND_N);
+  FINGERS.forEach((f, i) => { for (let j = 0; j < 4; j++) a[i * 4 + j] = P[f][j] * D2R; });
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) a[16 + i * 3 + j] = P.th[i][j] * D2R;
+  a[25] = P.cup * D2R; return (CACHE[name] = a);
+}
+const PISTOLS = { R: 'pistolGrip', fire: 'pistolTrigger', L: 'pistolSupport' };
+const SUPPORT = { m4a1: 'handguard', aug: 'foregrip' };
+/** the poses a gun asks for: { R (firing hand), fire (the same with the finger on the trigger), L (support hand) } */
+export function gunHands(id, pistol, under) {
+  if (pistol) return PISTOLS;
+  return { R: 'rifleGrip', fire: 'rifleTrigger', L: under === 'vgrip' ? 'vgrip' : under === 'agrip' ? 'agrip' : SUPPORT[id] || 'handguard' };
+}
+export const MELEE_HANDS = { navyknife: 'navyknife', machete: 'machete', hatchet: 'hatchet', karambit: 'karambit', butterfly: 'butterfly' };
+export const SHIELD_HANDS = { heavy: 'shieldHeavy', tactical: 'shieldTactical' };

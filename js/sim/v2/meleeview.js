@@ -15,6 +15,8 @@ import * as THREE from 'three';
 import { poseArms, handBones } from '../../units/v2/human.js';
 import { buildMelee, setButterfly, seatMelee, melee, MOUNT } from '../../units/v2/melee.js';
 import { sampleMelee } from './meleeanim.js';
+import { fparms } from '../../units/v2/fparms.js';
+import { MELEE_HANDS } from './handposes.js';
 
 const D2R = Math.PI / 180, _e = new THREE.Euler(), _q = new THREE.Quaternion(), TH = [0, 0, 0];
 
@@ -41,6 +43,13 @@ export function meleeView() {
       R.curl = P.fingers; R.index = P.index; const tw = MOUNT.thumb, th = P.thumb; TH[0] = tw[0] * th; TH[1] = tw[1] * th; TH[2] = tw[2] * th; R.thumb = TH;
       L.pos.set(MOUNT.left.pos[0], MOUNT.left.pos[1], MOUNT.left.pos[2]).sub(arms.position); L.q.setFromEuler(_e.set(MOUNT.left.rot[0] * D2R, MOUNT.left.rot[1] * D2R, MOUNT.left.rot[2] * D2R, 'XYZ'));
       poseArms(arms, R, L);
+      // the fingers of the Blender-built hands (js/units/v2/fparms.js): the weapon's own hold (js/sim/v2/handposes.js), opened
+      // and closed part by part by the fingers / index / thumb tracks; the left hand hangs relaxed
+      if (fparms.dress(arms)) {
+        const hold = MELEE_HANDS[knife.userData.id] || 'fist';
+        fparms.set(arms, 1, 'open'); fparms.mix(arms, 1, hold, P.fingers, 'fingers'); fparms.mix(arms, 1, hold, P.index, 'index'); fparms.mix(arms, 1, hold, P.thumb, 'thumb');
+        fparms.set(arms, -1, 'relaxed'); fparms.apply(arms, 0);
+      }
       seatMelee(knife, P, knife.userData.onFinger);
       return P;
     },

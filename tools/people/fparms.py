@@ -200,6 +200,7 @@ def main():
             for k, w in top4(fn(G(v.co))).items(): vg[k].add([v.index], w, 'REPLACE')
     bpy.ops.object.select_all(action='DESELECT'); glove.select_set(True); sleeve.select_set(True); bpy.context.view_layer.objects.active = sleeve; bpy.ops.object.join()
     arm = sleeve; arm.name = 'fparmR'; arm.data.name = 'fparmR'
+    ca = arm.data.color_attributes; ca.active_color = ca['Color']; ca.render_color_index = list(ca.keys()).index('Color')
     ad = bpy.data.armatures.new('fparm_rig'); rig = bpy.data.objects.new('fparm_rig', ad); bpy.context.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
     for nm, par, p in BONES:
@@ -213,8 +214,8 @@ def main():
               export_texcoords=True, export_normals=True, export_tangents=False, export_materials='EXPORT', export_extras=False, export_cameras=False, export_lights=False,
               export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=14, export_draco_normal_quantization=10,
               export_draco_texcoord_quantization=12, export_draco_color_quantization=8, export_draco_generic_quantization=12)
-    try: bpy.ops.export_scene.gltf(export_vertex_color='ACTIVE', export_all_vertex_colors=False, **kw)
-    except TypeError: bpy.ops.export_scene.gltf(**kw)
+    try: bpy.ops.export_scene.gltf(export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, **kw); log('vertex colours: the active attribute')
+    except TypeError as e: log('vertex colour options refused:', e); bpy.ops.export_scene.gltf(**kw)
     os.makedirs(os.path.join(os.path.dirname(OUT), 'm'), exist_ok=True); shutil.copyfile(OUT, os.path.join(os.path.dirname(OUT), 'm', 'fparms.glb'))
     log('wrote %s (%d bytes), and the same file to m/' % (OUT, os.path.getsize(OUT)))
     if RENDER: render(rig, arm)

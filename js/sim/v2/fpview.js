@@ -9,6 +9,8 @@
 //   far, speed of the last), lod0.userData.uniform (which sleeves to wear).
 // The gun itself comes from js/units/v2/guns.js (buildGun with fp: true, so its sight carries the reticle); where it sits at
 // the hip and where the eye goes behind the sight are the gun's own (userData.hip, userData.eye).
+// The arms wear the Blender-built sleeve, cuff and glove of js/units/v2/fparms.js (the code-built arms show until its file is
+// in); which named hand pose each hand takes (js/sim/v2/handposes.js) is decided here, per gun, part, shield and melee weapon.
 // The flashlight is here too: ONE spot light in the world scene, the player's alone, made the first time it is switched on
 // and hidden whenever it is off.
 import * as THREE from 'three';
@@ -20,6 +22,8 @@ import { melee } from '../../units/v2/melee.js';
 import { meleeView } from './meleeview.js';
 import { save } from '../../core/save.js';
 import { kit } from '../../units/v2/humankit.js';
+import { fparms } from '../../units/v2/fparms.js';
+import { gunHands, SHIELD_HANDS } from './handposes.js';
 
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 0.02, 8);
 const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.7), flashLight = new THREE.PointLight(0xffb060, 0, 2.5, 2);
@@ -30,7 +34,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + 
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 let arms = null, rifle = null, flash = null, built = '', gunOf = null, retOf = '', verOf = -1, show = false, fast = false, torch = null;
 const casings = []; let casingN = 0;
-const S = { vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, deck: 0, tilt: 0, ads: 0, gun: '' };
+const S = { vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, fireT: -9, deck: 0, tilt: 0, ads: 0, gun: '' };
 
 function build(u, isFast) {
   const uni = (u.lod0 && u.lod0.userData.uniform) || 'fatigues', key = u.nation + '|' + uni + '|' + (isFast ? 1 : 0);
@@ -127,6 +131,7 @@ function meleeDraw(u, M, dt, player, gfx) {
   // the Tactical shield stays on the left arm through a quick strike
   const SH = u.shield, shk = SH && SH.k > 0 ? sm(SH.k) : 0;
   if (shk > 0 && shieldG) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }
+  if (shk > 0 && shieldG && arms.userData.fp) { fparms.mix(arms, -1, SHIELD_HANDS[SH.id] || 'shieldHeavy', shk); fparms.apply(arms, 0); }   // (the right hand's fingers are meleeview's)
   mv.blur(fast ? 0 : P.blur, scene);
   const k = calm || dt <= 0 ? 0 : clamp((save.settings.shake ?? 0.5) * 2, 0, 1) * 0.01745, cr = P['cam.rot'];
   if (k > 0 && (cr[0] || cr[1] || cr[2])) { const c = gfx.camera; c.rotateY(cr[1] * k); c.rotateX(cr[0] * k); c.rotateZ(cr[2] * k); c.updateMatrixWorld(); }
@@ -154,6 +159,7 @@ export const fpview = {
     if (!guns.warm) guns.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };   // a new gun file's textures go to the graphics card when it arrives, not on its first frame
     lightUp(u, gfx);
     if (!shields.warm) shields.warm = guns.warm;
+    if (!fparms.warm) fparms.warm = guns.warm;
     shieldOn = shieldView(u, dt); if (shieldOn) lights(gfx, sm(S.ads));
     const SH = u ? u.shield : null, shk = SH && SH.k > 0 ? sm(SH.k) : 0;
     // another gun in hand (1 / 2, the wheel, WEAPON), or a new part on it: the gun in view goes down, is changed, and comes up
@@ -184,6 +190,7 @@ export const fpview = {
         S.kz = Math.min(0.06, S.kz + 0.017 * kick * lerp(1, 0.6, ads)); S.kp = Math.min(0.1, S.kp + 0.02 * kick * lerp(1, 0.45, ads)); S.ky += (Math.random() - 0.5) * 0.014 * hipS; S.kr += (Math.random() - 0.5) * 0.035 * hipS;
         if (st.flash > 0) { S.flashT = 0.05; flash.rotation.z = Math.random() * 6.28; flash.scale.setScalar((0.7 + Math.random() * 0.6) * st.flash * (ud.pistol ? 0.7 : 1)); }
         if (!fast) eject();
+        S.fireT = S.t;
       }
       S.shots = sh;
     }
@@ -222,6 +229,13 @@ export const fpview = {
     if (rl) { _lh.set(rl.lx, rl.ly, rl.lz); mg.visible = !rl.mag; mg.position.set(mp.x + rl.mx, mp.y + rl.my, mp.z + rl.mz); } else { _lh.set(0, 0, 0); mg.visible = true; mg.position.copy(mp); }
     holdRifle(arms, rifle, _lh, rl ? lerp(0.85, 0.7, rl.grab) : 0.85, 1);
     if (shk > 0 && shieldG && !rl) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }   // the left hand is on the shield's handle
+    // the hands: the gun's own grip poses (the index finger lies along the frame until a shot), the magazine, the shield's handle
+    if (fparms.dress(arms)) {
+      const gh = gunHands(w.id, ud.pistol, ud.fit && ud.fit.under);
+      fparms.set(arms, 1, (u.ctl && u.ctl.fire && !rl) || S.t - S.fireT < 0.25 ? gh.fire : gh.R); fparms.set(arms, -1, gh.L);
+      if (rl) fparms.mix(arms, -1, 'magazine', 1); else if (shk > 0 && shieldG) fparms.mix(arms, -1, SHIELD_HANDS[SH.id] || 'shieldHeavy', shk);
+      fparms.apply(arms, dt);
+    }
     if (ud.lamp) ud.lamp.visible = !!u.lightOn;
     // scope shadow: the eye is off a magnifying sight's axis while the gun comes up, trails the look, kicks, breathes or steps
     if (ud.zoom > 1) scopeEye.value.set(clamp(S.lagX * 5 + S.ky * 9 + Math.sin(t * 0.85) * 0.035 + (1 - a2) * 1.3 + Math.sin(S.bob) * 0.16 * S.move + S.deck * 1.5, -1.5, 1.5),
