@@ -320,3 +320,47 @@ every number is `SHIELDS` in `js/core/arsenal.js`; CLAUDE.md, "Shields", has the
   [--preview <folder>]`, then `blender -b --python tools/mobile/build.py -- --weapons heavy_aethia heavy_extro
   tactical_aethia tactical_extro`, then `node tools/tests/shieldcheck.node.mjs` and `shieldcheck.js` in the game.
 - **Our own designs:** no maker's marks, no real insignia, nothing copied from another game.
+
+## Melee weapons (since run 5 of the Mega Build)
+
+Five melee weapons are weapon-pipeline files with a contract of their own (the game side is `js/units/v2/melee.js`; every
+number of play is `MELEE` in `js/core/arsenal.js`; CLAUDE.md, "Melee", has the whole picture).
+
+- **Files:** `assets/weapons/melee/<navyknife|machete|hatchet|karambit|butterfly>.glb`, listed under `"melee"` in
+  `assets/weapons/index.json`; small copies in `assets/weapons/m/melee/` (textures 1024 -> 512).
+- **Frame:** metres, real size. The blade toward -Z, +Y the back of the blade (the edge faces -Y), +X to the holder's
+  right when it is held point forward. **Origin: the middle of the grip.** (The hatchet: the handle lies along Z, the
+  head at the -Z end, its edge toward -Y.) No armature, no animation in the file: the game moves the parts.
+- **One-piece weapons:** meshes `<id>_lod0`, `<id>_lod1`, `<id>_lod2`, one baked material (colour, normal,
+  occlusion / roughness / metal). Every file has the empty `ap_tip` at the point.
+- **Karambit:** the empty `ap_ring` at the middle of the finger ring, **its own Z axis along the ring's axis** (the
+  weapon's X: the axis the weapon spins about), with the custom property `r` = the ring's inner radius in metres.
+  (In Blender the empty is turned a quarter turn about Blender's Z: the +Y-up export makes that a quarter turn about Y.)
+- **Butterfly Knife:** modelled OPEN. Four empties, **each standing on its pivot pin and each the parent of its own
+  meshes** (`<node>_lod0/1/2`, whose vertices are measured from that pin): `handle_safe` and `blade` on the safe pin
+  (the blade turns about it against the safe handle, the one held), `handle_bite` on the bite pin beside it on the
+  blade's tang, `latch` on its pin at the far end of the bite handle. The pins' axis is X. The game turns `blade` and
+  `handle_bite` half a turn each between closed and open (`setButterfly(group, a, b, latch)`); the two handles turn
+  opposite ways round the blade and each joint has its stop, so no part can pass through another.
+- **Budgets (as built):**
+
+| File | near | mid | far | Textures | File | Small copy (m/) |
+|---|---|---|---|---|---|---|
+| `navyknife` | 1,245 | 397 | 179 | 3 x 1024 | 97 KB | 3 x 512, 45 KB |
+| `machete` | 1,630 | 520 | 200 | 3 x 1024 | 188 KB | 3 x 512, 64 KB |
+| `hatchet` | 1,892 | 642 | 200 | 3 x 1024 | 119 KB | 3 x 512, 54 KB |
+| `karambit` | 1,622 | 582 | 220 | 3 x 1024 | 152 KB | 3 x 512, 63 KB |
+| `butterfly` (blade + two handles + latch) | 7,558 | 3,022 | 348 | 3 x 1024 | 276 KB | 3 x 512, 157 KB |
+
+  All five: 0.83 MB, and 0.38 MB for the small copies. A battle asks only for the weapons actually drawn near the camera.
+- **Script:** `tools/weapons/melee.py` (on gunkit.py): `blade()` lofts a blade from its back line and its edge line with
+  a ground bevel painted bright ('ground'), `ring()` the finger ring, `edge_grind()` grinds a straight edge onto a flat
+  plate (the hatchet's bit), its own `finish()` splits the parts, hangs each moving part on an empty at its pin and
+  keeps `ap_ring`'s turn and radius. `DIMS` at its top must match `MELEE_DIMS` in js/units/v2/melee.js (the stand-ins
+  and the pivots).
+- **Rebuild:** `blender -b --python tools/weapons/melee.py -- [navyknife] [machete] [hatchet] [karambit] [butterfly]
+  [--probe] [--preview <folder>]`, then `blender -b --python tools/mobile/build.py -- --weapons navyknife machete hatchet
+  karambit butterfly`, then `node tools/tests/meleecheck.node.mjs` and `meleecheck.js` in the game.
+- **In a hand** the game draws the Navy Knife 1.12x, the Butterfly Knife 1.25x and the Karambit 1.3x the file's size
+  (`MOUNT.scale` in melee.js); on the body and in the files they are real size.
+- **Our own designs:** no maker's marks, no logos, no real model names, nothing copied from another game.
