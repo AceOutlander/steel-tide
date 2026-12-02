@@ -197,7 +197,7 @@ function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
   const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 + (CH.dArm || 0) : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12 + (CH.dPlain || 0)) - CH.ref : 0;
   const bz = CH && CH.back ? (UI ? CH.backs[S.ukey] ?? CH.back : arm ? zb - 0.009 : zb - 0.027 + off) - CH.back : 0; // (measured: the code-built backs are nearer than zb says)
   const W = d.wrap, w = W ? (UI ? W[S.ukey] : W[S.ukey] || W.code) : null, T = A.s['acc.' + key]; // (the '_opt' part: straps round a limb, scaled about its axis)
-  const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12), yaw]));
+  const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12) + (I.dz || 0), yaw]));
   for (const pl of PL) for (const part of ['shell', 'opt']) {
     const P = lod[part]; if (!P || (part === 'opt' && I && I.optPlain && PL === I.vest)) continue; const base = T.p.length / 3, col = P.col[S.nation] || P.col[''], strap = part === 'opt' && !!W;
     const ca = pl ? Math.cos(pl[2]) : 1, sa = pl ? Math.sin(pl[2]) : 0, AM = part === 'opt' && d.optAnchor ? anchorMat(S, d.optAnchor) : null;

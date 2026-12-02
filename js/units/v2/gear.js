@@ -95,8 +95,8 @@ export const GEAR_ITEMS = {
   'acc.magpouches': { file: 'acc_magpouches', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.09, 0.3], [0, 0], [0.09, -0.3]], drysuit: [[-0.09, -0.136, 0.3], [0, -0.148, 0], [0.09, -0.136, -0.3]], optPlain: true } },
   // (chest.x: the item sits this far off the middle of the chest, where a code-built torso has curved back; with y0 and
   // y1 above the item all of it moves together)
-  'acc.radio': { file: 'acc_radio', kind: 'acc', nations: ['extro'], chest: { ref: 0.172, drysuit: 0.143, heavy: 0.167, x: 0.1, y0: 1.7, y1: 1.8 } },
-  'acc.grenades': { file: 'acc_grenades', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.11, 0.4], [0.11, -0.4]], drysuit: [[-0.11, -0.124, 0.4], [0.11, -0.124, -0.4]], optPlain: true } },
+  'acc.radio': { file: 'acc_radio', kind: 'acc', nations: ['extro'], chest: { ref: 0.172, drysuit: 0.143, heavy: 0.167, x: 0.1, dPlain: -0.016, y0: 1.7, y1: 1.8 } }, // (dPlain: it stood 16 to 24 mm off plain cloth: the combination check)
+  'acc.grenades': { file: 'acc_grenades', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.11, 0.4], [0.11, -0.4]], dz: 0.02, drysuit: [[-0.11, -0.124, 0.4], [0.11, -0.124, -0.4]], optPlain: true } }, // (dz: the `plain` places moved this far back: they stood 25 mm off the cloth)
   // chest.back: a pack: what is behind the body was modelled for a back `back` metres behind the axis (`backs`: where each
   // Blender-built uniform's back really is, the plate carrier's included)
   // and moves with each uniform's back, fading out between by0 and by1; the straps' ends on the chest move with the chest
@@ -121,7 +121,7 @@ export const GEAR_ITEMS = {
   'acc.dogtags': { file: 'acc_dogtags', kind: 'acc', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, dArm: -0.032, dPlain: -0.045, y0: 1.445, y1: 1.5 } },
   // glow: the item's own colours light it (the light sticks; the rest of it is near black). optAnchor: its '_opt' part
   // (the strobe, modelled standing on the origin) goes on that anchor of the helmet worn (human.js addAcc)
-  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.5, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, y0: 1.6, y1: 1.7 } },
+  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.3, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, y0: 1.6, y1: 1.7 } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 // An accessory that is drawn with other accessories' files (it has none of its own): human.js fetches and draws these.
