@@ -258,9 +258,12 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (`guns.need()`: the player is a marine, the Armory shows a marine or the Gunsmith, or a marine is drawn near the
   camera after the player has deployed), the stand-in is drawn meanwhile, and `guns.onLoad` tells the holders (first
   person, every armed figure, the Gunsmith's bench) to rebuild once. Phones and Fast Graphics take the copies in `assets/weapons/m/`
-  (`tools/mobile/build.py -- --weapons`). A sight variant is drawn from the file its entry names (Holo A: `holo`,
-  Reflex A: `reflex`, Red Dot B: `cobra`); the other seven are code-built STAND-IN housings (`ATTB`, each with a window)
-  until their Blender models are made. A magnifying sight's lens is drawn first and masks the gun behind it. First
+  (`tools/mobile/build.py -- --weapons`). Every sight has a model file of its own id (`att/reddot_a.glb` ... `reflex_c.glb`,
+  `acog`, `scope3`; a pistol's three are miniatures, `p_reflex_a`, `p_reflex_c`, `p_reddot_b`), all built by
+  `tools/weapons/sights.py`; the code-built housings (`ATTB`) are only the fallback when a file is missing. A file's
+  `glass*` meshes are drawn with `sightGlass` (see-through, tinted, a coating that shifts blue to amber; no reflection
+  on phones or Fast Graphics). `scopeEye` is the scope shadow: `fpview.js` sets how far the eye is off a magnifying
+  sight's axis, and its zoom eases in and out (`js/sim/player.js`). `?assets=m` forces the phone files. A magnifying sight's lens is drawn first and masks the gun behind it. First
   person: `js/sim/v2/fpview.js` (it also owns the ONE flashlight spot light, the player's, hidden when off). Third
   person: `opts.gun` / `setFigureGun` in `js/units/v2/human.js`.
 - **Reticles** are ONE shader on the sight's plane, no textures (`RF` in guns.js; `uKind` = the shape's place in

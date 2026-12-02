@@ -1,5 +1,27 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.14.0 (every sight rebuilt as a real model, with glass)
+
+- **The riflescope** (3x Telescopic) is a new model: a long tube with a large objective bell, two bolted ring
+  mounts on a rail base, numbered elevation and windage turrets, a side knob, a numbered magnification ring, and
+  glass at both ends.
+- **Aiming through a scope:** the eyepiece's rubber edge frames the picture inside a dark ring, a dark crescent
+  closes in when your eye is off-centre (the gun coming up, turning fast, recoil, steps), and the zoom now eases in
+  and out. This goes for the ACOG too.
+- **Pistol red dots:** the empty triangular frame is gone. A pistol's Reflex A, Reflex C and Red Dot B are three
+  miniature sights of their own, flush on the slide on a mounting plate, each with a hood, a real glass lens, an
+  emitter window, adjustment screws, a battery cap and a brightness button. You look through the glass.
+- **All ten rifle sights and the ACOG** are new model files with real tinted glass and the details of their shapes
+  (hoods, side battery boxes, brightness buttons, turrets, corner screws, risers, rail clamps). The simple stand-in
+  shapes from 0.13.0 are no longer seen. Red Dot B and Reflex A now match their descriptions.
+- **Glass:** a slight tint and a thin coating that shifts from blue to amber with the angle. Phones and Fast
+  Graphics leave out the sky's reflection.
+- Phones take smaller copies of every sight (31 to 172 KB each).
+- **Known rough edges:** with the eye dead centre the eyepiece hides the scope's body and magnification ring (they
+  show at the hip and while the gun comes up); the scope's lens looks dark from the hip; the scope file is a little
+  over the size set for a sight (7,526 triangles, 327 KB); black etched lines are still hard to see on dark water.
+- Checks: gunfiles 200 (was 146); guncheck 105 on the full files and on the phone files.
+
 ## Beta 0.13.0 (sight types with letter variants, a sight picker, and reticles that carry your colour)
 
 - **Sight types.** The non-magnifying sights are now three types with letter variants: **Red Dot A, B, C**, **Holo
