@@ -1,5 +1,18 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.14.1 (accessories rebuilt: the Flare Gun and the Dive Knife)
+
+The first two of the accessories being rebuilt as real models (fifteen more to come, in later versions).
+
+- **Flare Gun:** the black box with an orange block is gone. It is now an orange break-action signal pistol (short
+  wide barrel, hinge, exposed hammer, chequered grip, lanyard ring) in an open-top nylon holster with a retention
+  strap, on the left hip. The holster's webbing takes each nation's colours.
+- **Dive Knife:** a diver's knife with a yellow ridged handle in a hard sheath, strapped to the lower left leg with
+  two ribbed rubber straps. It moved from the hip to the leg (the Armory still lists it under "Belt and hip").
+- Both are fetched the first time someone wears them, with smaller copies for phones.
+- **Known rough edges:** with the arms hanging, the forearm can touch the Flare Gun's holster; on the heavy suit
+  the Dive Knife's sheath stands about 2 cm off the shin armour at the bottom.
+
 ## Beta 0.14.0 (every sight rebuilt as a real model, with glass)
 
 - **The riflescope** (3x Telescopic) is a new model: a long tube with a large objective bell, two bolted ring
