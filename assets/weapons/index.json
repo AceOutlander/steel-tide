@@ -1,1 +1,1 @@
-{ "guns": ["m4a1", "aug", "usp45", "glock17"], "att": ["holo", "acog", "scope3", "cobra", "reflex", "vgrip", "agrip", "laser", "light", "fhider", "supp", "brake", "p_laser", "p_light", "p_supp", "p_brake"] }
+{ "guns": ["m4a1", "aug", "usp45", "glock17"], "shields": ["heavy_aethia", "heavy_extro", "tactical_aethia", "tactical_extro"], "att": ["holo", "acog", "scope3", "cobra", "reflex", "vgrip", "agrip", "laser", "light", "fhider", "supp", "brake", "p_laser", "p_light", "p_supp", "p_brake"] }

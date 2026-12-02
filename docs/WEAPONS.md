@@ -295,3 +295,28 @@ Options after `--`: `--probe` (geometry and unbaked materials only: two quick pi
   game: the hands from outside the first-person scene, the sights from the eye, a figure aiming it.
 - **Edge wear comes from real edges:** a part without a bevel (`bevel=0`) gets hard edges and little wear; give
   visible parts a bevel of 0.5 to 3 mm. Thin overlapping parts must not rely on the wear mask.
+
+## The shields (since run 4 of the Mega Build)
+
+The two shields are weapon-pipeline files too, with a contract of their own (the game side is `js/units/v2/shields.js`;
+every number is `SHIELDS` in `js/core/arsenal.js`; CLAUDE.md, "Shields", has the whole picture).
+
+- **Files:** `assets/weapons/shield/<heavy|tactical>_<aethia|extro>.glb`, listed under `"shields"` in
+  `assets/weapons/index.json`; small copies in `assets/weapons/m/shield/` (textures 1024 -> 512).
+- **Frame:** metres, +Y up, +X to the holder's right, the face that takes the fire toward -Z. Origin: the middle of the
+  bottom edge, in the middle of the slab's thickness.
+- **Meshes:** `shield_lod0`, `shield_lod1`, `shield_lod2` (one baked material: colour, normal, occlusion / roughness /
+  metal) and `glass` (the viewport pane, with thickness; its UVs run 0..1 across the window, V up: the game draws the
+  cracks with them and gives the pane its own material).
+- **Budgets (as built):** Heavy about 20,900 / 3,210 / 700 triangles, Tactical about 13,000 / 3,164 / 520; one 1024 px set each;
+  335 to 405 KB a file (185 to 235 KB for phones).
+- **Script:** `tools/weapons/shields.py` (on gunkit.py): `plate()` cuts every part of a slab from the same bowed
+  surface (the slab, its edge trim, bands, the back liner), `viewport()` the opening, bezel and pane, `painted()` the
+  paint with the nation's emblem painted by the shader (Aethia's roundel, Extro's chevrons: the game's own), `letters()`
+  the nation's name in raised letters built from the script's own strokes, no font (dropped from the mid and far
+  levels). One file a nation, because the name is
+  geometry. `DIMS` at its top must match the config.
+- **Rebuild:** `blender -b --python tools/weapons/shields.py -- [heavy] [tactical] [aethia] [extro] [--probe]
+  [--preview <folder>]`, then `blender -b --python tools/mobile/build.py -- --weapons heavy_aethia heavy_extro
+  tactical_aethia tactical_extro`, then `node tools/tests/shieldcheck.node.mjs` and `shieldcheck.js` in the game.
+- **Our own designs:** no maker's marks, no real insignia, nothing copied from another game.

@@ -25,7 +25,8 @@ import { touch } from './touch.js';
 import { gunsmith, gs } from './gunsmith.js';
 import { loadout } from '../core/loadout.js';
 import { buildGun, guns } from '../units/v2/guns.js';
-import { GUN, ATT, gunStats, noneName, CLASS_NAMES, SLOT_NAMES } from '../core/arsenal.js';
+import { GUN, ATT, SHIELD, shieldsFor, gunStats, noneName, CLASS_NAMES, SLOT_NAMES } from '../core/arsenal.js';
+import { buildShield, shields } from '../units/v2/shields.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -128,7 +129,7 @@ const SCREENS = {
       <div><h3>Submarines</h3><p><b>R / F</b> (or Space / Ctrl) rise and dive · <b>P</b> periscope (works at periscope depth, about 13 m) · <b>Q</b> active sonar ping: shows contacts but gives your position away.</p><p>Attack sub: <b>Left click</b> fires a torpedo along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or press <b>E</b>.</p>
         <h3>Planes</h3><p>On the catapult hold <b>Shift</b> to full throttle to launch. <b>W</b> nose down · <b>S</b> nose up · <b>A / D</b> bank and turn (let go and the wings level) · <b>Q / E</b> rudder for small corrections · <b>Shift / Ctrl</b> throttle, and on the fighter keep holding Shift past 100% for afterburner. The <b>mouse</b> only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going. <b>G</b> gear · <b>X</b> flares and chaff.</p><p>Hard turns bleed speed. Below stall speed the nose drops. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>C</b> cloak (time limited). The yellow ring shows where bombs will fall.</p></div>
       <div><h3>Helicopters</h3><p><b>W / S</b> collective (up and down) · <b>mouse</b> tilts (pitch and roll) · <b>A / D</b> turn · <b>Space</b> levels out · <b>X</b> flares.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p>
-        <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>You carry a main gun and a sidearm: <b>1 / 2</b> or the <b>wheel</b> changes between them. Hold the <b>right button</b> to aim through the sight (steadier than firing from the hip). <b>F</b> switches a fitted flashlight on and off. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
+        <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>You carry a main gun and a sidearm: <b>1 / 2</b> or the <b>wheel</b> changes between them. Hold the <b>right button</b> to aim through the sight (steadier than firing from the hip). <b>F</b> switches a fitted flashlight on and off. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p><b>Shields</b> are bought and chosen in the Armory (Loadout, the shield slot). <b>G</b> raises the one you carry and puts it away; it rides on your back meanwhile. The <b>Heavy Ballistic Shield</b> covers you from head to toe from the front, but behind it you cannot fire, sprint, jump or crouch, and it takes 3.5 s to raise and 3.5 s to put away. The <b>Tactical Shield</b> covers you from the waist up (crouch to get nearly all of you behind it) and you fight on with the pistol: from the hip beside its edge, or hold the <b>right button</b> to aim over its top corner, which opens your head to fire. A shield stops bullets from the front only: explosions still hurt and knock you back, and your sides and back are open. Computer-controlled marines carry shields too, so go round them.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: drop flares (<b>X</b>), turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier (gear down, onto the strip from astern); the deck crew rearm, refuel and repair in 20 to 40 s, then taxi to the catapult. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> the four tubes reload from 12 torpedoes carried aboard; when those are gone, dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p></div>
     </div><div class="actions"><button class="btn" data-go="pay">Pay: how Credits are earned</button><button class="btn primary" data-back>Back</button></div></div></div>`),
@@ -256,7 +257,7 @@ const howtoTouch = () => `<div class="screen center"><div class="panel"><h2>How 
       <div><h3>Submarines</h3><p>Steer like a ship. Hold <b>DIVE</b> or <b>SURFACE</b> to change depth · <b>SCOPE</b> raises the periscope (works at periscope depth, about 13 m) · <b>PING</b> is the active sonar: it shows contacts but gives your position away.</p><p>Attack sub: <b>TORPEDO</b> fires along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or tap <b>DOCK</b>.</p>
         <h3>Planes</h3><p>On the catapult push the <b>throttle slider</b> (right edge) to the top to launch. The joystick flies the plane: <b>up</b> nose down · <b>down</b> nose up · <b>left / right</b> bank and turn (let go and the wings level). On the fighter, leave the slider in the <b>AB</b> zone at the top for afterburner. Dragging on the right only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going.</p><p><b>GEAR</b> · <b>FLARES</b> · <b>LOCK</b> takes the next guided missile: hold the target near the nose until it says LOCKED, then FIRE. Hard turns bleed speed. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>CLOAK</b> (time limited). The yellow ring shows where bombs will fall.</p>
         <h3>Helicopters</h3><p>The <b>collective slider</b> (right edge): above the middle climbs, below descends, the middle holds your height. The joystick tilts the helicopter and it levels out when you let go. Drag on the right to turn the nose. <b>FLARES</b> · <b>WEAPON</b>.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p></div>
-      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>You carry a main gun and a sidearm: <b>WEAPON</b> changes between them. <b>AIM</b> brings the sight up (steadier than firing from the hip). <b>LIGHT</b> shows when a flashlight is fitted. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
+      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>You carry a main gun and a sidearm: <b>WEAPON</b> changes between them. <b>AIM</b> brings the sight up (steadier than firing from the hip). <b>LIGHT</b> shows when a flashlight is fitted. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p><b>Shields</b> are bought and chosen in the Armory (Loadout, the shield slot). The <b>SHIELD</b> button shows when you carry one: tap it to raise the shield, tap again to put it away. The <b>Heavy Ballistic Shield</b> covers you from head to toe from the front, but behind it you cannot fire, sprint, jump or crouch, and it takes 3.5 s to raise and 3.5 s to put away. The <b>Tactical Shield</b> covers you from the waist up (<b>CROUCH</b> to get nearly all of you behind it) and you fight on with the pistol: from the hip beside its edge, or tap <b>AIM</b> to aim over its top corner, which opens your head to fire. A shield stops bullets from the front only: explosions still hurt and knock you back, and your sides and back are open. Computer-controlled marines carry shields too, so go round them.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: tap <b>FLARES</b>, turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier; the deck crew rearm, refuel and repair in 20 to 40 s, then tap <b>TAXI</b>. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p>
         <h3>Options</h3><p>Settings has touch sensitivity, gyro aiming (tilt the phone to fine-tune your aim), aim assist and vibration. A keyboard and mouse work at the same time as the touch controls.</p></div>
@@ -285,7 +286,7 @@ function xpAnimStart() {
 // ---- Hangar ----
 const hg = { tab: 'paint', sel: '', unit: 'fighter', nation: 'aethia', confirm: '', msg: '', spin: 0.6, zoom: 1, drag: false, ntext: '' }; // ntext: the unit name being typed
 // ---- Armory: the tab, the Loadout slot and the outfit kind in view (the nation, the turntable and the purchase messages are the Hangar's) ----
-const am = { tab: 'loadout', slot: 'main', kind: 'helmet' };
+const am = { tab: 'loadout', slot: 'main', kind: 'helmet', shield: undefined };   // shield: the one being looked at in the shield slot (undefined = the one carried)
 const shop = () => cur === 'hangar' || cur === 'armory';
 // the tab in view as the shared parts read it: an item kind ('paint' ... 'accessory'), 'names', 'guns' or 'loadout'
 const tabNow = () => (cur === 'armory' ? (am.tab === 'outfits' ? am.kind : am.tab) : hg.tab);
@@ -298,11 +299,40 @@ const LOADOUT_SLOTS = [
   { k: 'main', name: 'Primary', gun: true },
   { k: 'side', name: 'Pistol', gun: true },
   { k: 'melee', name: 'Melee', text: 'A close-quarters weapon for when the magazine is empty.' },
-  { k: 'shield', name: 'Shield', text: 'A ballistic shield, carried on the back and raised in front of the marine.' },
+  { k: 'shield', name: 'Shield', shield: true },
   { k: 'nvg', name: 'Gear: night vision', text: 'Night-vision goggles for dark compartments and night battles.' },
   { k: 'chute', name: 'Gear: parachute', text: 'A parachute, for leaving an aircraft in the air.' },
 ];
 const NOT_YET = 'Not available yet';
+// The shield slot: none, or one of the two shields (js/core/arsenal.js SHIELDS), per nation. Bought with Credits, here.
+const shieldStats = (s) => `<div class="stat"><span>Covers</span><span>${esc(s.cover)}</span></div><div class="stat"><span>Raise · put away</span><span>${s.up.toFixed(1)} s · ${s.down.toFixed(1)} s</span></div>
+      <div class="stat"><span>Walking speed</span><span>${Math.round(s.walk * 100)}% of normal</span></div><div class="stat"><span>Weapon behind it</span><span>${s.fire ? 'Pistol only' : 'None: no firing'}</span></div>
+      <div class="stat"><span>Sprint · jump · crouch</span><span>${s.sprint ? 'Yes' : 'No'} · ${s.jump ? 'yes' : 'no'} · ${s.canCrouch ? 'yes' : 'no'}</span></div>`;
+function shieldList() {
+  const carried = loadout.set(hg.nation).shield || '', pick = am.shield ?? carried;
+  const row = (id, name, small, st, tier) => `<button class="hitem${pick === id ? ' on' : ''}" data-ashield="${id}" style="--tier:${tier}"><b>${esc(name)}</b><small>${esc(small)}</small><span class="st">${st}</span></button>`;
+  return '<h4 class="gshead">Shield slot</h4>' + row('', 'No shield', 'Both hands for the guns', carried ? '' : 'CARRIED', '#9aa7b0')
+    + shieldsFor().map((s) => row(s.id, s.name, s.fire ? 'Pistol only behind it' : 'Full cover, no firing', carried === s.id ? 'CARRIED' : loadout.ownsShield(s.id) ? 'OWNED' : '<i class="lock"></i>' + fmtCredits(s.price), loadout.ownsShield(s.id) ? '#7fd08a' : '#ffcf4a')).join('');
+}
+function shieldInfo(box) {
+  const N = NATIONS[hg.nation], carried = loadout.set(hg.nation).shield || '', pick = am.shield ?? carried, s = SHIELD[pick];
+  const note = `<p class="hnote">${turnNote()}. Loadouts are saved for ${N.name}.</p>`, wallet = `<div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>`;
+  if (!s) {
+    box.innerHTML = `<h2>No shield</h2><div class="cls" style="color:${N.color}">Shield slot · ${N.name}</div><p>Carry no shield: both hands stay on the guns, and nothing slows you down.</p>
+      <div class="stat"><span>Status</span><span>${carried ? 'Not chosen' : 'Carried'}</span></div><p class="hmsg">${esc(hg.msg)}</p>
+      <div class="hact">${carried ? '<button class="btn primary" data-shact="none">Carry no shield</button>' : ''}</div>${note}`;
+    return;
+  }
+  const own = loadout.ownsShield(s.id), on = carried === s.id, short = Math.max(0, s.price - econ.credits);
+  const act = on ? '<button class="btn" data-shact="none">Put it back in the locker</button>' : own ? '<button class="btn primary" data-shact="carry">Carry this shield</button>'
+    : short > 0 ? `<p class="need">Need ${fmtCredits(short)} more</p><button class="btn" data-store>${store.enabled ? 'Get Credits' : 'Get Credits (store coming soon)'}</button>`
+      : `<button class="btn primary" data-shact="buy">${hg.confirm === 'shield:' + s.id ? `Confirm: pay ${fmtCredits(s.price)}` : `Buy for ${fmtCredits(s.price)}`}</button>`;
+  box.innerHTML = `<h2>${esc(s.name)}</h2><div class="cls" style="color:${N.color}">Shield · ${N.name}</div><p>${esc(s.desc)}</p>
+      ${s.good.map((t) => `<p class="gspm good">${esc(t)}</p>`).join('')}${s.cost.map((t) => `<p class="gspm cost">${esc(t)}</p>`).join('')}
+      ${shieldStats(s)}<div class="stat"><span>Price</span><span>${fmtCredits(s.price)}</span></div><div class="stat"><span>Status</span><span>${on ? 'Carried' : own ? 'Owned' : 'Preview only'}</span></div>${wallet}
+      <p class="hmsg">${esc(hg.msg) || (own ? (on ? `In battle: ${input.mode === 'touch' ? 'the SHIELD button' : 'G'} raises it and puts it away.` : '') : 'You are looking at it. It is bought with Credits earned in battle and kept for good, for both nations.')}</p>
+      <div class="hact">${act}</div>${note}`;
+}
 const turnNote = () => (input.mode === 'touch' ? 'Drag to turn, pinch to zoom' : 'Drag to turn, wheel to zoom');
 const fitWords = (id, fit) => loadout.slots(id).filter((s) => fit[s]).map((s) => ATT[fit[s]].name).join(', ') || 'No attachments';
 function loadoutList() {
@@ -310,6 +340,7 @@ function loadoutList() {
   return '<p class="hnote" style="margin:0 0 .2em">What your marine carries into battle. Pick a slot to look at it.</p>' + LOADOUT_SLOTS.map((L) => {
     const on = am.slot === L.k ? ' on' : '';
     if (L.gun) { const g = s[L.k]; return `<button class="hitem${on}" data-aslot="${L.k}" style="--tier:${N.color}"><b>${esc(GUN[g.id].name)}</b><small>${L.name} · ${esc(fitWords(g.id, g.fit))}</small><span class="st">CARRIED</span></button>`; }
+    if (L.shield) { const sh = SHIELD[s.shield]; return `<button class="hitem${on}" data-aslot="shield" style="--tier:${sh ? N.color : '#9aa7b0'}"><b>${sh ? esc(sh.name) : 'No shield'}</b><small>Shield${sh ? ' · ' + (sh.fire ? 'pistol only behind it' : 'no firing behind it') : ' · none carried'}</small><span class="st">${sh ? 'CARRIED' : ''}</span></button>${am.slot === 'shield' ? shieldList() : ''}`; }
     return `<button class="hitem na${on}" data-aslot="${L.k}" style="--tier:#9aa7b0"><b>${L.name}</b><small>${NOT_YET}</small></button>`;
   }).join('');
 }
@@ -324,6 +355,7 @@ function loadoutInfo() {
       <p class="hmsg">${esc(hg.msg)}</p><div class="hact"><button class="btn primary" data-agun="${L.k}">Open in the Gunsmith</button></div>${note}`;
     return;
   }
+  if (L.shield) return shieldInfo(box);
   box.innerHTML = `<h2>${L.name}</h2><div class="cls" style="color:#9aa7b0">${NOT_YET}</div><p>${L.text}</p><p>This slot is not built yet, so there is nothing to put in it for now. Nothing here can be bought.</p><p class="hmsg"></p>${note}`;
 }
 // ---- the Armory's room: a weapons locker drawn behind the bench and the marine. A few hundred boxes in ONE instanced mesh,
@@ -380,9 +412,9 @@ function armoryRoom() {
 function armoryLook(on, bench) {
   const sc = show.scene; if (!sc) return;
   if (on && !show.room) { show.room = armoryRoom(); sc.add(show.room); }
-  if (show.room) { show.room.visible = on; show.room.userData.bench.visible = on && bench; show.room.userData.lamp.intensity = on ? (bench ? 60 : 150) : 0; }
+  if (show.room) { show.room.visible = on; show.room.userData.bench.visible = on && bench; show.room.userData.lamp.intensity = on ? (bench ? 60 : show.unit === 'shield' ? 85 : 150) : 0; }
   show.floor.visible = !on; show.ring.visible = !on || !bench;
-  if (on && !bench) { show.ring.scale.setScalar(0.62); show.dist = 5.2; show.h = 1.7; show.look = 0.95; }   // the marine stands nearer than a unit in the Hangar: the room is small
+  if (on && !bench) { show.ring.scale.setScalar(0.62); show.dist = 5.2; show.h = 1.7; show.look = 0.95; if (show.unit === 'shield') { show.dist = 4.1; show.h = 1.45; show.look = 1.0; } }   // the marine stands nearer than a unit in the Hangar: the room is small
   sc.background.set(on ? 0x0c0b0a : 0x0b1c2b); sc.fog.color.copy(sc.background); sc.fog.near = on ? 30 : 400; sc.fog.far = on ? 90 : 1800;
   show.sun.intensity = on ? 1.1 : 3.2; show.sun.color.set(on ? 0xffdcb8 : 0xfff2e0); show.hemi.intensity = on ? 0.45 : 0.9;
   if (on) sc.environmentIntensity = bench ? 0.9 : 0.3;
@@ -396,7 +428,8 @@ function hangarPreview() {
   const tab = tabNow(), bench = (gun) => { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'gun', gun }); if (was !== 'gun' && show.pivot) show.pivot.rotation.y = 0; };
   if (tab === 'guns') return bench(gunsmith.preview(hg.nation));
   // the Loadout: the gun in the slot as it is fitted, or the marine as dressed for a slot that holds nothing yet
-  if (tab === 'loadout') { const L = LOADOUT_SLOTS.find((x) => x.k === am.slot), s = loadout.carry(hg.nation); if (L && L.gun) return bench({ id: s[L.k].id, fit: s[L.k].fit }); showroomSet({ nation: hg.nation, unit: 'marine', outfit: cosmetics.outfit(hg.nation) }); return; }
+  if (tab === 'loadout') { const L = LOADOUT_SLOTS.find((x) => x.k === am.slot), s = loadout.carry(hg.nation); if (L && L.gun) return bench({ id: s[L.k].id, fit: s[L.k].fit });
+    /* the shield on show, turning */ if (L && L.shield && SHIELD[am.shield ?? s.shield]) { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'shield', shield: am.shield ?? s.shield }); if (was !== 'shield' && show.pivot) show.pivot.rotation.y = Math.PI + 0.15; return; }   /* (its face to the viewer first) */showroomSet({ nation: hg.nation, unit: 'marine', outfit: cosmetics.outfit(hg.nation) }); return; }
   if (tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
   const it = ITEM[hg.sel]; if (!it) return;
   if (it.kind === 'paint') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.fits(it.id, hg.unit) ? it.key : cosmetics.paintFor(hg.nation, hg.unit) });
@@ -476,12 +509,14 @@ function showroomSet(custom = null) {
     show.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 4000); show.pivot = new THREE.Group(); show.scene.add(show.pivot);
   }
   const emblem_ = custom && custom.emblem !== undefined ? custom.emblem : cosmetics.emblemFor(nation_);
-  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') + (custom.gun ? ':' + guns.version : '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) : '');
+  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') + (custom.gun ? ':' + guns.version : '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) + loadout.carry(nation_).shield + shields.version : '') + (unit_ === 'shield' ? ':' + custom.shield + ':' + shields.version : '');
+  if (unit_ === 'shield' || (unit_ === 'marine' && loadout.carry(nation_).shield)) shields.need();   // and a shield's
   if (unit_ === 'marine' || unit_ === 'gun') guns.need();   // the Hangar's marine and the Gunsmith's bench: gun model files are wanted from here on
   show.unit = unit_; show.custom = custom; show.paint = custom ? custom.paint || '' : cosmetics.paintFor(nation_, unit_);
   if (!show.cache[key]) {
     const nation = nation_, unit = unit_; // the build below uses these names
-    let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
+    let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main, shield: loadout.carry(nation).shield || undefined }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
+    else if (unit === 'shield') { g = new THREE.Group(); const m = buildShield(custom.shield, nation, { lod: 0 }), h = m.userData.cfg.h; g.add(m); g.userData.size = Math.max(1.5, h * 1.25); g.userData.lift = h > 1.5 ? 0.02 : 0.5; g.userData.shield = true; }   // a shield on show in the Armory: standing, turning
     else if (unit === 'gun') { // a gun on the Gunsmith's bench: held at chest height, turned side on, its middle over the pivot
       g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0 }), ud = m.userData, turn = new THREE.Group();
       if (ud.beam) { ud.beam.visible = false; if (ud.beam.userData.dot) ud.beam.userData.dot.visible = false; }   // on the bench the laser unit shows; its beam and dot are not drawn
@@ -505,7 +540,8 @@ export const menus = {
   showroomActive: false,
   init(a) {
     app = a; root = el('screens');
-    guns.onLoad(() => { if (show.model && show.model.userData.gun && show.custom) showroomSet(show.custom); });   // a gun's model file arrived: the bench takes it
+    guns.onLoad(() => { if (show.model && show.model.userData.gun && show.custom) showroomSet(show.custom); });
+    shields.onLoad(() => { if (show.model && show.custom && (show.unit === 'shield' || show.unit === 'marine') && this.showroomActive) showroomSet(show.custom); });   // a shield's model file arrived   // a gun's model file arrived: the bench takes it
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
     store.onChange = () => { if (cur === 'title' || cur === 'units' || (shop() && !typing()) || cur === 'ranks') this.refresh(); };
     // Enter in a name box presses its button; typing a different unit name takes back a "Confirm"
@@ -629,6 +665,18 @@ export const menus = {
     if (d.atab) { am.tab = d.atab; hg.confirm = ''; hg.msg = ''; gunsmith.reset(); return this.refresh(); }
     if (d.akind) { am.kind = d.akind; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.aslot) { am.slot = d.aslot; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
+    if (d.ashield !== undefined) { am.shield = d.ashield; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
+    if (d.shact) {   // the shield slot: buy (two presses), carry, or carry none
+      const id = am.shield ?? loadout.set(hg.nation).shield, say = (r, ok) => { hg.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
+      if (d.shact === 'none') say(loadout.setShield(hg.nation, ''), 'No shield carried.');
+      else if (d.shact === 'carry') say(loadout.setShield(hg.nation, id), 'This is the shield your marine carries now.');
+      else if (d.shact === 'buy') {
+        if (store.signedIn) hg.msg = 'Shields cannot be bought with an account yet.';
+        else if (hg.confirm !== 'shield:' + id) { hg.confirm = 'shield:' + id; hangarInfo(); return; }
+        else { hg.confirm = ''; const r = loadout.buyShield(id); say(r, 'Bought and carried. It is yours for good.'); if (r.ok) loadout.setShield(hg.nation, id); }
+      }
+      return this.refresh();
+    }
     if (d.agun) { am.tab = 'guns'; gs.page = d.agun; gs.gun = ''; gs.rpick = ''; gunsmith.reset(); return this.refresh(); }
     if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; hg.confirm = ''; gs.gun = ''; gs.rpick = ''; gunsmith.reset(); return this.refresh(); }
     if (d.item) { hg.sel = d.item; hg.confirm = ''; hg.msg = ''; return this.refresh(); }

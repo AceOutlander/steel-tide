@@ -243,6 +243,95 @@ export const RETICLES = [
 ];
 export const DEFAULT_RETICLE = 'red';
 
+// ---- SHIELDS ------------------------------------------------------------------------------------------------------------------------
+// Two shields, both nations (each nation's colours, emblem and name are on the model). Bought with Credits in the Armory
+// (Loadout, the shield slot) and carried in that slot; raised and lowered in battle with G / the SHIELD button.
+// OWNER'S: the two prices; the Heavy's 3.5 s both ways; the Heavy raised = no firing, no sprint, no jump, no crouch; the
+// Tactical = pistol only, no sprint, crouch allowed, about 0.3 s between hip fire and aiming; bullets from the front are
+// stopped, explosions still hurt and knock back. EVERYTHING ELSE below is a PLACEHOLDER (P): sizes, speeds, cover, spread.
+// Lengths are metres in the marine's own frame: x to his right, y up from his feet, `fwd` in front of him.
+//   w, h, t, bow, win, gripL, gripR: the model's own measures, THE SAME NUMBERS AS `DIMS` in tools/weapons/shields.py:
+//                 width, height, thickness, the radius it is bowed to, the viewport (its middle's height above the bottom
+//                 edge, its width and height) and where the hands hold it, [x, y, z] from the middle of the bottom edge
+//                 (z toward the holder)
+//   fwd ......... how far in front of the marine the slab is held
+//   stand / crouch: where the slab's bottom edge is in that stance (its top is bottom + h)
+//   aim ......... the Tactical while aiming: the slab moves `x` to the weak side, drops `drop` and cants `roll` radians, so
+//                 the head and the pistol come over its top strong-side corner (the head is then open to fire)
+//   up / down ... seconds to raise it and to put it away (no cover and no firing while either runs)
+//   walk ........ walking speed while it is raised or being moved (x the normal walk)
+//   hip / aimSpread: the pistol's scatter behind the Tactical (x the gun's own hip and aimed figures)
+//   aimTime ..... seconds between hip fire and aiming behind the Tactical;  aimWalk: walking speed while aiming (x walk)
+//   stops ....... a round whose damage at the muzzle is at most this is stopped (every marine's gun today; a heavier
+//                 round, such as an aircraft cannon's or a ship's gun, goes through)
+//   through ..... share of a stopped round's damage that still reaches the marine
+//   blast ....... share of an explosion's damage that reaches the marine behind a raised shield
+//   knock ....... metres a second an explosion at point-blank shoves a marine with a raised shield (falls off with distance)
+//   glass ....... the Tactical's window: hits on it that bring each stage of cracking (it never lets a round through)
+//   marks ....... how many impact marks are kept on the face (the oldest are painted over)
+export const SHIELDS = [
+  { id: 'heavy', name: 'Heavy Ballistic Shield', price: 8999, ready: true,
+    desc: 'A full-height slab of ballistic steel with a narrow armoured viewport. Nothing a marine carries gets through it from the front, and nothing can be fired from behind it.',
+    cover: 'Head to toe, from the front',
+    good: ['Covers you from head to toe from the front', 'Stops every rifle and pistol round'],
+    cost: ['No firing at all while it is raised', 'Slow walk: no sprint, no jump, no crouch', '3.5 s to raise and 3.5 s to put away, with no cover meanwhile', 'Explosions still hurt and knock you back', 'Open from the sides and from behind'],
+    w: 0.88, h: 1.86, t: 0.024, bow: 1.5, win: { y: 1.66, w: 0.30, h: 0.075 }, gripL: [-0.2, 1.25, 0.095], gripR: [0.2, 1.05, 0.095],
+    fwd: 0.44, stand: 0.02, crouch: 0.02, aim: null,
+    up: 3.5, down: 3.5, fire: false, pistolOnly: false, sprint: false, jump: false, canCrouch: false,
+    walk: 0.5, hip: 1, aimSpread: 1, aimTime: 0, aimWalk: 1, stops: 60, through: 0, blast: 1, knock: 6, glass: null, marks: 28,
+    placeholder: ['w', 'h', 'fwd', 'stand', 'walk', 'stops', 'through', 'blast', 'knock', 'marks'] },
+  { id: 'tactical', name: 'Tactical Shield', price: 5999, ready: true,
+    desc: 'A compact assault shield with a clear viewport and an armoured louver block. Fight from behind it with the pistol: from the hip beside its edge, or aimed over its top corner.',
+    cover: 'Waist up standing; nearly all of you crouched',
+    good: ['Standing it covers you from the waist up; crouched, nearly all of you', 'The pistol stays in the fight', 'Quick to raise and to put away'],
+    cost: ['Pistol only while it is raised', 'Hip fire scatters wider', 'Aiming opens your head and one shoulder to fire, and slows you', 'No sprint', 'Legs open when standing; explosions still hurt and knock you back'],
+    w: 0.58, h: 1.1, t: 0.018, bow: 1.1, win: { y: 0.9, w: 0.34, h: 0.17 }, gripL: [0.03, 0.62, 0.085], gripR: null,
+    fwd: 0.4, stand: 0.78, crouch: 0.2, aim: { x: 0.07, drop: 0.26, roll: 0.3 },
+    up: 0.7, down: 0.6, fire: true, pistolOnly: true, sprint: false, jump: true, canCrouch: true,
+    walk: 0.82, hip: 1.6, aimSpread: 1, aimTime: 0.3, aimWalk: 0.6, stops: 60, through: 0, blast: 1, knock: 6, glass: { cracks: [3, 7, 12] }, marks: 24,
+    placeholder: ['w', 'h', 'fwd', 'stand', 'crouch', 'aim', 'up', 'down', 'walk', 'hip', 'aimSpread', 'aimWalk', 'stops', 'through', 'blast', 'knock', 'glass', 'marks'] },
+];
+// The marine behind the shield, for the hit test (metres; all PLACEHOLDERS): half the width of the body at the shoulders
+// and elsewhere, the half-width of the head, and where the shoulders and the head begin as shares of the stance's height.
+export const SHIELD_BODY = { shoulder: 0.25, body: 0.19, head: 0.11, shoulderFrom: 0.62, headFrom: 0.84, pad: 0.05 };
+// Computer-controlled marines (all PLACEHOLDERS): the share that carries a shield, the share of those with the Heavy,
+// within how many metres of a known enemy a carrier raises it, and how long after the last hit or sighting it stays up.
+export const SHIELD_AI = { share: 0.18, heavy: 0.35, raise: 70, hold: 6 };
+export const SHIELD = Object.fromEntries(SHIELDS.map((s) => [s.id, s]));
+/** the shields on sale (ready ones) */
+export function shieldsFor() { return SHIELDS.filter((s) => s.ready); }
+/**
+ * Where a raised shield is, in the marine's frame (x to his right, y up from his feet), the slab standing `fwd` in front
+ * of him: { cx, cy (its middle), hw, hh (half its width and height), roll (radians it is canted: its strong-side top
+ * corner dropped), fwd }. crouch: is he crouched; aim: 0 hip .. 1 aiming over the corner (the Tactical only).
+ */
+export function shieldRect(id, crouch, aim = 0, out = {}) {
+  const s = SHIELD[id], a = s.aim ? Math.max(0, Math.min(1, aim)) : 0, y0 = Math.max(0.01, (crouch && s.canCrouch ? s.crouch : s.stand) - (a ? s.aim.drop * a : 0));
+  out.cx = a ? -s.aim.x * a : 0; out.cy = y0 + s.h / 2; out.hw = s.w / 2; out.hh = s.h / 2; out.roll = a ? s.aim.roll * a : 0; out.fwd = s.fwd;
+  return out;
+}
+/** is the point (x, y) of the marine's frame behind the slab `rect` (from shieldRect)? -> that point on the slab (x from its middle, y up from its bottom edge), or null */
+export function shieldCovers(rect, x, y, out = {}) {
+  const dx = x - rect.cx, dy = y - rect.cy, c = Math.cos(rect.roll), s = Math.sin(rect.roll), lx = dx * c - dy * s, ly = dx * s + dy * c;
+  if (Math.abs(lx) > rect.hw || Math.abs(ly) > rect.hh) return null;
+  out.x = lx; out.y = ly + rect.hh; return out;
+}
+/**
+ * A round against a marine with a raised shield, all in the marine's frame (x right, y up, f forward of him):
+ * a = [x, y, f] where the round is, d = [dx, dy, df] where it is going, height = how tall he stands now.
+ * -> 'stop' (the slab takes it: out.x, out.y = where on the slab), 'hit' (it reaches an uncovered part of him),
+ *    'past' (it goes by), or 'open' (it does not come from the front: the shield plays no part).
+ */
+export function shieldRound(id, crouch, aim, a, d, height, out = {}) {
+  const s = SHIELD[id]; if (!(d[2] < -1e-6) || a[2] <= s.fwd) return 'open';
+  const t = (s.fwd - a[2]) / d[2], R = shieldRect(id, crouch, aim, _rect);
+  if (shieldCovers(R, a[0] + d[0] * t, a[1] + d[1] * t, out)) return 'stop';
+  const t0 = -a[2] / d[2], bx = a[0] + d[0] * t0, by = a[1] + d[1] * t0, B = SHIELD_BODY;
+  const half = by > height * B.headFrom ? B.head : by > height * B.shoulderFrom ? B.shoulder : B.body;
+  return by >= -B.pad && by <= height + B.pad && Math.abs(bx) <= half + B.pad ? 'hit' : 'past';
+}
+const _rect = {};
+
 // ---- which stats the Gunsmith draws as bars: [key, label, value that fills the bar, lower is better] -------------------------------
 export const BARS = [
   ['dmg', 'Damage', 60, false], ['rof', 'Fire rate', 15, false], ['rangeFar', 'Range', 600, false], ['hip', 'Hip fire', 36, true], ['ads', 'Aimed fire', 10, true],

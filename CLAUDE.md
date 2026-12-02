@@ -256,7 +256,8 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   `guns.setMerge(false)` undoes it for measuring); the first-person gun and the near level keep their parts.
 - **The Gunsmith** is an Armory tab (see "Hangar and Armory" below): `js/ui/gunsmith.js`, drawn by `js/ui/menus.js`
   from the shared Hangar parts. On its bench a fitted laser shows its unit but never its beam or dot.
-- **Touch:** WEAPON changes gun, AIM is the sight, `light` (LIGHT) shows only while the gun in hand has a flashlight.
+- **Touch:** WEAPON changes gun, AIM is the sight, `light` (LIGHT) shows only while the gun in hand has a flashlight,
+  SHIELD only while a shield is carried.
 - **To look and to check:** behind the passcode lock, `dev.gun(mainFit, sideFit, reticle)` and `dev.aim(true)`;
   `dev.uishot(name, dir, 2, true)` keeps the first-person gun in the picture. `node tools/tests/guncheck.node.mjs`
   (config: sidegrades, every attachment has a cost, the owner's reticle table), and `guncheck.js` `await run()` on a
@@ -266,6 +267,59 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (pictures of each rifle fitted, from the side and through every sight with the first-person camera's numbers).
   **Look through every new sight in the game** (nothing may lie between `ap_eye` and the `reticle` plane), and look
   at the hands from outside the first-person scene (render the `fpview` scene with a camera of your own).
+
+
+## Shields
+
+Two shields a marine can carry (Heavy Ballistic Shield 8,999 Credits, Tactical Shield 5,999: the owner's prices).
+
+- **One config block:** `SHIELDS` in `js/core/arsenal.js`, beside the guns. Every number, name and trade-off is there,
+  with `placeholder: [...]` naming the keys the owner has not set (sizes, speeds, cover, scatter, the cracking of the
+  glass, the computer-controlled marines' `SHIELD_AI`). The owner's: the prices; the Heavy's 3.5 s to raise and to put
+  away, and no firing, sprint, jump or crouch behind it; the Tactical's pistol only, no sprint, crouch allowed and
+  about 0.3 s between hip fire and aiming. The model's own measures (`w`, `h`, `t`, `bow`, `win`, `gripL`, `gripR`) are
+  in the config AND in `DIMS` in `tools/weapons/shields.py`: change both together.
+- **Owned and carried:** `js/core/loadout.js` (`econ.guns.sh` = shields bought, `load[nation].shield` = the one in the
+  slot, `''` for none; an older save has neither and carries none). Bought with Credits in the Armory's Loadout
+  (`shieldList` / `shieldInfo` in `js/ui/menus.js`); nothing here touches real money.
+- **In battle:** `js/sim/soldier.js`. `u.shield` is `null` or `{ id, cfg, want, k (0 on the back .. 1 raised), up (it
+  covers), busy, aim (the Tactical: 0 hip .. 1 over the corner), rect, marks, stage, hits, ver }`. `setShield(id)`,
+  `toggleShield()` (G, or the SHIELD touch button: `shield` in `DEFAULT_KEYS` and in `js/ui/touch.js`), `shieldStep`
+  (what it forbids each frame), `switchTo` (the Tactical brings the pistol out and puts itself away when the main gun
+  is asked for; the Heavy allows no gun). While `k` is between 0 and 1 there is no cover and no firing.
+- **The hit test** is pure arithmetic in arsenal.js, so Node can check it: `shieldRect(id, crouch, aim)` is where the
+  slab stands in the marine's own frame (its middle, half sizes, its cant while aiming), `shieldRound(...)` says what a
+  round does: `'stop'` (the slab takes it), `'hit'` (it reaches an open part: legs under the standing Tactical, the head
+  while aiming, the very edges of the shoulders crouched), `'past'`, or `'open'` (not from the front: the shield plays
+  no part). `js/sim/weapons.js` asks `u.shieldTest` for every round that would hit a marine with a raised shield, the
+  player's and the computer's alike, so it is fair both ways. Only rounds up to `stops` damage are stopped (every
+  marine's gun); `blast()` still hurts (`blast` share) and calls `u.knock` (a shove that dies away).
+- **Models:** `js/units/v2/shields.js` `buildShield(id, nation, { lod, fp })`: a file from
+  `assets/weapons/shield/<id>_<nation>.glb` when `assets/weapons/index.json` lists it under `"shields"` (made by
+  `blender -b --python tools/weapons/shields.py [-- heavy|tactical aethia|extro --probe --preview <folder>]`: meshes
+  `shield_lod0/1/2` and `glass`; origin the middle of the bottom edge, the face toward -Z), else a code-built stand-in.
+  Never fetched at game start: `shields.need()` (the player carries one, the Armory shows one, a carrier is drawn near
+  the camera after the player has deployed). Phones and Fast Graphics take `assets/weapons/m/shield/`
+  (`tools/mobile/build.py -- --weapons`). `shieldDamage(group, S)` paints impact marks (one instanced mesh a shield,
+  made at the first hit) and the Tactical's cracked window (a small canvas picture per cracked pane).
+- **Third person:** `setFigureShield`, `shieldPose`, `shieldGun` in `js/units/v2/human.js` (`animateSoldier`'s
+  `ex.shield`): on the back when down, and raised it stands exactly where `shieldRect` has it. **First person:**
+  `shieldView` in `js/sim/v2/fpview.js` (the window in front of the eyes; the Heavy hides the gun).
+- **Computer-controlled marines:** `loadout.crew()` gives `SHIELD_AI.share` of them a shield; `MarineAI` in
+  `js/sim/ai.js` raises the Tactical for a known enemy near by (and fights on with the pistol), the Heavy only while
+  rounds come in from the front, and lowers either after `SHIELD_AI.hold` seconds of quiet.
+- **HUD:** `#h-shield` (`shieldInfo` in `js/ui/hud.js`): a ring that fills while it is raised or put away, then "SHIELD UP".
+- **To look and to check:** `dev.lineup([{ nation, state, shield: 'tactical', aim: 1, up: 1, marks, stage }, ...])`
+  (no passcode); behind the lock, `dev.shield(id, up)` and `dev.shieldHits(n, glass)`. `node
+  tools/tests/shieldcheck.node.mjs` (config and hit geometry) and `shieldcheck.js` `await run()` on a
+  `?devtest&auto=marine` page (buying, both shields in the player's hands with real rounds from all round, explosions,
+  the computer-controlled carriers; it works on a copy of the save and opens no lock).
+- **Known, and not changed:** a round fired at a marine who stands on a ship of his own side is taken by that ship's
+  hit box, which reaches above its deck (`Unit.hitTest` in `js/sim/unit.js`, the carrier's box tops out 2 m over the
+  flight deck), so on his own deck a marine is only hit by explosions; on an island or an enemy deck rounds reach him
+  and his shield as written above. `shieldcheck.js` sets the ship's box aside for the rounds it fires.
+- **Also known:** the crouched figure's head is drawn higher than the crouched hit box (1.25 m), so a crouched carrier's
+  helmet shows above the Tactical's top edge although no round can hit it there.
 
 ## Hangar and Armory
 
@@ -309,7 +363,7 @@ Every later phase must also work on a phone: check it at a phone size before pus
   the safe area in units of 1% of the screen height (capped at 480 px). **To add a button: one entry in `CONTROLS`, one row
   in each class's `LAYOUTS` list.** Icons are inline SVG in `ICON` (no emoji, no files). Contextual actions (E, T, U, B)
   show when the HUD prompt names their key (`c.k.has('E')`); `hud.promptFilter` rewrites `<kbd>E</kbd>` and friends as the
-  button names while the mode is touch. The SHIELD control is defined and stays hidden until a marine has `u.shield`.
+  button names while the mode is touch. The SHIELD control (a tap raises the shield, a tap puts it away) shows only while the marine carries one (`u.shield`).
   The left 45% of the screen is the floating joystick, the rest is look-drag; ships and submarines need a firm push for
   the throttle (`STICKS`). A finger that leaves or is cancelled always lets go of what it held (`releaseAll`).
 - **Options and layouts are per device**, in localStorage key `steelTide.touch.v1` (not in the save, so an account never

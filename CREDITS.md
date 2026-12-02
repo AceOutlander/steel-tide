@@ -51,3 +51,10 @@ or markings.
 The rifles, pistols and attachments in `assets/weapons/` are made for this game by the scripts in `tools/weapons/` (Blender
 5.1): shapes, materials and baked maps are all generated there. No outside model, texture or HDRI is used, so there
 is nothing to credit, and the models carry no maker's names, logos, roll marks, serial numbers or text.
+
+## Shields
+
+The Heavy Ballistic Shield and the Tactical Shield in `assets/weapons/shield/` are made for this game by
+`tools/weapons/shields.py` (Blender 5.1): shapes, materials and baked maps are all generated there. No outside model,
+texture, HDRI or font is used (the nation's name is built from the script's own stroke letters), so there is nothing to
+credit. They are our own designs: the only marks on them are the game's own nation emblems and names.

@@ -17,6 +17,8 @@ import { gfx } from '../../gfx/renderer.js';
 import { people, ridges } from './people.js';
 import { gear, GEAR_ITEMS } from './gear.js';
 import { buildGun, defaultGunOpt, guns } from './guns.js';
+import { buildShield, shields, shieldDamage } from './shields.js';
+import { shieldRect } from '../../core/arsenal.js';
 import { kit, uniformDef, helmetColor, ROLES, SKIN, hairline, blobGeometry, UNIFORM_ALIAS, HELMET_ALIAS, HELMETS, UNIFORMS, ACCESSORIES } from './humankit.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -903,6 +905,7 @@ export function buildSoldier(nation, opts = {}) {
   if (people.ready && (pendHelmet || pendUniform)) { WAITING.add(new WeakRef(root)); if (pendHelmet) gear.load(helmet); if (pendUniform) gear.load('uniform.' + ukey); } // (first-person arms wait for their uniform too; an item still queued behind others is fetched now)
   root.userData.rig2 = rig; root.userData.attach = attach; root.userData.rifle = rifle; root.userData.shadow = shadow; root.userData.uniform = opts.uniform || ukey; root.userData.helmet = opts.helmet || helmet; root.userData.acc = base.acc;
   root.userData.tris = tris; root.userData.size = 2.6;
+  if (opts.shield && !arms) setFigureShield(root, { id: opts.shield.id || opts.shield, nation });   // (carried on the back until a caller raises it: animateSoldier's ex.shield)
   if (!arms) animateSoldier(root, rifle ? 'idle' : 'stand', 0, 0, 0, { snap: true });
   return root;
 }
@@ -1077,7 +1080,8 @@ function solve(rig, P) {
     // long gun's butt rides higher in the shoulder, whatever the height of its sights; a pistol comes up to eye level
     if (P.eye > 0.001) { _t.copy(EYE).applyMatrix4(M[HEAD]); _w.copy(ud.sight).applyQuaternion(_rq).add(_rp); const mx = ud.pistol ? 0.1 : 0.022; _rp.y += clamp(_t.y - _w.y, -0.03, ud.pistol ? 0.24 : 0.11) * P.eye; _rp.x += clamp(_t.x - _w.x, -mx, mx) * P.eye; }
     if (P.sl > 0.001) { _qc.setFromRotationMatrix(M[CHEST]).multiply(QSLUNG); _t.set(0.03, 0.12, 0.185).applyMatrix4(M[CHEST]); _rp.lerp(_t, P.sl); _rq.slerp(_qc, P.sl); }
-    rf.position.copy(_rp); rf.quaternion.copy(_rq); rf.visible = P.rv > 0.5;
+    const sh = rig.shield, shk = sh ? sh.k : 0; if (shk > 0) shieldGun(rig, P);
+    rf.position.copy(_rp); rf.quaternion.copy(_rq); rf.visible = P.rv > 0.5 && !(shk > 0.25 && !sh.cfg.fire);   // (the Heavy leaves no hand for a gun)
     const mg = ud.mag, mp = ud.magPos; if (mg) { mg.visible = P.mag < 0.5; mg.position.set(mp.x + P.mgx, mp.y + P.mgy, mp.z + P.mgz); }
     if (rig.rifles) for (const r of rig.rifles) if (r.userData.mag !== mg) { r.userData.mag.visible = mg.visible; }
   }
@@ -1094,6 +1098,7 @@ function solve(rig, P) {
     if (g > 0) { _t.set(P.glx, P.gly, P.glz); _hp.lerp(_t, g); _hq.slerp(_qc, g); }
     armIK(rig, -1, IKP.copy(_hp), IKQ.copy(_hq), wl, 0.36);
   }
+  if (rig.shield) shieldPose(rig, P);
   if (rig.shadow) { rig.shadow.visible = P.shd > 0.3; rig.shadow.position.x = P.hx; rig.shadow.position.z = P.hz * 0.6; }
 }
 const IKP = new THREE.Vector3(), IKQ = new THREE.Quaternion();
@@ -1147,15 +1152,58 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
     if (ex.reload !== undefined && ex.reload >= 0) { const q = reloadPose(ex.reload, _rl, rig.rifle.userData.rl); P.lhx += q.lx; P.lhy += q.ly; P.lhz += q.lz; P.mgx = q.mx; P.mgy = q.my; P.mgz = q.mz; P.mag = q.mag; P.rrz -= 0.38 * q.tilt; P.rrx += 0.2 * q.tilt * (1 - clamp(P.rrx + 0.2, 0, 1)); P.rry += 0.22 * q.tilt; P.erx -= 0.2 * q.tilt; P.fcL = lerp(P.fcL, 0.7, q.grab); }
   }
   if (ex.land > 0.01 && P.gnd > 0.5) { const l = Math.min(1, ex.land); P.txL += 0.5 * l; P.txR += 0.42 * l; P.knL += 0.95 * l; P.knR += 0.85 * l; P.anL += 0.45 * l; P.anR += 0.43 * l; P.srx -= 0.18 * l; }
+  // the shield: how far it is up and where the slab stands come from the marine (ex.shield = u.shield), or from a caller's own { k, aim, rect }
+  const sh = rig.shield; if (sh) { const S = ex.shield; sh.S = S || null; sh.k = S ? S.k : 0; sh.aim = S ? S.aim || 0 : 0; sh.rect = S && S.rect ? S.rect : null; }
+  // behind a raised shield: the hands close on its handles, and a crouched marine hunches down behind it
+  if (sh && sh.k > 0) { const e = sm(sh.k); P.fcL = lerp(P.fcL, 1, e); if (sh.cfg.gripR) P.fcR = lerp(P.fcR, 1, e); if (st === 'crouch' || st === 'crouchwalk') { P.srx -= 0.2 * e; P.crx -= 0.14 * e; P.nrx += 0.22 * e; } }
   solve(rig, P);
+  if (sh && sh.S && sh.S.marks) shieldDamage(sh.lods[Math.min(rig.lod, sh.lods.length - 1)], sh.S);   // impact marks and cracked glass, repainted only when they change
   // detail level by distance (closer levels are kept longer on higher quality presets)
   if (rig.lods.length > 1) {
     const d = ex.dist ?? 0, q = gfx.q ? gfx.q.lod : 1, l = d < 16 * q ? 0 : d < 60 * q ? 1 : 2;
     if (l < 2 && guns.live && !guns.open && rig.rifles) guns.need();   // a marine drawn near the camera in a battle the player has joined: its gun's model file is wanted now
-    if (l !== rig.lod) { rig.lod = l; for (let i = 0; i < rig.meshes.length; i++) rig.meshes[i].visible = i === l; if (rig.rifles) { for (let i = 0; i < rig.rifles.length; i++) rig.rifles[i].visible = i === l; } }
+    if (l < 2 && guns.live && !shields.open && sh) shields.need();
+    if (l !== rig.lod) { rig.lod = l; for (let i = 0; i < rig.meshes.length; i++) rig.meshes[i].visible = i === l; if (rig.rifles) { for (let i = 0; i < rig.rifles.length; i++) rig.rifles[i].visible = i === l; } if (sh) for (let i = 0; i < sh.lods.length; i++) sh.lods[i].visible = i === l; }
   }
 }
 const NOEX = {}, CTX = {};
+
+/* ============================================================== the shield */
+// A figure may carry one of the two shields (js/units/v2/shields.js builds it, js/core/arsenal.js SHIELDS has its numbers).
+// On the back when it is down, held in front when it is raised: the slab stands exactly where the hit test has it
+// (shieldRect in arsenal.js: its middle, its cant while the Tactical's carrier aims over the corner), the left hand on its
+// handle; the Heavy takes both hands and the gun is out of sight; the Tactical's carrier holds the pistol in one hand beside
+// the slab's strong-side edge, or at the eye, over its top corner, when aiming.
+const SHIELDED = new Set(), _SR = {}, _sq = new THREE.Quaternion(), _bq = new THREE.Quaternion(), _sp = new THREE.Vector3(), _bp = new THREE.Vector3(), _gp = new THREE.Vector3(), ZAX = new THREE.Vector3(0, 0, 1);
+const QBACK = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, PI, 0)), QGRIPV = new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2, 0, PI / 2, 'YXZ')), QGRIPH = new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2, 0, 0));
+shields.onLoad(() => { const all = [...SHIELDED]; SHIELDED.clear(); for (const ref of all) { const root = ref.deref(); if (root && root.userData.shield && root.userData.rig2) setFigureShield(root, root.userData.shield); } });
+/** give a figure a shield ({ id, nation }), or take it away (null) */
+export function setFigureShield(model, so) {
+  const rig = model.userData.rig2; if (!rig) return;
+  const old = rig.shield; if (old) model.remove(old.group); rig.shield = null; model.userData.shield = so || null; if (!so) return;
+  const group = new THREE.Group(), lods = rig.lods.map((l, i) => { const s = buildShield(so.id, so.nation, { lod: Math.max(0, l) }); s.visible = i === rig.lod; group.add(s); return s; });
+  group.name = 'shield'; model.add(group); rig.shield = { group, lods, cfg: lods[0].userData.cfg, k: old ? old.k : 0, aim: old ? old.aim : 0, rect: old ? old.rect : null, S: old ? old.S : null }; SHIELDED.add(new WeakRef(model));
+}
+// the Tactical's pistol: beside the slab's strong-side edge at chest height, coming to the eye (where the pose has it) when aiming
+function shieldGun(rig, P) {
+  const sh = rig.shield, cfg = sh.cfg; if (!cfg.pistolOnly) return;
+  const R = sh.rect || shieldRect(cfg.id, false, 0, _SR), e = sm(sh.k) * (1 - sm(sh.aim));
+  _gp.set(P.hx + R.cx + R.hw + 0.07, rig.M[CHEST].elements[13] + 0.04, P.hz - R.fwd + 0.1); _rp.lerp(_gp, e); _rq.slerp(QID, e * 0.85);
+}
+function shieldPose(rig, P) {
+  const sh = rig.shield, cfg = sh.cfg, M = rig.M, e = sm(sh.k), R = sh.rect || shieldRect(cfg.id, false, 0, _SR), g = sh.group;
+  // raised: upright in front of the hips (canted about its middle when aiming), its origin the middle of its bottom edge
+  _sq.setFromAxisAngle(ZAX, -R.roll); _sp.set(0, -R.hh, 0).applyQuaternion(_sq); _sp.x += P.hx + R.cx; _sp.y += R.cy; _sp.z += P.hz - R.fwd;
+  // down: on the back, its face turned away, never through the deck
+  _bq.setFromRotationMatrix(M[CHEST]).multiply(QBACK); _bp.set(0, cfg.h > 1.5 ? -1.2 : -0.7, 0.2).applyMatrix4(M[CHEST]); if (_bp.y < 0.05) _bp.y = 0.05;
+  g.position.lerpVectors(_bp, _sp, e); g.position.x -= Math.sin(PI * e) * (cfg.h > 1.5 ? 0.5 : 0.32); g.quaternion.copy(_bq).slerp(_sq, e);   // (it swings round the weak side on its way)
+  const w = sm(clamp(sh.k * 1.6 - 0.2, 0, 1)); if (w <= 0.001) return;
+  // the hands: the left on its handle; the Heavy's second handle takes the right as well
+  const GL = cfg.gripL, GR = cfg.gripR, vert = !!GR;
+  _hp.set(GL[0], GL[1], GL[2] + 0.05).applyQuaternion(g.quaternion).add(g.position); _hq.copy(g.quaternion).multiply(vert ? QGRIPV : QGRIPH);
+  armIK(rig, -1, IKP.copy(_hp), IKQ.copy(_hq), w, 0.5);
+  if (GR) { _hp.set(GR[0], GR[1], GR[2] + 0.05).applyQuaternion(g.quaternion).add(g.position); _hq.copy(g.quaternion).multiply(QGRIPV); armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), w, 0.5); }
+}
 
 // Give a figure another gun (a marine changing between the main gun and the sidearm): { id, fit } from the arsenal.
 export function setFigureGun(model, go) {
@@ -1205,3 +1253,11 @@ export function bakeFigure(nation, opts, state, o = {}) {
   return { geo: g, tris: idx.count / 3 };
 }
 export { JERSEY, JERSEY_KEYS, NATION_KIT } from './humankit.js';
+/** first person, after holdRifle: one arm (s: 1 right, -1 left) reaches `pos` (the model's space) with the hand turned `q` */
+export function reachArm(model, s, pos, q, w = 1) { const rig = model.userData.rig2; if (rig) armIK(rig, s, IKP.copy(pos), IKQ.copy(q), w, 0.5); }
+/** for pictures and previews: the shield state animateSoldier wants, from plain options { shield: id, up (0..1, default 1),
+ *  aim (0..1), state ('crouch' = crouched), marks, stage } -> { k, aim, rect, marks, stage, ver }, or undefined */
+export function shieldEx(o) {
+  const id = o && o.shield && (o.shield.id || o.shield); if (!id) return undefined;
+  const aim = o.aim || 0; return { k: o.up ?? 1, aim, rect: shieldRect(id, o.state === 'crouch' || o.state === 'crouchwalk', aim, {}), marks: o.marks || [], stage: o.stage || 0, ver: o.ver || 1 };
+}

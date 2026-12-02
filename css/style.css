@@ -298,3 +298,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .reportbtn { margin-left: .6em; font-size: .72em; } .reportbtn.ask { border-color: #ff9c92; color: #ffd0cb; background: rgba(96, 30, 24, .85); } .reportbtn.done, .reportbtn:disabled { opacity: .6; cursor: default; }
 /* a callsign keeps the capitals it was typed with, wherever the row around it is in capitals */
 .stat span.nt { text-transform: none; letter-spacing: .03em; color: var(--ink); font-size: 1em; } .sbme .nt > span, .csrow .nt > span { text-transform: none; }
+/* ---- the marine's shield (js/ui/hud.js shieldInfo): a ring under the reticle that fills while it is raised or put away, a badge while it is up ---- */
+#h-shield { position: absolute; left: 50%; top: calc(50% + 5.6em); transform: translateX(-50%); display: flex; align-items: center; gap: .5em; padding: .25em .7em .25em .3em; border-radius: 2em; background: rgba(6, 14, 22, .62); border: 1px solid rgba(160, 200, 230, .3); font-size: .78em; letter-spacing: .12em; white-space: nowrap; }
+#h-shield svg { width: 2.5em; height: 2.5em; flex: none; transform: rotate(-90deg); } #h-shield circle { fill: none; stroke-width: 4; } #h-shield .bg { stroke: rgba(255, 255, 255, .16); }
+#h-shield .fg { stroke: var(--warn); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; } #h-shield path { fill: rgba(232, 241, 247, .85); transform: rotate(90deg); transform-origin: 22px 22px; }
+#h-shield.up { border-color: rgba(123, 224, 138, .6); color: var(--good); } #h-shield.up .fg { stroke: var(--good); stroke-dashoffset: 0 !important; } #h-shield.up path { fill: var(--good); }
+#h-shield.busy { color: var(--warn); }

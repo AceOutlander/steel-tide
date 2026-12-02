@@ -165,7 +165,7 @@ export async function run() {
     giv({}); input.act('light', true); adv(0.05); input.act('light', false); adv(0.1); draw(0.1); ok('no flashlight fitted: nothing to switch on', !u.lightOn && !(fp.torch && fp.torch.visible));
     // ---- computer-controlled marines: what they notice, the guns they carry, the kills ----
     const ship = u.on, place = (m, dz, dx = 0) => { const l = u.local.clone(); l.x += dx; l.z += dz; m.placeOn(ship, l); m.vy = 0; adv(0.05); };
-    const spawn = (n, dz, dx = 0, lo = null) => { const m = battle.spawnMarine(n, 'deck'); made.push(m); place(m, dz, dx); if (lo) m.setLoadout(lo); m.ai.think = 0; return m; };
+    const spawn = (n, dz, dx = 0, lo = null) => { const m = battle.spawnMarine(n, 'deck'); made.push(m); place(m, dz, dx); if (lo) m.setLoadout(lo); m.setShield(''); m.ai.think = 0; return m; };   // (no shield: this check is about the guns; shieldcheck.js has the carriers)
     const away = (m) => { m.invuln = 0; if (m.alive) { world.remove(m); m.alive = false; } };
     // where is the deck long enough? try both ways along it
     const far = (d) => { const l = u.local.clone(); l.z += d; return !!S.dev && true && ship.model.decks.some((k) => l.x > k.x0 + 1 && l.x < k.x1 - 1 && l.z > k.z0 + 1 && l.z < k.z1 - 1 && Math.abs(k.y - l.y) < 1); };
@@ -257,6 +257,12 @@ export async function armory() {
     click('[data-gspage="main"]'); const las = q('[data-gsatt="laser"]');
     if (las) { las.click(); await wait(50); ok('a laser tried on the bench shows no beam', menus.showing.beam === false, String(menus.showing.beam)); click('[data-gsslot="under"][data-gsatt=""]'); }
     click('[data-gspage="ret"]'); ok('the reticle colours and Prismatic are there', qa('[data-gsret]').length >= 12 && !!q('[data-gsret="prismatic"]'), qa('[data-gsret]').length); click('[data-gspage="main"]');
+    // the shield slot: none, the Heavy, the Tactical; each on show with its price and its trade-offs (nothing is bought here)
+    click('[data-atab="loadout"]'); click('[data-aslot="shield"]'); const sl = qa('[data-ashield]').map((b) => b.dataset.ashield);
+    ok('the shield slot offers none, the Heavy and the Tactical', sl.join() === ',heavy,tactical', sl.join());
+    click('[data-ashield="heavy"]'); const t1 = q('#hinfo').textContent, s1 = menus.showing.unit; click('[data-ashield="tactical"]'); const t2 = q('#hinfo').textContent, s2 = menus.showing.unit; click('[data-ashield=""]');
+    ok('each shield is on show with its price, its numbers and its trade-offs', s1 === 'shield' && s2 === 'shield' && /8,999/.test(t1) && /No firing/.test(t1) && /3\.5 s/.test(t1) && /5,999/.test(t2) && /Pistol only/.test(t2), `${s1}, ${s2}`);
+    ok('choosing no shield shows the marine again', menus.showing.unit === 'marine' && /No shield/.test(q('#hinfo h2').textContent));
     click('[data-atab="outfits"]');
     ok('Outfits has helmets, uniforms and accessories', text('[data-akind]').join() === 'Helmets,Uniforms,Accessories', text('[data-akind]').join());
     const counts = ['helmet', 'uniform', 'accessory'].map((k) => { click(`[data-akind="${k}"]`); return qa('[data-item]').length; });

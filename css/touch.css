@@ -147,3 +147,4 @@ html.mobile .field input { min-height: 44px; font-size: max(16px, 1.15em); }
 html.mobile .csrow { gap: .5em; }
 /* the Hangar's and the Armory's tabs: each as wide as its word needs, wrapping onto as many rows as it takes (never a clipped label) */
 html.mobile .htabs button { flex: 1 0 auto; padding: 0 .3em; }
+html.mobile #h-shield { top: calc(50% + 4.6em); font-size: .7em; }

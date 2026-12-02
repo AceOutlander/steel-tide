@@ -89,8 +89,8 @@ const CONTROLS = {
   jump: { type: 'tap', act: 'jump', icon: 'jump', label: 'JUMP', when: (c) => onFoot(c) && !c.u.gun },
   crouch: { type: 'toggle', act: 'crouch', icon: 'crouch', label: 'CROUCH', when: (c) => onFoot(c) && !c.u.gun },
   sprint: { type: 'toggle', act: 'run', icon: 'sprint', label: 'SPRINT', when: (c) => onFoot(c) && !c.u.gun },
-  // the shield does not exist yet: the slot is here, and shows once a marine reports having one (u.shield)
-  shield: { type: 'toggle', act: 'shield', icon: 'shield', label: 'SHIELD', future: (u) => !(u && u.shield), when: (c) => !!c.u.shield && onFoot(c) },
+  // the shield: shown only while the marine carries one (Armory, Loadout); one tap raises it, the next puts it away. Lit while it is up or on its way up
+  shield: { type: 'tap', act: 'shield', icon: 'shield', label: 'SHIELD', when: (c) => !!c.u.shield && onFoot(c) && !c.u.gun, lit: (c) => !!(c.u.shield && c.u.shield.want) },
   takeControls: { type: 'tap', act: 'takeControls', icon: 'controls', label: 'FLY', when: (c) => c.k.has('T') },
   // the flashlight: shown only while the gun in hand has one fitted (Gunsmith), lit while it is on
   light: { type: 'tap', act: 'light', icon: 'light', label: 'LIGHT', when: (c) => onFoot(c) && !c.u.gun && !!(c.u.w && c.u.w.st.light), lit: (c) => !!c.u.lightOn },

@@ -13,7 +13,8 @@
 // and hidden whenever it is off.
 import * as THREE from 'three';
 import { LIGHT } from '../../core/arsenal.js';
-import { buildSoldier, holdRifle, reloadPose } from '../../units/v2/human.js';
+import { buildSoldier, holdRifle, reloadPose, reachArm } from '../../units/v2/human.js';
+import { buildShield, shields, shieldDamage } from '../../units/v2/shields.js';
 import { buildGun, guns, reticleClock } from '../../units/v2/guns.js';
 import { kit } from '../../units/v2/humankit.js';
 
@@ -67,8 +68,42 @@ function lightUp(u, gfx) {
   torch.target.position.copy(torch.position).addScaledVector(_v, 12); torch.target.updateMatrixWorld();
 }
 
+// ---- the shield in first person: its own model in this scene, placed in the camera's frame --------------------------------------
+// Raised, the viewport is in front of the eyes (the Heavy's narrow slot, the Tactical's window) and the slab fills the view
+// below and beside it. The Tactical while aiming moves to the weak side, drops and cants exactly as the hit test has it
+// (u.shield.rect), so the pistol comes over its top strong-side corner. Coming up and going away it travels from below.
+let shieldG = null, shieldKey = '', shieldOn = false;
+const _sq = new THREE.Quaternion(), _sx = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1), XAX = new THREE.Vector3(1, 0, 0), QGRIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+function shieldView(u, dt) {
+  const SH = u && u.alive && !u.aboard && !u.gun && !u.swim && u.hideBody ? u.shield : null;
+  if (SH) shields.need();
+  if (!SH || SH.k <= 0.001) { if (shieldG) shieldG.visible = false; return false; }
+  const key = SH.id + '|' + u.nation + '|' + shields.version;
+  if (key !== shieldKey) { if (shieldG) scene.remove(shieldG); shieldG = buildShield(SH.id, u.nation, { lod: 0, fp: true }); scene.add(shieldG); shieldKey = key; }
+  const cfg = SH.cfg, W = cfg.win, e = sm(SH.k), low = 1 - e, R = SH.rect, base = (u.ctl.crouch && cfg.canCrouch ? cfg.crouch : cfg.stand) + cfg.h / 2;
+  const jolt = Math.max(0, 1 - (S.t - (SH._fpT || -9)) / 0.16); if (SH.hits !== SH._fpN) { SH._fpN = SH.hits; SH._fpT = S.t; }
+  _sq.setFromAxisAngle(ZAX, -R.roll - low * 0.35).premultiply(_sx.setFromAxisAngle(XAX, -0.5 * low + jolt * 0.03));
+  // the slab's middle, then its origin (the middle of its bottom edge)
+  // (the Tactical from the hip is held a hand's width to the weak side of the eye, so the pistol shows beside its strong-side edge)
+  _t.set(R.cx - (cfg.pistolOnly ? 0.05 * (1 - SH.aim) : 0) - low * 0.3 + Math.sin(S.bob) * 0.006 * S.move, cfg.h / 2 - W.y - (base - R.cy) - low * (cfg.h * 0.7 + 0.35) - Math.abs(Math.cos(S.bob)) * 0.008 * S.move + S.landY * 0.6, -cfg.fwd + jolt * 0.025);
+  shieldG.position.set(0, -cfg.h / 2, 0).applyQuaternion(_sq).add(_t); shieldG.quaternion.copy(_sq); shieldG.visible = true;
+  shieldDamage(shieldG, SH);
+  return true;
+}
+// light like the world: sun and sky brought into the camera's frame
+function lights(gfx, a2) {
+  const wc = gfx.camera; _q.copy(wc.quaternion).invert();
+  sun.position.copy(gfx.sunDir).applyQuaternion(_q); sun.color.copy(gfx.sun.color); sun.intensity = gfx.sun.intensity;
+  hemi.color.copy(gfx.hemi.color); hemi.groundColor.copy(gfx.hemi.groundColor); hemi.intensity = gfx.hemi.intensity; hemi.position.set(0, 1, 0).applyQuaternion(_q);
+  scene.environment = gfx.scene.environment; scene.environmentIntensity = gfx.scene.environmentIntensity;
+  const er = scene.environmentRotation; er.setFromQuaternion(wc.quaternion, 'XYZ'); er.set(-er.x, -er.y, -er.z, 'XYZ');
+  const fov = lerp(58, 46, a2), asp = gfx.w / gfx.h;
+  if (Math.abs(cam.fov - fov) > 0.02 || Math.abs(cam.aspect - asp) > 1e-4) { cam.fov = fov; cam.aspect = asp; cam.updateProjectionMatrix(); }
+}
+
 export const fpview = {
   scene, camera: cam, state: S,
+  get shield() { return shieldG; },
   get torch() { return torch; },
   update(dt, player, gfx) {
     const pu = player.unit, u = pu && pu.kind === 'soldier' ? pu : null;
@@ -76,9 +111,12 @@ export const fpview = {
     if (pu) guns.live = true; if (u) guns.need();   // gun model files are fetched from the first real need on (js/units/v2/guns.js)
     if (!guns.warm) guns.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };   // a new gun file's textures go to the graphics card when it arrives, not on its first frame
     lightUp(u, gfx);
+    if (!shields.warm) shields.warm = guns.warm;
+    shieldOn = shieldView(u, dt); if (shieldOn) lights(gfx, sm(S.ads));
+    const SH = u ? u.shield : null, shk = SH && SH.k > 0 ? sm(SH.k) : 0;
     // another gun in hand (1 / 2, the wheel, WEAPON), or a new part on it: the gun in view goes down, is changed, and comes up
     const change = !!u && (u.w !== gunOf || u.ret !== retOf || guns.version !== verOf);
-    const ok = !!u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && !change;
+    const ok = !!u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && !change && !(shk > 0 && !SH.cfg.fire);   // (the Heavy leaves no hand for a gun: it goes down)
     if (ok || (u && S.vis > 0) || change) build(u, gfx.qName === 'fast');
     if (!arms) { show = false; return; }
     if (change && (S.vis <= 0.02 || !rifle || S.unit !== u)) { buildGunFor(u); S.vis = 0; S.shots = u.shots || 0; }
@@ -118,6 +156,7 @@ export const fpview = {
     // ---- where the gun is, in camera space: at the hip, or with the eye on the sight's line (the gun's own two points) ----
     const s = S.sprint, t = S.t, c = S.crouch * hip, low = 1 - sm(S.vis), a2 = sm(ads);
     HIP.copy(ud.hip); ADS.set(-ud.eye.x, -ud.eye.y, -ud.eye.z);
+    if (shk > 0 && SH.cfg.pistolOnly) HIP.lerp(_v.set(SH.cfg.w / 2 + 0.005, -0.11, -SH.cfg.fwd - 0.03), shk);   // the pistol beside the Tactical's strong-side edge
     _p.lerpVectors(HIP, ADS, a2);
     let rx = 0.02 * hip, ry = 0.04 * hip, rz = 0;
     _p.x += -0.05 * s - 0.008 * c; _p.y += -0.045 * s - 0.014 * c; _p.z += 0.04 * s; rx += -0.2 * s; ry += 0.62 * s; rz += 0.2 * s - 0.05 * c; // sprint: tilted and lowered. crouch: tucked in
@@ -136,6 +175,7 @@ export const fpview = {
     const mg = ud.mag, mp = ud.magPos;
     if (rl) { _lh.set(rl.lx, rl.ly, rl.lz); mg.visible = !rl.mag; mg.position.set(mp.x + rl.mx, mp.y + rl.my, mp.z + rl.mz); } else { _lh.set(0, 0, 0); mg.visible = true; mg.position.copy(mp); }
     holdRifle(arms, rifle, _lh, rl ? lerp(0.85, 0.7, rl.grab) : 0.85, 1);
+    if (shk > 0 && shieldG && !rl) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }   // the left hand is on the shield's handle
     if (ud.lamp) ud.lamp.visible = !!u.lightOn;
 
     // muzzle flash and spent cases
@@ -143,17 +183,11 @@ export const fpview = {
     if (flash.visible && !fast) { rifle.updateWorldMatrix(true, false); flashLight.position.copy(ud.muzzle).applyMatrix4(rifle.matrixWorld); flashLight.intensity = 5 * st.flash; } else flashLight.intensity = 0;
     for (const m of casings) { const k = m.userData; if (k.life <= 0) { m.visible = false; continue; } k.life -= dt; k.v.y -= 9.8 * dt; m.position.addScaledVector(k.v, dt); m.rotation.x += k.w.x * dt; m.rotation.y += k.w.y * dt; m.rotation.z += k.w.z * dt; }
 
-    // light like the world: sun and sky brought into the camera's frame
-    const wc = gfx.camera; _q.copy(wc.quaternion).invert();
-    sun.position.copy(gfx.sunDir).applyQuaternion(_q); sun.color.copy(gfx.sun.color); sun.intensity = gfx.sun.intensity;
-    hemi.color.copy(gfx.hemi.color); hemi.groundColor.copy(gfx.hemi.groundColor); hemi.intensity = gfx.hemi.intensity; hemi.position.set(0, 1, 0).applyQuaternion(_q);
-    scene.environment = gfx.scene.environment; scene.environmentIntensity = gfx.scene.environmentIntensity;
-    const er = scene.environmentRotation; er.setFromQuaternion(wc.quaternion, 'XYZ'); er.set(-er.x, -er.y, -er.z, 'XYZ');
-    const fov = lerp(58, 46, a2), asp = gfx.w / gfx.h;
-    if (Math.abs(cam.fov - fov) > 0.02 || Math.abs(cam.aspect - asp) > 1e-4) { cam.fov = fov; cam.aspect = asp; cam.updateProjectionMatrix(); }
+    lights(gfx, a2);
   },
   render(gfx) {
-    if (!show || !arms) return;
+    if (!arms || !(show || shieldOn)) return;
+    arms.visible = show;   // (behind the Heavy only the shield is drawn)
     const r = gfx.renderer, ac = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(scene, cam); r.autoClear = ac;
   },
 };

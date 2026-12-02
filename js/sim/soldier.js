@@ -5,15 +5,16 @@ import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
-import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES } from '../core/arsenal.js';
+import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
 import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
-import { setFigureGun, figureLamp } from '../units/v2/human.js';
+import { setFigureGun, figureLamp, setFigureShield } from '../units/v2/human.js';
 import { surfaceBelow, deckUnder, blocked, blockedWorld, slide } from './surface.js';
 
 const _a = new V3(), _b = new V3(), _l = new V3(), _q = new THREE.Quaternion(), YA = new V3(0, 1, 0);
+const _sa = [0, 0, 0], _sd = [0, 0, 0], _so = {};
 const _mv = { x: 0, z: 0 }, _test = { ship: null, fn: (x, y, z, pad) => blocked(_test.ship, x, y, z, pad) };
 const surf = { y: 0, ship: null, type: 'water', localY: 0 };
 // With ?v2 the new figure is in use: it has its own death, jump and reload animations, sprinting lowers the rifle, and the
@@ -35,8 +36,10 @@ export class Soldier extends Unit {
     super('marine', nation, name);
     // the guns: a main gun and a sidearm (computer-controlled marines: their nation's default rifle and pistol with a mix of attachments)
     this.guns = null; this.slot = 0; this.w = null; this.ret = 'red'; this.swapT = 0; this.ads = 0; this.spreadNow = 0; this.noiseT = -99; this.noiseR = 0; this.flashT = -99; this.flashR = 0; this.dazzT = -99; this._dz = 0; this._lamp = false; this._held = false;
-    this.setLoadout(loadout.crew(nation), true);
+    this.shield = null; this.kx = 0; this.kz = 0;   // the shield carried (see setShield), and the shove an explosion has given (m/s, dying away)
+    const lo0 = loadout.crew(nation); this.setLoadout(lo0, true);
     this.lod0 = buildSoldier(nation, { role: 'marine', gun: this.w }); this.lod1 = new THREE.Group(); this.root.add(this.lod0);
+    if (lo0.shield) this.setShield(lo0.shield);
     this.model = { dims: { length: 0.6, beam: 0.6, height: 1.8, draft: 0 }, turrets: [], spinners: [], decks: [], blocks: [], posts: [], smoke: [] }; this.dims = this.model.dims;
     this.radius = 1.3; this.lodDist = 700; this.box = { x: 0.4, y0: 0, y1: 1.85, z: 0.4 };
     this.ctl = { mx: 0, mz: 0, run: false, crouch: false, jump: false, fire: false }; this.look = 0; this.lookPitch = 0;
@@ -47,10 +50,10 @@ export class Soldier extends Unit {
     this.shots = 0; this.shotT = -9; this.landN = 0; this.landV = 0; this.sprintT = 0; this.airT = 0; this.land = 0; this._ex = { fire: 9, reload: -1, vy: 0, land: 0, dead: 0, dist: 0, back: false, strafe: 0 };
   }
   // ---- the guns ----
-  // lo: { main: { id, fit }, side: { id, fit }, ret } (js/core/loadout.js carry / crew). Fresh guns, full magazines.
+  // lo: { main: { id, fit }, side: { id, fit }, ret, shield } (js/core/loadout.js carry / crew). Fresh guns, full magazines.
   setLoadout(lo, quiet = false) {
     this.guns = [carried(lo.main), carried(lo.side)]; this.ret = lo.ret || 'red'; this.slot = 0; this.w = this.guns[0]; this.swapT = 0;
-    if (!quiet && this.lod0) setFigureGun(this.lod0, this.w);
+    if (!quiet && this.lod0) { setFigureGun(this.lod0, this.w); if (lo.shield !== undefined) this.setShield(lo.shield); }   // (a loadout that does not speak of a shield leaves the one carried)
   }
   // the weapon in hand, as the rest of the game reads it: 'main' | 'side', its magazine and its reload
   get selKey() { return this.slot ? 'side' : 'main'; }
@@ -60,8 +63,64 @@ export class Soldier extends Unit {
   get lightOn() { return this.w.lightOn && this.w.st.light && this.alive && !this.aboard && !this.gun && !this.swim; }
   // how much further computer-controlled marines spot this one (a laser's beam, a flashlight that is on)
   get seenK() { return this.w.st.seen * (this.lightOn ? LIGHT.seen : 1); }
-  switchTo(i) {
+  // ---- the shield (js/core/arsenal.js SHIELDS holds every number) ----
+  // u.shield: null, or { id, cfg, want (raised is wanted), k (0 on the back .. 1 raised), up (fully raised: it covers),
+  //   busy (being raised or put away: no cover, no firing), aim (the Tactical: 0 hip .. 1 aiming over the corner),
+  //   rect (where the slab is now, shieldRect), marks [{ x, y, r, a, glass }], glassHits, stage (0..3 cracks), ver (bumped
+  //   whenever marks or stage change: the models repaint), hitT, back (the gun to go back to when it is put away) }
+  setShield(id) {
+    const cfg = SHIELD[id] && SHIELD[id].ready ? SHIELD[id] : null;
+    this.shield = cfg ? { id: cfg.id, cfg, want: false, k: 0, up: false, busy: false, aim: 0, rect: shieldRect(cfg.id, false, 0), marks: [], glassHits: 0, stage: 0, ver: 0, hitT: -99, back: -1, hits: 0 } : null;
+    if (this.lod0) setFigureShield(this.lod0, cfg ? { id: cfg.id, nation: this.nation } : null);
+  }
+  get shieldUp() { return !!this.shield && this.shield.up; }
+  // G / SHIELD: raise it, or put it away. Not while swimming, aboard or on a gun mount.
+  toggleShield(on) {
+    const S = this.shield; if (!S || !this.alive || this.aboard || this.gun || this.swim) return false;
+    S.want = on === undefined ? !S.want : !!on;
+    if (S.want && S.cfg.pistolOnly && this.slot === 0) { S.back = 0; this.switchTo(1, true); }   // the Tactical: the pistol comes out with it
+    return true;
+  }
+  // every frame: how far it is up, what it forbids, where the slab stands
+  shieldStep(dt, c) {
+    const S = this.shield, cfg = S.cfg, was = S.k;
+    if (this.swim) S.want = false;
+    S.k = clamp(S.k + (S.want ? dt / cfg.up : -dt / cfg.down), 0, 1); S.up = S.k >= 1; S.busy = S.k > 0 && S.k < 1;
+    if (S.k > 0) { c.run = false; if (!cfg.jump) c.jump = false; if (!cfg.canCrouch) c.crouch = false; }
+    if (S.k <= 0 && was > 0 && S.back === 0) { S.back = -1; this.switchTo(0); }   // put away: the main gun comes back to hand
+    const want = S.up && cfg.aim && this.ads > 0.5 ? 1 : 0;
+    S.aim = !cfg.aim || !S.up ? 0 : this.isPlayer ? clamp(this.ads, 0, 1) : clamp(S.aim + (want ? 1 : -1) * dt / cfg.aimTime, 0, 1);
+    shieldRect(cfg.id, !!c.crouch, S.aim, S.rect);
+  }
+  // A round that would hit this marine (p0 -> p1, world): 0 = the shield plays no part (the hit stands), 1 = the slab stops
+  // it (`hit` is set to where), 2 = it goes past (he is behind the slab and the round finds no open part of him).
+  shieldTest(p0, p1, def, hit) {
+    const S = this.shield; if (!S || !S.up || this.aboard || this.gun || (def && (def.type !== 'gun' || def.dmg > S.cfg.stops))) return 0;
+    const s = Math.sin(this.look), c = Math.cos(this.look), ax = p0.x - this.pos.x, az = p0.z - this.pos.z, dx = p1.x - p0.x, dz = p1.z - p0.z;
+    _sa[0] = ax * c - az * s; _sa[1] = p0.y - this.pos.y; _sa[2] = -ax * s - az * c; _sd[0] = dx * c - dz * s; _sd[1] = p1.y - p0.y; _sd[2] = -dx * s - dz * c;
+    const r = shieldRound(S.id, !!this.ctl.crouch, S.aim, _sa, _sd, this.box.y1, _so);
+    if (r === 'open' || r === 'hit') return 0; if (r === 'past') return 2;
+    const t = (S.cfg.fwd - _sa[2]) / _sd[2]; hit.copy(p0).addScaledVector(_l.copy(p1).sub(p0), t);
+    this.shieldStruck(_so.x, _so.y); return 1;
+  }
+  // the slab has stopped a round at (x, y) of its own face: a mark is left, and the Tactical's window cracks
+  shieldStruck(x, y) {
+    const S = this.shield, cfg = S.cfg, W = cfg.win, glass = Math.abs(x) < W.w / 2 && Math.abs(y - W.y) < W.h / 2;
+    S.marks.push({ x, y, r: glass ? 0.035 : rand(0.045, 0.075), a: rand(0, 6.28), glass }); if (S.marks.length > cfg.marks) S.marks.shift();
+    S.hits++; S.hitT = world.t; S.ver++;
+    if (glass && cfg.glass) { S.glassHits++; S.stage = cfg.glass.cracks.filter((n) => S.glassHits >= n).length; }
+  }
+  // an explosion `d` metres away of reach `radius`: behind a raised shield it still shoves the marine back
+  knock(from, k) {
+    const S = this.shield; if (!S || S.k <= 0 || !(k > 0)) return;
+    _l.set(this.pos.x - from.x, 0, this.pos.z - from.z); const n = _l.length() || 1, v = S.cfg.knock * clamp(k, 0, 1);
+    this.kx += (_l.x / n) * v; this.kz += (_l.z / n) * v; S.hitT = world.t;
+  }
+  switchTo(i, forShield = false) {
     if (i === this.slot || !this.guns[i]) return false;
+    // behind a shield: the Heavy leaves no hand for a gun; the Tactical takes the pistol only, so asking for the main gun puts it away
+    const S = this.shield;
+    if (S && S.k > 0 && !forShield) { if (!S.cfg.fire) return false; if (S.cfg.pistolOnly && i === 0 && S.want) { S.want = false; S.back = 0; return false; } if (S.cfg.pistolOnly && i === 0) return false; }
     this.w.reloadT = 0; // a magazine change that was not finished starts again
     this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.w); this._lamp = false;
     return true;
@@ -84,6 +143,7 @@ export class Soldier extends Unit {
     if (!V2 || !outfit) return;
     const o = { role: 'marine', helmet: outfit.helmet, uniform: outfit.uniform, acc: outfit.acc }, key = JSON.stringify(o); if (key === this._outfit) return; this._outfit = key; this.outfit = outfit;
     const old = this.lod0; this.lod0 = buildSoldier(this.nation, { ...o, gun: this.w }); this._lamp = false; this.root.remove(old); this.root.add(this.lod0);
+    if (this.shield) setFigureShield(this.lod0, { id: this.shield.id, nation: this.nation });
   }
   updateLod(cam) { this.camDist = this.pos.distanceTo(cam); this.root.visible = !this.aboard && this.camDist < this.lodDist * 1.5 && !this.hideBody; }
   eye(out) { return out.set(this.pos.x, this.pos.y + (this.swim ? 0.25 : this.ctl.crouch ? 1.15 : 1.68), this.pos.z); }
@@ -115,7 +175,8 @@ export class Soldier extends Unit {
     this.t += dt; this.cd -= dt; this.inside = false; // inside: within a ship's interior (hidden from the outside world)
     if (!this.alive) {
       this.deadT = (this.deadT || 0) + dt;
-      if (V2) { const e = this._ex; e.dead = this.deadT; e.dist = this.camDist || 0; e.fire = 9; e.reload = -1; e.land = 0; animateSoldier(this.lod0, 'dead', this.t, 0, 0, e); this.groundShadow(); } // falls and stays down
+      if (this.shield) { this.shield.want = false; this.shield.k = 0; this.shield.up = false; }
+      if (V2) { const e = this._ex; e.dead = this.deadT; e.dist = this.camDist || 0; e.fire = 9; e.reload = -1; e.land = 0; e.shield = this.shield; animateSoldier(this.lod0, 'dead', this.t, 0, 0, e); this.groundShadow(); } // falls and stays down
       else this.lod0.rotation.x = Math.max(-1.5, this.lod0.rotation.x - dt * 4);
       if (this.on && this.on.alive !== undefined) this.on.toWorld(this.local, this.pos); if (this.deadT > (V2 ? 14 : 6)) world.remove(this); this.sync(); return;
     }
@@ -127,6 +188,7 @@ export class Soldier extends Unit {
     if (!this.isPlayer) this.ads = this.ctl.fire ? 1 : 0;   // (the player's is set by js/sim/player.js from the aim button and the gun's aim time)
     const lit = this.lightOn; if (lit !== this._lamp) { this._lamp = lit; figureLamp(this.lod0, lit); }
     if (lit && (this._dz -= dt) <= 0) { this._dz = 0.2; this.dazzle(); }
+    if (this.shield && (this.aboard || this.gun)) { this.shield.want = false; this.shield.k = 0; this.shield.up = false; this.shield.busy = false; }
     if (this.aboard) { const h = this.aboard; if (!h.alive) { this.aboard = null; this.kill(h.lastHitBy || null); return; } this.pos.copy(h.pos); this.vel.copy(h.vel); this.quat.copy(h.quat); return; }
     const c = this.ctl;
     if (this.gun) {
@@ -137,11 +199,13 @@ export class Soldier extends Unit {
         this.local.copy(_a); this.on = u; return;
       }
     }
+    const S = this.shield; if (S) this.shieldStep(dt, c);
     // movement in the horizontal plane, relative to where the soldier is looking
-    const sp = (this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6) * (this.swim ? 1 : w.st.move * (this.ads > 0.5 && !c.run ? HANDLING.adsMove : 1));
+    const sp = (this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6) * (this.swim ? 1 : w.st.move * (S && S.k > 0 ? S.cfg.walk * (S.aim > 0.5 ? S.cfg.aimWalk : 1) : this.ads > 0.5 && !c.run ? HANDLING.adsMove : 1));
     const len = Math.hypot(c.mx, c.mz) || 1, mx = (c.mx / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0), mz = (c.mz / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0);
     const s = Math.sin(this.look), co = Math.cos(this.look);
     let wx = (-s * mz + co * mx) * sp, wz = (-co * mz - s * mx) * sp; // mz forward, mx right
+    if (this.kx || this.kz) { wx += this.kx; wz += this.kz; const kd = Math.exp(-5 * dt); this.kx *= kd; this.kz *= kd; if (Math.abs(this.kx) + Math.abs(this.kz) < 0.05) this.kx = this.kz = 0; }   // shoved by an explosion
     this.moving = Math.hypot(wx, wz) / sp || 0;
     if (this.on) {
       const ship = this.on;
@@ -195,7 +259,7 @@ export class Soldier extends Unit {
       if (this.airT > 0.09 && !this.swim) this.state = 'air';
       if ((this.camDist || 0) < 500) {
         const e = this._ex; e.fire = this.t - this.shotT; e.reload = w.reloadT > 0 ? 1 - w.reloadT / w.st.reload : -1; e.vy = this.vy; e.land = this.land; e.dist = this.camDist || 0;
-        e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1);
+        e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1); e.shield = S;
         animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch, e); this.groundShadow();
       }
     } else if ((this.camDist || 0) < 500) animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch);
@@ -213,8 +277,9 @@ export class Soldier extends Unit {
   // air, tighter crouched. Computer-controlled marines fire shouldered but hurried, and far wider while dazzled.
   spread() {
     const st = this.w.st, c = this.ctl, a = this.ads, bip = c.crouch && st.crouch ? st.crouch.ads || 1 : 1;
-    if (!this.isPlayer) return (st.ads / 1000) * HANDLING.aiSpread * (this.dazzT > world.t ? LIGHT.dazzleSpread : 1);
-    let s = lerp(st.hip, st.ads * bip, a) / 1000;
+    const S = this.shield, sh = S && S.k > 0 ? S.cfg : null;   // behind the Tactical: wider from the hip beside its edge
+    if (!this.isPlayer) return (st.ads / 1000) * HANDLING.aiSpread * (this.dazzT > world.t ? LIGHT.dazzleSpread : 1) * (sh ? lerp(sh.hip, sh.aimSpread, S.aim) : 1);
+    let s = lerp(st.hip * (sh ? sh.hip : 1), st.ads * bip * (sh ? sh.aimSpread : 1), a) / 1000;
     s *= 1 + (1 - a) * HANDLING.moveSpread * this.moving * (c.run || !this.grounded ? 2 : 1); if (c.crouch) s *= HANDLING.crouchSpread;
     return s;
   }
@@ -222,6 +287,7 @@ export class Soldier extends Unit {
     const w = this.w, st = w.st;
     if (this.cd > 0 || w.reloadT > 0 || this.swapT > 0) return false;
     if (V2 && this.sprintT > 0) return false;
+    const S = this.shield; if (S && S.k > 0 && (!S.cfg.fire || !S.up || (S.cfg.pistolOnly && this.slot !== 1))) return false;   // the Heavy: never; the Tactical: the pistol, once it is up
     if (!st.auto && this.isPlayer) { if (this._held) return false; this._held = true; }   // one round a press
     if (w.mag <= 0) { if (!this._dry) { this._dry = true; audio.play('click', { pos: this.pos }); } this.reload(); return false; }
     this._dry = false;

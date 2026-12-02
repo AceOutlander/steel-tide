@@ -6,7 +6,7 @@ import { weapons } from './weapons.js';
 import { spot, makeWay } from './rearm.js';
 import { flyToward, seekLock } from './jet.js';
 import { WEAPONS, REARM } from '../core/config.js';
-import { AWARE, HANDLING, LIGHT } from '../core/arsenal.js';
+import { AWARE, HANDLING, LIGHT, SHIELD_AI } from '../core/arsenal.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3();
 const sgn = (nation) => (nation === 'aethia' ? 1 : -1);
@@ -373,7 +373,19 @@ class MarineAI {
       // the guns: with the rifle empty and the enemy close, the sidearm comes out instead of a magazine change; back to the
       // rifle (and a fresh magazine) when it is quiet or the pistol is empty too. The flashlight goes on below decks.
       const near = this.target && this.target.pos.distanceTo(u.pos) < HANDLING.aiPistol;
-      if (u.slot === 0 && u.guns[0].mag <= 0 && near && u.guns[1].mag > 0) u.switchTo(1);
+      const S = u.shield;
+      if (S) {
+        // A shield carrier: the Tactical goes up when a known enemy is near or rounds come in from the front, and the marine fights
+        // on with the pistol; the Heavy (no firing behind it) goes up only while rounds are coming in from the front, and comes
+        // down again to shoot back once it has been quiet. Either stays up SHIELD_AI.hold seconds after the last reason.
+        const by = u.lastHitBy, hot = Math.max(u.lastHitT ?? -99, S.hitT) > world.t - SHIELD_AI.hold;
+        const front = !by || !by.pos || -Math.sin(u.look) * (by.pos.x - u.pos.x) - Math.cos(u.look) * (by.pos.z - u.pos.z) > 0;
+        const reason = !u.swim && ((hot && front) || (S.cfg.fire && !!this.target && this.target.kind === 'soldier' && this.target.pos.distanceTo(u.pos) < SHIELD_AI.raise));
+        if (reason) this.shT = world.t;
+        const up = world.t - (this.shT ?? -99) < SHIELD_AI.hold * (S.cfg.fire ? 1 : 0.6); if (up !== S.want) u.toggleShield(up);
+      }
+      if (S && S.k > 0) { /* behind a shield the gun in hand is the shield's business (js/sim/soldier.js) */ }
+      else if (u.slot === 0 && u.guns[0].mag <= 0 && near && u.guns[1].mag > 0) u.switchTo(1);
       else if (u.slot === 1 && (!near || u.guns[1].mag <= 0)) { u.switchTo(0); u.reload(); }
       u.w.lightOn = !!u.inside;
       if (!u.on && !this.target) { const pad = world.pads[u.nation === 'aethia' ? 1 : 0]; this.goal = _c.set(pad.x + rand(-25, 25), 0, pad.z + rand(-25, 25)).clone(); } else if (u.on) this.goal = null;

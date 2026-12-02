@@ -100,6 +100,19 @@ export const dev = {
     u.setLoadout({ main: { id: u.guns[0].id, fit: main }, side: { id: u.guns[1].id, fit: side }, ret }); S.app.advance(0.6); return u.guns.map((g) => g.id + ' ' + JSON.stringify(g.fit));
   },
   aim(on = true, secs = 0.8) { const S = window.__steelTide; S.input.mrmb = !!on; S.app.advance(secs); return S.player.zoom; },
+  // Behind the passcode lock: dev.shield('tactical' | 'heavy' | '', up) gives the player's marine a shield (or takes it away)
+  // without buying it; up = true raises it at once. dev.shieldHits(n, glass, unit) lands n rounds on a shield's face (glass:
+  // on its window), on the player's or on the given marine's.
+  shield(id = 'tactical', up = false) {
+    if (!devlock.open) return false; const S = window.__steelTide, u = S.player.unit; if (!u || u.kind !== 'soldier') return false;
+    u.setShield(id); if (up && u.shield) { u.toggleShield(true); S.app.advance(u.shield.cfg.up + 0.3); } return u.shield ? { id: u.shield.id, up: u.shield.up } : null;
+  },
+  shieldHits(n = 6, glass = false, unit = null) {
+    if (!devlock.open) return false; const u = unit || window.__steelTide.player.unit, S = u && u.shield; if (!S) return false;
+    const c = S.cfg, W = c.win; let seed = 11 + S.marks.length; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < n; i++) { if (glass) u.shieldStruck((r() - 0.5) * W.w * 0.8, W.y + (r() - 0.5) * W.h * 0.7); else u.shieldStruck((r() - 0.5) * c.w * 0.8, c.h * (0.08 + r() * 0.84)); }
+    return { marks: S.marks.length, stage: S.stage };
+  },
   lockState() { return { open: devlock.open, wait: devlock.wait, fails: devlock.fails, local: devlock.local }; },
   lockHash(hash) { return devlock.useHash(hash); },
   codeHash(code) { return codeHash(code); },
@@ -275,7 +288,7 @@ export const dev = {
     if (this._fig) gfx.scene.remove(this._fig);
     const fig = H.buildSoldier(o.nation || 'aethia', o); this._fig = fig;
     const u = s.player.unit, sd = gfx.sunDir; fig.position.set(u ? u.pos.x : 0, 420, u ? u.pos.z : 0); fig.rotation.y = Math.atan2(-sd.x, -sd.z) + (o.turn ?? 0.5); gfx.scene.add(fig);
-    H.animateSoldier(fig, o.state || 'idle', o.t ?? 1.3, o.moving || 0, o.pitch || 0, { snap: true, dist: o.dist ?? 0, phase: o.phase }); fig.updateMatrixWorld(true);
+    H.animateSoldier(fig, o.state || 'idle', o.t ?? 1.3, o.moving || 0, o.pitch || 0, { snap: true, dist: o.dist ?? 0, phase: o.phase, shield: H.shieldEx(o) }); fig.updateMatrixWorld(true);
     const tw = 400, th = 450, out = document.createElement('canvas'); out.width = tw * 4; out.height = th * 2; const ctx = out.getContext('2d');
     const keep = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, near: cam.near }; cam.near = 0.05;
     const views = o.views || [[[0, 0.93, -3.3], [0, 0.93, 0], 34], [[-2.0, 1.15, -2.65], [0, 0.93, 0], 34], [[3.3, 0.93, 0], [0, 0.93, 0], 34], [[0, 0.93, 3.3], [0, 0.93, 0], 34],
@@ -319,7 +332,7 @@ export const dev = {
     list.forEach((o, i) => {
       if (this._fig) gfx.scene.remove(this._fig);
       const fig = H.buildSoldier(o.nation || 'aethia', o); this._fig = fig; fig.position.set(u ? u.pos.x : 0, 420, u ? u.pos.z : 0); fig.rotation.y = Math.atan2(-sd.x, -sd.z) + (o.turn ?? 0.45); gfx.scene.add(fig);
-      H.animateSoldier(fig, o.state || 'idle', o.t ?? 1.3, o.moving || 0, o.pitch || 0, { snap: true, dist: o.dist ?? 0, phase: o.phase }); fig.updateMatrixWorld(true); tris.push(fig.userData.tris[0]);
+      H.animateSoldier(fig, o.state || 'idle', o.t ?? 1.3, o.moving || 0, o.pitch || 0, { snap: true, dist: o.dist ?? 0, phase: o.phase, shield: H.shieldEx(o) }); fig.updateMatrixWorld(true); tris.push(fig.userData.tris[0]);
       (o.views || [[[-0.9, 1.05, -3.2], [0, 0.93, 0], 34], [[-0.2, 1.7, -0.74], [0, 1.66, 0], 30]]).forEach((v, r) => {
         cam.position.copy(fig.localToWorld(new V(...v[0]))); cam.lookAt(fig.localToWorld(new V(...v[1]))); cam.fov = v[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); s.app.present(0, false, true);
         const sh = src.height, sw = Math.min(src.width, sh * tw / th); ctx.drawImage(src, (src.width - sw) / 2, 0, sw, sh, i * tw, r * th, tw, th);

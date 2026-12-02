@@ -106,7 +106,13 @@ export async function unit(type, nation = 'aethia', opts = {}) {
     player.pitch = 0.5; adv(0.1); const m0 = u().mag; p = T.down('fire'); adv(0.6); T.up(p); adv(0.1); ok('FIRE fires the rifle', u().mag < m0, m0 + ' -> ' + u().mag);
     T.tap('reload'); adv(0.2); ok('RELOAD reloads', u().reloadT > 0, r2(u().reloadT)); adv(3);
     lookTest(); weaponSwitch(); ads();
-    ok('SHIELD is hidden without a shield', !shown('shield')); u().shield = true; adv(0.3); ok('SHIELD shows once the marine has one', shown('shield')); u().shield = undefined; adv(0.3);
+    // the SHIELD button: there only while a shield is carried; a tap raises it (the Tactical brings the pistol out), a tap puts it away
+    { const had = u().shield ? u().shield.id : '', gun0 = u().slot; u().setShield(''); adv(0.3); ok('SHIELD is hidden without a shield', !shown('shield'));
+      u().setShield('tactical'); u().selKey = 'main'; adv(0.6); ok('SHIELD shows once the marine carries one', shown('shield'));
+      T.tap('shield'); adv(1.2); const up = u().shield.up, slot = u().slot, lit = !!document.querySelector('[data-tb="shield"].on, [data-tb="shield"].lit');
+      ok('SHIELD raises the shield', up && slot === 1, `up ${up}, gun ${slot}, lit ${lit}`);
+      T.tap('shield'); adv(1.2); ok('SHIELD again puts it away, and the main gun comes back', u().shield.k === 0 && u().slot === 0, `k ${u().shield.k}, gun ${u().slot}`);
+      u().setShield(had); u().switchTo(gun0); adv(0.6); }   // (the gun that was in hand is in hand again: the checks below go on from it)
     // enter / exit: fly the nearest landed helicopter of our side, then get out again
     const ship = u().on, h = ship && world.units.find((x) => x.kind === 'heli' && x.alive && x.nation === u().nation && x.state === 'landed' && x.on === ship && !x.isPlayer);
     if (h) {

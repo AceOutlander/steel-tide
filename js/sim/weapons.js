@@ -166,7 +166,11 @@ export const weapons = {
     for (const u of world.units) {
       if (!u.alive || u === skip) continue;
       const d = u.distToPoint ? u.distToPoint(pos) : Math.max(0, u.pos.distanceTo(pos) - u.radius * 0.6);
-      if (d < radius) u.damage(dmg * (1 - d / radius) * (u === owner ? 0.5 : 1), owner, pos, def);
+      if (d < radius) {
+        // behind a raised shield an explosion still hurts (the shield's own share of it) and shoves the marine back
+        const sh = u.shield && u.shield.k > 0 ? u.shield.cfg : null; if (sh) u.knock(pos, 1 - d / radius);
+        u.damage(dmg * (1 - d / radius) * (u === owner ? 0.5 : 1) * (sh ? sh.blast : 1), owner, pos, def);
+      }
     }
   },
 
@@ -201,6 +205,8 @@ export const weapons = {
           const dx = u.pos.x - mx, dy = u.pos.y - my, dz = u.pos.z - mz;
           if (dx * dx + dy * dy + dz * dz > r * r) continue;
           if (u.hitTest(_a, _b, _hit, def.aa || def.key === 'cannon' ? 5 : def.type === 'shell' ? 1.5 : 0.6)) {
+            // a marine behind a raised shield (js/sim/soldier.js shieldTest): the slab stops the round, or it goes past him
+            if (u.shield && u.shield.up) { const sh = u.shieldTest(_a, _b, def, _hit); if (sh === 2) continue; if (sh === 1) { const k = u.shield.cfg.through; if (k > 0) u.damage(def.dmg * damageFactor(def, u) * k, owner, _hit, def); fx.spark(_hit, _c.set(0, 1, 0)); if (Math.random() < 0.6) audio.play('hit', { pos: _hit, vol: 0.35 }); dead = true; break; } }
             u.damage(def.dmg * damageFactor(def, u) * fall(def, (def.life - B.life[i]) * def.speed), owner, _hit, def);
             if (def.type === 'shell') { const big = def.key === 'heavy'; fx.explosion(_hit, big ? 16 : 6, false); audio.play(big ? 'shellHit' : 'shellHitSmall', { pos: _hit, vol: big ? 1.2 : 0.9 }); if (def.splash) this.blast(_hit, def.splash, def.dmg * 0.4, def, owner, u); if (owner.isPlayer) world.shellFall(owner, _hit, B.tg[i], u); }
             else { fx.spark(_hit, _c.set(0, 1, 0)); if (Math.random() < 0.25) audio.play('hit', { pos: _hit, vol: 0.5 }); }

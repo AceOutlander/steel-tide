@@ -52,7 +52,11 @@ export const player = {
     else if (input.tap('camera')) { const l = MODES[u.kind]; this.mode = l[(l.indexOf(this.mode) + 1) % l.length]; if (this.mode === 'gunner' && !u.mounts.some((m) => m.key === u.selKey)) this.mode = 'chase'; this.scope = false; }
     // aiming: a marine's sight comes up in the time the gun in hand takes (js/core/arsenal.js `aim`); everything else zooms as before
     const onFoot = u.kind === 'soldier' && !u.aboard && !u.gun;
-    if (onFoot) { const want = input.rmb && u.swapT <= 0 && !u.swim ? 1 : 0; this.zoom = approach(this.zoom, want, dt / Math.max(0.05, u.w.st.aim * (want ? 1 : 0.7))); u.ads = this.zoom * (u.sprintT > 0 ? 0 : 1); }
+    if (onFoot) {
+      // behind a shield: no aiming with the Heavy; with the Tactical, aiming is the lean over its top corner and takes the shield's own time
+      const S = u.shield, sk = S && S.k > 0 ? S.cfg : null, want = input.rmb && u.swapT <= 0 && !u.swim && !(sk && (!sk.aim || !S.up)) ? 1 : 0;
+      this.zoom = approach(this.zoom, want, dt / Math.max(0.05, sk && sk.aimTime ? sk.aimTime : u.w.st.aim * (want ? 1 : 0.7))); u.ads = this.zoom * (u.sprintT > 0 ? 0 : 1);
+    }
     else this.zoom = damp(this.zoom, input.rmb ? 1 : 0, 10, dt);
     const heli = u.kind === 'heli' && u.state === 'fly';
     if (u.kind === 'jet' && u.state === 'fly') {
@@ -235,6 +239,7 @@ export const player = {
     c.mx = input.axis('left', 'right'); c.mz = input.axis('throttleDown', 'throttleUp'); c.run = input.on('run'); c.crouch = input.on('crouch'); c.jump = input.tap('jump'); c.fire = this.lmb;
     if (input.tap('reload')) u.reload();
     if (input.tap('light') && u.toggleLight()) audio.play('click');
+    if (input.tap('shield') && u.toggleShield()) audio.play('click');   // G / SHIELD: raise it, or put it away
     // context action: guns, helicopters, climbing out of the water
     let act = null;
     if (u.on) {
@@ -255,7 +260,7 @@ export const player = {
       if (sh.distToPoint(u.pos) < 9) { act = { text: `<kbd>E</kbd> Climb aboard ${sh.name || 'the ship'}`, run: () => { sh.toLocal(u.pos, _a); let best = null, bd = 1e9; for (const d of sh.model.decks) { const x = clamp(_a.x, d.x0 + 0.6, d.x1 - 0.6), z = clamp(_a.z, d.z0 + 0.6, d.z1 - 0.6), dd = Math.hypot(x - _a.x, z - _a.z) + d.y * 0.2; if (dd < bd) { bd = dd; best = { x, y: d.y, z }; } } if (best) { u.swim = false; u.placeOn(sh, _b.set(best.x, best.y, best.z)); } } }; break; }
     }
     if (act) { this.prompt = act.text; if (input.tap('use')) act.run(); }
-    this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard' : 'WASD move  Shift run  C crouch  Space jump  LMB fire  RMB aim  R reload  1/2 gun' + (u.w.st.light ? '  F light' : '') + '  E use';
+    this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard' : 'WASD move  Shift run  C crouch  Space jump  LMB fire  RMB aim  R reload  1/2 gun' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
   },
 
   // ---- camera ----------------------------------------------------------------------------------------------------------------

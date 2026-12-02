@@ -152,8 +152,9 @@ def cut_people(tmp):
 def cut_weapons(tmp, only=()):
     """The marine weapons (tools/weapons/): every detail level kept (the one first-person gun is drawn from the near
     level on a phone too, and the geometry is small), textures halved (rifles 2048 -> 1024, sights 1024 -> 512, the
-    other parts 512 -> 256). assets/weapons/<id>.glb -> assets/weapons/m/<id>.glb, att/<id>.glb -> m/att/<id>.glb."""
-    for sub in ('', 'att'):
+    other parts 512 -> 256, the shields 1024 -> 512). assets/weapons/<id>.glb -> assets/weapons/m/<id>.glb,
+    att/<id>.glb -> m/att/<id>.glb, shield/<id>_<nation>.glb -> m/shield/<id>_<nation>.glb."""
+    for sub in ('', 'att', 'shield'):
         src_dir = os.path.join(WEP, sub); out_dir = os.path.join(WEP, 'm', sub)
         if not os.path.isdir(src_dir): continue
         os.makedirs(out_dir, exist_ok=True)

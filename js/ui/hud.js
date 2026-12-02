@@ -47,13 +47,13 @@ export const hud = {
       <div class="thr" id="h-thr"><i></i><b></b></div>
       <div id="h-weap" class="hud-box"></div><div id="h-econ" class="hud-box"><div id="h-rank"><img id="h-rkb" class="badge" alt="" draggable="false"><div class="rk"><div class="rkn"><b id="h-rkn"></b><span id="h-rkx"></span></div><i><u id="h-rkf"></u></i></div></div><div id="h-wallet"></div></div><div id="h-pops"></div>
       <div id="h-promo" hidden><img class="pb" alt="" draggable="false"><div class="pt"><b class="p1">PROMOTED!</b><b class="p2"></b><span class="p3"></span></div></div>
-      <div id="h-cross" class="r"><i class="l t"></i><i class="l b"></i><i class="l lf"></i><i class="l rt"></i><i class="ring"></i><i class="dot"></i></div><div id="h-rinfo"></div><div id="h-hitx" hidden></div><div id="h-dmg" hidden></div><div id="h-dirs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="h-cross" class="r"><i class="l t"></i><i class="l b"></i><i class="l lf"></i><i class="l rt"></i><i class="ring"></i><i class="dot"></i></div><div id="h-rinfo"></div><div id="h-shield" hidden><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100"/><path d="M22 11l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9v-6z"/></svg><b></b></div><div id="h-hitx" hidden></div><div id="h-dmg" hidden></div><div id="h-dirs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div id="h-lead" class="mark" hidden><i></i><span></span></div><div id="h-fall0" class="mark fall" hidden><span></span></div><div id="h-fall1" class="mark fall" hidden><span></span></div><div id="h-fall2" class="mark fall" hidden><span></span></div>
       <div id="h-nose" class="mark" hidden><i></i></div><div id="h-fpm" class="mark" hidden><i></i></div><div id="h-lock" class="mark" hidden><i></i><span></span></div><div id="h-aimtg" class="mark" hidden><i></i><b><u></u></b><span></span></div><div id="h-bomb" class="mark" hidden><i></i></div><div id="h-rearm" class="mark" hidden><i></i><span></span></div>
       <div id="h-stick" hidden><i></i></div>
       <div id="h-warn"></div><div id="h-prompt" hidden></div><div id="h-msg" hidden></div><div id="h-hint"></div>
       <div id="h-map" hidden><div class="mapwrap"><canvas width="640" height="640"></canvas><div class="scoreboard" id="h-sb"></div></div></div>`;
-    for (const id of ['vig', 'black', 'scope', 'scopetxt', 'feed', 'score', 'radar', 'rlbl', 'rleg', 'status', 'cl', 'nm', 'hp', 'grid', 'thr', 'weap', 'econ', 'rank', 'rkb', 'rkn', 'rkx', 'rkf', 'wallet', 'promo', 'pops', 'cross', 'rinfo', 'hitx', 'dmg', 'dirs', 'lead', 'fall0', 'fall1', 'fall2', 'nose', 'fpm', 'lock', 'aimtg', 'bomb', 'rearm', 'stick', 'warn', 'prompt', 'msg', 'hint', 'map', 'sb']) E[id] = el('h-' + id);
+    for (const id of ['vig', 'black', 'scope', 'scopetxt', 'feed', 'score', 'radar', 'rlbl', 'rleg', 'status', 'cl', 'nm', 'hp', 'grid', 'thr', 'weap', 'econ', 'rank', 'rkb', 'rkn', 'rkx', 'rkf', 'wallet', 'promo', 'pops', 'cross', 'rinfo', 'shield', 'hitx', 'dmg', 'dirs', 'lead', 'fall0', 'fall1', 'fall2', 'nose', 'fpm', 'lock', 'aimtg', 'bomb', 'rearm', 'stick', 'warn', 'prompt', 'msg', 'hint', 'map', 'sb']) E[id] = el('h-' + id);
     rctx = E.radar.querySelector('canvas').getContext('2d'); mctx = E.map.querySelector('canvas').getContext('2d');
     world.onFeed = (text, cls) => this.feed(text, cls);
   },
@@ -89,7 +89,7 @@ export const hud = {
       const gap = (0.12 + u.spread() * 26 + clamp(u.cd * 9, 0, 1) * 0.3) * (1 - player.zoom * 0.6);
       E.cross.style.setProperty('--gap', gap.toFixed(2) + 'em'); E.cross.style.opacity = clamp(1 - player.zoom * 1.6, 0, 1).toFixed(2);
     } else if (E.cross.style.opacity !== '') E.cross.style.opacity = '';
-    this.reticleInfo(u, veh, kind);
+    this.reticleInfo(u, veh, kind); this.shieldInfo(kind === 'foot' ? u.shield : null);
     this.feedback(u, veh, dt);
     E.cross.hidden = kind === 'none';
     if (jet && u.state === 'fly' && u.alive) {
@@ -234,11 +234,20 @@ export const hud = {
   reset(full) {
     for (const id of ['nose', 'fpm', 'lock', 'aimtg', 'bomb', 'lead', 'fall0', 'fall1', 'fall2', 'hitx', 'dmg', 'stick', 'scope']) { const n = E[id]; n.hidden = true; n._t = n._c = undefined; }
     for (const a of E.dirs.children) a.style.opacity = '0';
-    E.rinfo.textContent = ''; E.rinfo._t = ''; E.cross._c = ''; E.cross.style.opacity = '';
+    E.rinfo.textContent = ''; E.rinfo._t = ''; E.cross._c = ''; E.cross.style.opacity = ''; E.shield.hidden = true; E.shield._k = '';
     if (full) {
       world.hits.t = -9; world.hits.dmg = 0; world.hurts.length = 0; world.falls.length = 0; this.torpNear = '';
       E.warn._k = ''; E.warn.innerHTML = ''; E.prompt.hidden = true; E.prompt._t = ''; E.hint._t = null; E.grid._h = ''; E.weap._h = ''; warnT = 0; acc = 1; // redraw the panels at once
     }
+  },
+  // The shield's state, under the reticle: a ring that fills while it is being raised or put away (3.5 s for the Heavy), then
+  // a steady "SHIELD UP" badge for as long as it covers. Nothing is shown while it is on the back.
+  shieldInfo(S) {
+    const on = !!S && S.k > 0, key = !on ? '' : S.up ? 'up' : (S.want ? 'r' : 'l') + Math.round(S.k * 50);
+    if (E.shield._k === key) return; E.shield._k = key; E.shield.hidden = !on; if (!on) return;
+    const left = S.want ? (1 - S.k) * S.cfg.up : S.k * S.cfg.down;
+    E.shield.className = S.up ? 'up' : 'busy'; E.shield.querySelector('.fg').style.strokeDashoffset = String(100 - (S.want ? S.k : 1 - S.k) * 100);
+    E.shield.lastChild.textContent = S.up ? 'SHIELD UP' : `${S.want ? 'RAISING' : 'PUTTING AWAY'} ${left.toFixed(1)} s`;
   },
   // the line under the reticle: range to what is under it and the state of the weapon in hand
   reticleInfo(u, veh, kind) {
@@ -258,7 +267,7 @@ export const hud = {
     } else if (kind === 'heli' || kind === 'jet') {
       const w = veh.fw && veh.fw[veh.selKey], def = WEAPONS[veh.selKey];
       if (def) t = def.name + (w && w.ammo !== Infinity ? `  ·  ${w.ammo <= 0 ? 'EMPTY' : w.ammo}` : '');
-    } else if (kind === 'foot') t = u.reloadT > 0 ? 'RELOADING' : u.mag <= Math.max(2, u.w.st.mag * 0.17) ? `${u.mag} ROUNDS` : '';
+    } else if (kind === 'foot') t = u.shield && u.shield.k > 0 && !u.shield.cfg.fire ? 'NO FIRING BEHIND THE SHIELD' : u.reloadT > 0 ? 'RELOADING' : u.mag <= Math.max(2, u.w.st.mag * 0.17) ? `${u.mag} ROUNDS` : '';
     if (E.rinfo._t !== t) { E.rinfo.textContent = t; E.rinfo._t = t; }
   },
   // ---- hit markers, damage direction, shell-fall calls (every frame) ----
