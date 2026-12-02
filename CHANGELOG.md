@@ -1,5 +1,10 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.17.1 (the strobe blinks)
+
+- **IR Strobe:** its lamp now flashes once a second instead of staying lit.
+- **Chemlights on the Tac-Ops uniform:** moved forward so they sit clear of the chest gear.
+
 ## Beta 0.17.0 (the last accessories rebuilt)
 
 Every accessory in the Armory is now a real model. (Night-vision goggles are not a worn item yet; their model comes
