@@ -17,7 +17,9 @@
 # a third and two thirds of the wrist's roll); palmR (the little-finger side of the palm, so the palm can cup); idx, mid,
 # rng, pnk 1..3 (three bones a finger); th1R (the thumb's base joint), th2R, th3R.
 # Colour: vertex colours carry the shading and the darker parts (pads, strap, palm patch, cuff seam); the game multiplies
-# them by the uniform's cloth and glove colours. UVs are in tiles of 0.55 m (the camouflage tile). No baked texture atlas.
+# them by the uniform's cloth and glove colours. UVs are in tiles of 0.55 m (the camouflage tile). A second UV set (the arm
+# unwrapped: the angle round it, the length along it) carries the detail maps bake_maps() draws: fparms_n.webp (normal: folds,
+# seams, stitching, pad edges, strap) and fparms_orm.webp (occlusion in R, roughness in G), 512 x 1024.
 import bpy, bmesh, math, os, sys, shutil
 from mathutils import Vector, Matrix
 
@@ -40,6 +42,8 @@ THUMB = [(0.190, 0.838, -0.028), (0.178, 0.806, -0.058), (0.168, 0.778, -0.078),
 TH_R = 0.0122
 PADS = [((AX + 0.0128, k + 0.003, z), (0.0042, 0.0115, 0.0092)) for _, z, k, _, _ in FINGERS] + [((AX + 0.0150, 0.812, -0.004), (0.0038, 0.024, 0.031))]
 STRAP = (0.8605, 0.8745)
+SV, GV = (0.88, 1.47), (0.65, 0.955)      # the lengths of arm the baked maps cover: the sleeve (lower half of the image), the glove (upper half)
+TEX = 512                                 # the baked maps are TEX wide and 2 * TEX high
 
 BONES = [('uarmR', None, (AX, SH_Y, 0)), ('larmR', 'uarmR', (AX, EL_Y, 0)), ('handR', 'larmR', (AX, WR_Y, 0)), ('elbowR', 'uarmR', (AX, EL_Y, 0)),
          ('tw1R', 'larmR', (AX, TW1_Y, 0)), ('tw2R', 'larmR', (AX, TW2_Y, 0)), ('palmR', 'handR', (AX, 0.845, 0.012))]
@@ -152,7 +156,7 @@ def build_sleeve():
     for i in range(len(rings) - 1):
         for k in range(seg): bm.faces.new((rings[i][k], rings[i][(k + 1) % seg], rings[i + 1][(k + 1) % seg], rings[i + 1][k]))
     bm.faces.new(rings[0][::-1])
-    uv = bm.loops.layers.uv.new('UVMap'); cl = bm.loops.layers.color.new('Color')
+    uv = bm.loops.layers.uv.new('UVMap'); uv2 = bm.loops.layers.uv.new('Bake'); cl = bm.loops.layers.color.new('Color')
     for f in bm.faces:
         ks = []
         for l in f.loops:
@@ -160,13 +164,13 @@ def build_sleeve():
         wrap = max(ks) - min(ks) > math.pi
         for l, a in zip(f.loops, ks):
             if wrap and a < math.pi: a += 2 * math.pi
-            g = G(l.vert.co); l[uv].uv = ((a + math.pi * 0.5) * 0.046 / 0.55, g[1] / 0.55); c = max(0.0, min(1.0, col.get(l.vert, 1.0))); l[cl] = (c, c, c, 1)
+            g = G(l.vert.co); l[uv].uv = ((a + math.pi * 0.5) * 0.046 / 0.55, g[1] / 0.55); l[uv2].uv = (a / (2 * math.pi), 0.5 * (g[1] - SV[0]) / (SV[1] - SV[0])); c = max(0.0, min(1.0, col.get(l.vert, 1.0))); l[cl] = (c, c, c, 1)
     me = bpy.data.meshes.new('sleeve'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     ob = bpy.data.objects.new('sleeve', me); bpy.context.collection.objects.link(ob); return ob
 
 def paint_glove(ob):
-    me = ob.data; uv = me.uv_layers.new(name='UVMap'); ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER')
+    me = ob.data; uv = me.uv_layers.new(name='UVMap'); uv2 = me.uv_layers.new(name='Bake'); ca = me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER')
     def shade(g):
         x, y, z = g; c = 1.0
         for cc, s in PADS:
@@ -183,7 +187,49 @@ def paint_glove(ob):
         wrap = max(ks) - min(ks) > math.pi
         for li, a in zip(p.loop_indices, ks):
             if wrap and a < math.pi: a += 2 * math.pi
-            g = G(me.vertices[me.loops[li].vertex_index].co); uv.data[li].uv = (a * 0.03 / 0.12, g[1] / 0.12); c = shade(g); ca.data[li].color = (c, c, c, 1)
+            g = G(me.vertices[me.loops[li].vertex_index].co); uv.data[li].uv = (a * 0.03 / 0.12, g[1] / 0.12); uv2.data[li].uv = (a / (2 * math.pi), 0.5 + 0.5 * (g[1] - GV[0]) / (GV[1] - GV[0])); c = shade(g); ca.data[li].color = (c, c, c, 1)
+
+def bake_maps():
+    """The detail maps, drawn in the arm's own unwrapped space (u = the angle round the arm, v = along it): a height field of
+    the sleeve's folds, seam and cuff stitching and of the glove's finger seams, pad edges, strap and ribbed wrist, turned
+    into a tangent-space normal map; and an occlusion (R) + roughness (G) map. Written as WebP beside the model."""
+    import numpy as np
+    W = TEX; ang = (np.arange(W) + 0.5) / W * 2 * np.pi; A = ang[None, :]; ca, sa = np.cos(A), np.sin(A)
+    def band(y, y0, w): return np.exp(-((y - y0) / w) ** 2)
+    # ---- sleeve
+    ys = SV[0] + (np.arange(W) + 0.5) / W * (SV[1] - SV[0]); Y = ys[:, None]
+    Hs = 0.9 * band(Y, EL_Y, 0.07) * np.sin(A * 3 + (Y - EL_Y) * 85) * np.sin(A * 1 + (Y - EL_Y) * 30 + 1.0) + 0.45 * band(Y, 0.965, 0.035) * np.sin(A * 5 + Y * 160) + 0.25 * np.sin(A * 2 + Y * 38) * np.sin(Y * 21)
+    seam = np.exp(-((np.abs(A - np.pi)) / 0.035) ** 2); Hs = Hs + 0.8 * seam - 0.5 * np.exp(-((np.abs(A - np.pi) - 0.06) / 0.015) ** 2) * (np.sin(Y * 1500) > -0.3)
+    for y0 in (0.9265, 0.900): Hs = Hs - 0.7 * band(Y, y0, 0.0012) * (np.sin(A * 70) > -0.45)            # two rows of cuff stitching
+    Hs = Hs + 0.5 * ((Y < 0.9272) & (Y > 0.8945))                                                         # the folded cuff stands proud
+    Rs = np.full_like(Hs, 0.95); AOs = np.clip(0.86 + 0.16 * Hs, 0.55, 1.0) * (1 - 0.35 * band(Y, 0.9285, 0.0025))
+    # ---- glove: the back of the hand is the plane x = +c, the palm x = -c (c: half the hand's thickness)
+    yg = GV[0] + (np.arange(W) + 0.5) / W * (GV[1] - GV[0]); Y = yg[:, None]; c = 0.0128
+    back = ca > 0.15; palm = ca < -0.15; Z = np.where(np.abs(ca) > 0.15, c * sa / np.where(np.abs(ca) > 0.15, np.abs(ca), 1), 9.0) * np.where(ca > 0, 1, -1) * np.where(ca > 0, 1, -1)
+    Z = np.where(np.abs(ca) > 0.15, c * np.tan(A) * np.where(ca > 0, 1.0, -1.0), 9.0)
+    Hg = 0.12 * np.sin(A * 9 + Y * 300) * np.sin(Y * 170) + np.zeros_like(Y * A); Rg = np.full_like(Hg, 0.82)
+    for (cc, sz) in PADS:                                                                                 # the pads: raised, with a stitched edge
+        q = np.sqrt(((Z - cc[2]) / (sz[2] * 1.08)) ** 2 + ((Y - cc[1]) / (sz[1] * 1.08)) ** 2)
+        Hg = Hg + back * (0.9 * (q < 0.95) - 0.9 * np.exp(-((q - 1.0) / 0.07) ** 2)); Rg = np.where(back & (q < 0.97), 0.55, Rg)
+    for nm, fz, k, L, r in FINGERS:                                                                       # the seams down each finger's sides, back and palm, and across each joint on the palm side
+        for side in (-1, 1):
+            Hg = Hg - 0.75 * np.exp(-((Z - (fz + side * r * 0.8)) / 0.0011) ** 2) * (Y < k - 0.004) * (back | palm)
+        for j in (L[0], L[0] + L[1]): Hg = Hg - 0.5 * band(Y, k - j, 0.0013) * palm * (np.abs(Z - fz) < r * 0.8)
+    Hg = Hg - 0.8 * band(Y, 0.772, 0.0013) * palm * (np.abs(Z) < 0.045) * (np.sin(A * 90) > -0.5)           # the seam across the palm at the fingers' roots
+    pq = np.sqrt(((Z + 0.004) / 0.036) ** 2 + ((Y - 0.81) / 0.036) ** 2); Hg = Hg + palm * (0.5 * (pq < 0.97) - 0.8 * np.exp(-((pq - 1.0) / 0.05) ** 2)); Rg = np.where(palm & (pq < 0.97), 0.62, Rg)   # the palm patch
+    strap = (Y > STRAP[0]) & (Y < STRAP[1]); Hg = Hg + 0.8 * strap - 0.6 * (band(Y, STRAP[0] + 0.002, 0.0009) + band(Y, STRAP[1] - 0.002, 0.0009)) * (np.sin(A * 80) > -0.4); Rg = np.where(strap, 0.5, Rg)
+    Hg = Hg + 0.35 * (Y > STRAP[1] + 0.003) * np.sin(A * 44)                                                # the ribbed wrist
+    AOg = np.clip(0.9 + 0.12 * Hg, 0.5, 1.0) * (1 - 0.3 * band(Y, 0.9, 0.012))
+    H = np.concatenate([Hs, Hg], 0); AO = np.concatenate([AOs, AOg], 0); R = np.concatenate([Rs, Rg], 0)
+    for _ in range(2): H = (H + np.roll(H, 1, 1) + np.roll(H, -1, 1) + np.roll(H, 1, 0) + np.roll(H, -1, 0)) / 5
+    dx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * 0.5; dy = np.gradient(H, axis=0)
+    n = np.stack([-dx * 1.6, -dy * 1.6, np.ones_like(H)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    def save(arr, name):
+        h, w = arr.shape[:2]; px = np.ones((h, w, 4), np.float32); px[..., :3] = arr
+        im = bpy.data.images.new(name, w, h, alpha=False, float_buffer=False); im.colorspace_settings.name = 'Non-Color'
+        im.pixels.foreach_set(np.clip(px, 0, 1).ravel()); dst = os.path.join(os.path.dirname(OUT), name + '.webp'); im.filepath_raw = dst; im.file_format = 'WEBP'; im.save(filepath=dst, quality=88); bpy.data.images.remove(im)
+        log('wrote %s (%d bytes, %d x %d)' % (dst, os.path.getsize(dst), w, h))
+    save(n * 0.5 + 0.5, 'fparms_n'); save(np.stack([AO, R, np.zeros_like(AO)], -1), 'fparms_orm')
 
 def material(name, rgb):
     m = bpy.data.materials.new(name); m.use_nodes = True; bs = m.node_tree.nodes.get('Principled BSDF'); bs.inputs['Roughness'].default_value = 0.85
@@ -192,7 +238,7 @@ def material(name, rgb):
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    glove = build_glove(); paint_glove(glove); sleeve = build_sleeve()
+    glove = build_glove(); paint_glove(glove); sleeve = build_sleeve(); bake_maps()
     glove.data.materials.append(material('fparm_glove', (0.07, 0.07, 0.065))); sleeve.data.materials.append(material('fparm_sleeve', (0.33, 0.36, 0.25)))
     for ob, fn in ((glove, glove_w), (sleeve, lambda p: chain(p[1]))):
         vg = {b[0]: ob.vertex_groups.new(name=b[0]) for b in BONES}
@@ -216,8 +262,7 @@ def main():
               export_draco_texcoord_quantization=12, export_draco_color_quantization=8, export_draco_generic_quantization=12)
     try: bpy.ops.export_scene.gltf(export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, **kw); log('vertex colours: the active attribute')
     except TypeError as e: log('vertex colour options refused:', e); bpy.ops.export_scene.gltf(**kw)
-    os.makedirs(os.path.join(os.path.dirname(OUT), 'm'), exist_ok=True); shutil.copyfile(OUT, os.path.join(os.path.dirname(OUT), 'm', 'fparms.glb'))
-    log('wrote %s (%d bytes), and the same file to m/' % (OUT, os.path.getsize(OUT)))
+    log('wrote %s (%d bytes); the phone copies are made by tools/mobile/build.py -- --arms' % (OUT, os.path.getsize(OUT)))
     if RENDER: render(rig, arm)
 
 # ---------------------------------------------------------------------------------------------------------------- pictures

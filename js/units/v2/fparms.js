@@ -25,7 +25,7 @@ import { assetTier } from '../../gfx/perf.js';
 import { HAND_N, PARTS, FINGERS, handPose } from '../../sim/v2/handposes.js';
 
 const ROOT = new URL('../../../', import.meta.url).href, ARM_R = 5, ARM_L = 11, GLOVE = 0x2c2f31;
-let state = 0, FILE = null; const MATS = new Map(), ID = new THREE.Quaternion();
+let state = 0, FILE = null, TEX = null; const MATS = new Map(), ID = new THREE.Quaternion();
 function parse(gltf) {
   const meshes = []; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
   if (!meshes.length) throw new Error('no skinned mesh in fparms.glb');
@@ -43,6 +43,8 @@ function materials(S) {
   const U = S.U, key = S.nation + '|' + S.ukey + '|' + (S.jersey || ''); let m = MATS.get(key); if (m) return m;
   const sleeve = kit.cloth(S.nation, U.cloth).clone(); sleeve.name = 'fparm_sleeve'; sleeve.color.setHex(U.cloth === 'camo' ? 0xffffff : U.top);
   const glove = kit.gear().clone(); glove.name = 'fparm_glove'; glove.color.setHex(U.glove ?? GLOVE); glove.roughness = 0.78;
+  // the detail maps (tools/people/fparms.py bake_maps), read through the model's second UV set: folds, seams, stitching, pad edges
+  if (TEX) for (const x of [sleeve, glove]) { if (TEX.n) { x.normalMap = TEX.n; x.normalScale = new THREE.Vector2(1, 1); } if (TEX.orm) { x.aoMap = TEX.orm; x.roughnessMap = TEX.orm; x.roughness = 1; } }
   m = { sleeve, glove }; MATS.set(key, m); return m;
 }
 
@@ -52,7 +54,8 @@ export const fparms = {
     if (state) return; state = 1;
     const draco = new DRACOLoader(); draco.setDecoderPath(ROOT + 'vendor/three/addons/libs/draco/gltf/'); draco.setDecoderConfig({ type: typeof WebAssembly === 'object' ? 'wasm' : 'js' });
     const loader = new GLTFLoader(); loader.setDRACOLoader(draco);
-    loader.loadAsync(ROOT + 'assets/people/' + (assetTier() ? assetTier() + '/' : '') + 'fparms.glb').then((g) => { FILE = parse(g); state = 2; this.version++; }).catch((e) => { state = -1; console.warn('The first-person arm model did not load: the code-built arms stay.', e); }).finally(() => draco.dispose());
+    const base = ROOT + 'assets/people/' + (assetTier() ? assetTier() + '/' : ''), tl = new THREE.TextureLoader(), map = (f) => tl.loadAsync(base + f).then((t) => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.channel = 1; t.needsUpdate = true; return t; }).catch(() => null);
+    Promise.all([loader.loadAsync(base + 'fparms.glb'), map('fparms_n.webp'), map('fparms_orm.webp')]).then(([g, n, orm]) => { TEX = { n, orm }; FILE = parse(g); state = 2; this.version++; }).catch((e) => { state = -1; console.warn('The first-person arm model did not load: the code-built arms stay.', e); }).finally(() => draco.dispose());
   },
   dress(root) {
     const rig = root && root.userData.rig2; if (!rig) return false;

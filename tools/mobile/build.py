@@ -12,7 +12,7 @@
 #   assets/cosmetics/m/<file>_<nation>.webp  the nation colourways, halved
 #   assets/people/m/people.json + people.bin the human base without its near level (mid and far only)
 #   assets/people/m/skin_<i>.webp            the skin atlases, halved (2048 x 1536 -> 1024 x 768)
-#   assets/people/m/fparms.glb               the first-person arm, copied as it is (56 KB, no textures)
+#   assets/people/m/fparms.glb, fparms_*.webp the first-person arm: the model as it is, its two detail maps halved (-- --arms does only these)
 #   assets/weapons/m/<id>.glb, m/att/<id>.glb the marine weapons with their textures halved (every detail level kept)
 # Run it again after any script in tools/cosmetics/ or tools/people/ has written a new full-size file.
 # Blender is used only to read and write WebP images; the .glb and .bin files are cut up as plain bytes.
@@ -148,10 +148,17 @@ def cut_people(tmp):
         a, b = os.path.join(PEO, 'skin_%d.webp' % i), os.path.join(out_dir, 'skin_%d.webp' % i)
         size = halve_webp(a, b, 84); before += os.path.getsize(a); after += os.path.getsize(b)
         log('skin_%d.webp: %d -> %d bytes (%d x %d)' % (i, os.path.getsize(a), os.path.getsize(b), size[0], size[1]))
-    # the first-person arm (tools/people/fparms.py): no near level to leave out and no textures to halve, so the copy is the file itself
+    TOTAL['before'] += before; TOTAL['after'] += after
+    cut_arms()
+
+def cut_arms():
+    """The first-person arm (tools/people/fparms.py): the model as it is (one level, 61 KB), its two detail maps halved (512 x 1024 -> 256 x 512)."""
+    out_dir = os.path.join(PEO, 'm'); os.makedirs(out_dir, exist_ok=True); before = after = 0
     fa = os.path.join(PEO, 'fparms.glb')
-    if os.path.isfile(fa):
-        shutil.copyfile(fa, os.path.join(out_dir, 'fparms.glb')); before += os.path.getsize(fa); after += os.path.getsize(fa); log('fparms.glb: %d bytes, copied as it is' % os.path.getsize(fa))
+    if os.path.isfile(fa): shutil.copyfile(fa, os.path.join(out_dir, 'fparms.glb')); before += os.path.getsize(fa); after += os.path.getsize(fa); log('fparms.glb: %d bytes, copied as it is' % os.path.getsize(fa))
+    for f in ('fparms_n.webp', 'fparms_orm.webp'):
+        a, b = os.path.join(PEO, f), os.path.join(out_dir, f)
+        if os.path.isfile(a): size = halve_webp(a, b, 86); before += os.path.getsize(a); after += os.path.getsize(b); log('%s: %d -> %d bytes (%d x %d)' % (f, os.path.getsize(a), os.path.getsize(b), size[0], size[1]))
     TOTAL['before'] += before; TOTAL['after'] += after
 
 def cut_weapons(tmp, only=()):
@@ -175,6 +182,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     only = set(a for a in argv if not a.startswith('-'))
     out_dir = os.path.join(COS, 'm'); os.makedirs(out_dir, exist_ok=True)
+    if '--arms' in argv: cut_arms(); log('arms: %d -> %d bytes' % (TOTAL['before'], TOTAL['after'])); return   # only the first-person arm
     with tempfile.TemporaryDirectory() as tmp:
         cut_weapons(tmp, only)
         if '--weapons' in argv:   # only the weapons: the people and cosmetics files are left as they are
