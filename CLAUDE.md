@@ -404,9 +404,11 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
 ## First-person arms and hands
 
 - **The model:** `assets/people/fparms.glb` (made by `tools/people/fparms.py`; the right arm, mirrored in the game for the
-  left; the phone copy in `assets/people/m/` is the same file). Two layers in one skinned mesh: a ring-built sleeve ending
+  left; the phone copy in `assets/people/m/` is made by `tools/mobile/build.py -- --arms`: the same model, its maps halved). Two layers in one skinned mesh: a ring-built sleeve ending
   in a folded cuff with an inner lip, and a glove (hand, gauntlet that runs up inside the cuff, knuckle pads, wrist strap)
-  joined into one surface. No texture atlas: vertex colours carry the shading and the darker parts; the sleeve wears the
+  joined into one surface. Two detail maps drawn by the script on the model's second UV set (the arm unwrapped: angle round it,
+  length along it): `fparms_n.webp` (folds, seams, stitching, pad edges, strap) and `fparms_orm.webp` (occlusion, roughness).
+  Vertex colours carry the darker parts; the sleeve wears the
   uniform's cloth (`kit.cloth`, the nation's camouflage tile or the dyed colour) and the glove the uniform's glove colour.
 - **In the game:** `js/units/v2/fparms.js`. The first-person arms are still a `buildSoldier(..., { parts: 'arms' })` figure
   and its shoulder, elbow and wrist bones are still posed by `holdRifle`, `poseArms` and `reachArm` in human.js: the new
@@ -421,9 +423,14 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   `SHIELD_HANDS` the rest. `fpview.js` sets them a frame (`fparms.set` / `mix`), eased between; a melee animation's
   `fingers`, `index` and `thumb` tracks open and close their own part of the weapon's hold (`meleeview.js`). The index
   finger lies along the frame and goes onto the trigger while firing.
+- **Each hold's finger angles are fitted to its own handle** with `fit()` in `tools/tests/handshots.js` (every joint closed until
+  its finger bone touches the weapon in the game): after moving a grip, a mount or a wrist point, run it again and copy the
+  numbers. A vertical grip is held upright in the fist (`QVG` in guns.js); on a long gun the modelled right hand sits 3 cm
+  further onto the pistol grip than the wrist point says (`GRIP_IN` in fpview.js). The AUG's model has no folding grip: its
+  `foregrip` pose is a hand under the short fore-end.
 - **The Karambit** hangs on the modelled index finger's first bone (`MOUNT.finger2` in melee.js), its ring on the finger.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
-  uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`, `close`). `node tools/tests/meleecheck.node.mjs`
+  uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`; `close`: the camera on the hand, in section along the handle). `node tools/tests/meleecheck.node.mjs`
   checks the poses and the arm file too (60 checks, eight of them the hands').
 
 ## Hangar and Armory
