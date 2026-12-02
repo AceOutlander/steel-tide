@@ -95,7 +95,8 @@ file is ONE pouch drawn at several places: `vest`, `plain`, or a uniform's own l
 `out` moves each side away from the middle), `chest.dArm` / `dPlain` (an item on the TOP of the chest: corrections to the
 code-built chest fronts at that height), `wrap.both` (a strap round each thigh; a wrap entry may add a sideways and a
 forward move, and a code-built uniform may have its own entry), `optAnchor` (the `_opt` part is modelled on the origin
-and rides on the helmet's anchor of that name: the strobe), `glow` (the colour map also lights the item: the light
+and rides on the helmet's anchor of that name: the strobe; with `blink` its lamp flashes once a second from ONE shared
+number, `STROBE` in gear.js. **When night vision is built as a view, the strobe must show bright through it**), `glow` (the colour map also lights the item: the light
 sticks). `ACC_SETS` lists an accessory that is drawn with other accessories' files (the Pad Set). Scripts:
 `tools/cosmetics/acc_*.py` on `acckit.py` (fit check against the uniform files, `body_tree` / `ray` to measure a
 uniform file, shared materials, bake, export, pictures), then `tools/mobile/build.py -- <file>`. To see and measure them worn: `tools/tests/accshots.js` in a

@@ -194,7 +194,7 @@ function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
   const it = people.ready ? gear.get('acc.' + key) : null; if (!it) return false;
   const lod = it.lods[clamp(L, 0, it.lods.length - 1)]; if (!lod.shell) return false;
   const d = it.def, off = (U.fit && U.fit.off) || 0.012, o = UI ? (d.out && d.out[S.ukey]) || 0 : (d.outCode || 0) + off - 0.0155, dx = (d.side || 0) * o;
-  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 + (CH.dArm || 0) : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12 + (CH.dPlain || 0)) - CH.ref : 0;
+  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 + (CH.dArm || 0) : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12 + (CH.dPlain || 0)) + ((!UI && CH.dCode && CH.dCode[S.ukey]) || 0) - CH.ref : 0; // (chest.dCode: a code-built uniform's own step forward)
   const bz = CH && CH.back ? (UI ? CH.backs[S.ukey] ?? CH.back : arm ? zb - 0.009 : zb - 0.027 + off) - CH.back : 0; // (measured: the code-built backs are nearer than zb says)
   const W = d.wrap, w = W ? (UI ? W[S.ukey] : W[S.ukey] || W.code) : null, T = A.s['acc.' + key]; // (the '_opt' part: straps round a limb, scaled about its axis)
   const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12) + (I.dz || 0), yaw]));
@@ -205,7 +205,7 @@ function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
       if (AM) { // (a part that rides on the helmet: from the origin to the helmet's anchor)
         _av.set(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]).applyMatrix4(AM); _an.set(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]).transformDirection(AM);
         T.p.push(_av.x, _av.y, _av.z); T.n.push(_an.x, _an.y, _an.z); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
-        T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0); continue;
+        T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(d.blink && P.pos[i * 3 + 1] > 0.0197 ? 1 : 0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0); continue; // (tint 1: the strobe's lens, the dome on top of it, which gear.js makes blink)
       }
       let x = P.pos[i * 3], z = P.pos[i * 3 + 2], nx = P.nrm[i * 3], nz = P.nrm[i * 3 + 2];
       if (pl) { const x0 = x, n0 = nx; x = x0 * ca + z * sa + pl[0]; z = -x0 * sa + z * ca + pl[1]; nx = n0 * ca + nz * sa; nz = -n0 * sa + nz * ca; }

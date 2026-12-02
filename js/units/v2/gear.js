@@ -121,7 +121,7 @@ export const GEAR_ITEMS = {
   'acc.dogtags': { file: 'acc_dogtags', kind: 'acc', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, dArm: -0.032, dPlain: -0.045, y0: 1.445, y1: 1.5 } },
   // glow: the item's own colours light it (the light sticks; the rest of it is near black). optAnchor: its '_opt' part
   // (the strobe, modelled standing on the origin) goes on that anchor of the helmet worn (human.js addAcc)
-  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.3, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, y0: 1.6, y1: 1.7 } },
+  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.3, blink: 4, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, y0: 1.6, y1: 1.7 } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 // An accessory that is drawn with other accessories' files (it has none of its own): human.js fetches and draws these.
@@ -263,6 +263,8 @@ function sampler(tex, raw = false, size = 256) {
   return (u, v) => { const px = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), py = Math.min(H - 1, Math.max(0, Math.floor((v - Math.floor(v)) * H))), o = (py * W + px) * 4; return [lin(d[o]), lin(d[o + 1]), lin(d[o + 2])]; };
 }
 
+/** The strobe's flash: the brightness of its lamp now (0 between flashes). `hold` (a test) fixes it. */
+export const STROBE = { value: 0, hold: null };
 function makeMaterials(key, def, src, glassSrc, nat) {
   // the item: its baked maps. With def.coat a physical material whose clear coat follows the base colour's red channel
   // (high on the painted shell, low on rubber, so only the gloss paint gets the lacquer layer); otherwise a standard one.
@@ -274,6 +276,15 @@ function makeMaterials(key, def, src, glassSrc, nat) {
       if (!orm) { m.roughness = src.roughness; m.metalness = src.metalness; }
       if (def.coat) { m.clearcoat = def.coat; m.clearcoatRoughness = 0.1; m.clearcoatMap = map; }
       if (def.glow) { m.emissiveMap = map; m.emissive.setScalar(def.glow); }
+      if (def.blink) { // the strobe (its lens: the vertices human.js addAcc marks with tint 1): its lamp flashes once a second, dark between.
+        // ONE number for every marine (STROBE), set as the material is about to draw: no timer of its own, no work per marine
+        m.onBeforeCompile = (sh) => {
+          sh.uniforms.uStrobe = STROBE;
+          sh.vertexShader = 'attribute float tint;\nvarying float vStrobe;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStrobe = tint;');
+          sh.fragmentShader = 'uniform float uStrobe;\nvarying float vStrobe;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.86, 0.95, 1.0) * uStrobe, smoothstep(0.3, 0.9, vStrobe));');
+        };
+        m.onBeforeRender = () => { STROBE.value = STROBE.hold != null ? STROBE.hold : performance.now() % 1000 < 110 ? def.blink : 0; };
+      }
     }
     mats.set(key + ':shell:' + nation, m);
     if (def.kind === 'uniform') mats.set(key + ':camo:' + nation, camoMaterial(m, nation || 'aethia'));
