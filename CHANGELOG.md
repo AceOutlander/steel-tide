@@ -1,5 +1,31 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.12.0 (melee: five blades, quick melee, and two knives that twirl)
+
+- **A melee slot.** Every marine now carries a melee weapon as a third weapon: **3**, the mouse wheel or the
+  **WEAPON** button takes it in hand. In hand, the left button or **FIRE** swings, the right button or **AIM** stabs
+  (the Machete and the Tactical Hatchet chop overhead), and **X** or the **INSPECT** button plays its inspect.
+- **Quick melee.** **Q**, or the new **MELEE** button on touch screens, strikes from either gun and goes straight back
+  to the gun.
+- **Every strike that lands kills**, whatever the health of the one struck (spawn protection still protects). It is
+  arm's length only, and a raised shield stops a strike from its front; from the side or from behind it lands.
+- **Five weapons** in the Armory's new melee slot, for both nations: the Navy Knife (everyone has it), the Machete
+  and the Tactical Hatchet (1,999 Credits each, a slightly bigger hit area), the Karambit and the Butterfly Knife
+  (4,999 Credits each: the Navy Knife's reach with their own looks and animations). Excalibur is listed as "Not
+  available yet". The Armory shows each one in your marine's hands, with "Play again" and "Show the draw".
+- **The twirls.** The Karambit spins on the finger through its ring as it is drawn and snaps into a reverse grip;
+  its inspect spins it both ways and shows both faces. The Butterfly Knife flips open with three wrist flicks; its
+  inspect closes it, rolls it at the fingertips, opens and closes it twice, tosses it and snaps it open. The
+  first-person right hand got its own index finger for this.
+- Computer-controlled marines carry the Navy Knife and strike when an enemy is on top of them or their gun is empty.
+- New sounds (draw, swing, ring spin, flips, catch). Camera sway in the animations follows the Camera shake setting.
+- **Placeholders** (`js/core/arsenal.js`: MELEE, MELEE_RULES, MELEE_AI): reach, hit width, every timing, and the
+  computer-controlled marines' numbers. The owner's: names, prices, descriptions, one strike kills.
+- **Known rough edges:** the Karambit's held blade is seen nearly edge-on; the Butterfly Knife's handle clips the
+  glove's fingers as it enters the palm; third-person melee is lightly checked; the sounds were not listened to.
+  The hands are refitted in the first-person arms run.
+- New checks: `tools/tests/meleecheck.js` (88 in a battle, 13 in the Armory) and `meleecheck.node.mjs` (52).
+
 ## Beta 0.11.2 (the game and the web shop share a sign-in; nothing new to see)
 
 - The web shop page (hunteracedev.com/shop/, tester-only for now) uses the same sign-in as the game. When a sign-in
