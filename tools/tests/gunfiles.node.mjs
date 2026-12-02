@@ -113,7 +113,7 @@ for (const id of list.guns) {
       const bare = G.buildGun(id, {}, { lod }).userData.wristL; if ((under === 'vgrip' || under === 'agrip' || (!pistol && !!under)) === (u.wristL.distanceTo(bare) < 0.01)) fail('left hand hold');
       if (!pistol && (under === 'laser' || under === 'light') && !(u.wristL.z > bare.z + 0.05 && u.emit.z < u.wristL.z - 0.1)) fail('left hand not behind the laser or flashlight');
       if (!pistol && !u.handL) fail('a handguard is cradled, a vertical grip held upright in the fist');
-      if (!pistol && under === 'vgrip') { const q = u.handL, zy = q ? 2 * (q.y * q.z + q.w * q.x) : 0; if (zy > -0.9) fail('a vertical grip is held upright in the fist (the hand\'s Z axis down the grip): ' + zy.toFixed(2)); }
+      if (!pistol && under === 'vgrip') { const q = u.handL, zy = q ? 2 * (q.y * q.z - q.w * q.x) : 0; if (zy > -0.9) fail('a vertical grip is held upright in the fist (the hand\'s Z axis down the grip): ' + zy.toFixed(2)); }
       if (u.eject.distanceTo(ap('ap_eject')) > 1e-4) fail('eject point');
       if (fp && sight && lod === 0 && !under && !muzzle) { const b = new THREE.Box3().setFromObject(u.reticle), h = b.max.y - b.min.y, dist = u.eye.z - b.max.z; views.push([id, sight, h / (2 * dist * Math.tan((FOV / 2) * Math.PI / 180))]); }
     } catch (e) { if (!bad) bad = `${sight}|${under}|${muzzle}|lod${lod}|fp${+fp}: ${e.message}`; }
