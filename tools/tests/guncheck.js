@@ -225,3 +225,52 @@ export async function run() {
   }
   return done();
 }
+
+// The Armory and the Hangar (js/ui/menus.js): where the marines' things are, and that the Hangar holds vehicles only.
+// On a ?devtest page at the title screen (no ?auto), at any size:
+//   const m = await import('./tools/tests/guncheck.js'); await m.armory()
+// It clicks through the menus (nothing is bought or changed) and ends back on the title screen.
+export async function armory() {
+  const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
+  const { menus } = await import('../../js/ui/menus.js'), q = (s) => document.querySelector(s), qa = (s) => [...document.querySelectorAll(s)], text = (s) => qa(s).map((b) => b.textContent.trim());
+  const click = (s) => { const b = q(s); if (b) b.click(); return !!b; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    menus.show('title');
+    const hb = q('[data-go="hangar"]'), ab = q('[data-go="armory"]');
+    ok('the title screen has Hangar and Armory side by side', !!hb && !!ab && Math.abs(hb.getBoundingClientRect().top - ab.getBoundingClientRect().top) < 2 && ab.getBoundingClientRect().left >= hb.getBoundingClientRect().right, hb && ab ? `${Math.round(hb.getBoundingClientRect().right)} | ${Math.round(ab.getBoundingClientRect().left)}` : 'missing');
+    click('[data-go="armory"]');
+    ok('the Armory opens, in its room', menus.showing.screen === 'armory' && !!q('.screen.armory') && menus.showing.room, menus.showing.screen);
+    ok('its tabs are Loadout, Gunsmith, Outfits', text('[data-atab]').join() === 'Loadout,Gunsmith,Outfits', text('[data-atab]').join());
+    click('[data-atab="loadout"]');
+    const slots = qa('[data-aslot]').map((b) => b.dataset.aslot);
+    ok('the Loadout has six slots: primary, pistol, melee, shield, night vision, parachute', slots.join() === 'main,side,melee,shield,nvg,chute', slots.join());
+    const grey = ['melee', 'nvg', 'chute'].map((k) => q(`[data-aslot="${k}"]`)).filter((b) => b && b.classList.contains('na') && /Not available yet/.test(b.textContent));
+    ok('slots that are not built are greyed and say "Not available yet"', grey.length === 3, grey.length);
+    ok('nothing in the Loadout says "Coming soon"', !/coming soon/i.test(q('.unitlist').textContent + q('#hinfo').textContent));
+    for (const [slot, page] of [['main', 'Main gun'], ['side', 'Sidearm']]) {
+      click('[data-atab="loadout"]'); click(`[data-aslot="${slot}"]`);
+      const name = q('#hinfo h2') ? q('#hinfo h2').textContent : '', bench = menus.showing.unit;
+      const went = click('[data-agun]'), on = q('[data-gspage].on');
+      ok(`the ${slot} slot shows the gun carried and jumps to its Gunsmith page`, bench === 'gun' && went && !!on && on.textContent === page && q('#hinfo h2').textContent === name, `${name} -> ${on && on.textContent}`);
+    }
+    ok('the Gunsmith is in the Armory whole: main gun, sidearm, reticle', text('[data-gspage]').join() === 'Main gun,Sidearm,Reticle' && qa('[data-gsatt]').length > 3, text('[data-gspage]').join());
+    click('[data-gspage="main"]'); const las = q('[data-gsatt="laser"]');
+    if (las) { las.click(); await wait(50); ok('a laser tried on the bench shows no beam', menus.showing.beam === false, String(menus.showing.beam)); click('[data-gsslot="under"][data-gsatt=""]'); }
+    click('[data-gspage="ret"]'); ok('the reticle colours and Prismatic are there', qa('[data-gsret]').length >= 12 && !!q('[data-gsret="prismatic"]'), qa('[data-gsret]').length); click('[data-gspage="main"]');
+    click('[data-atab="outfits"]');
+    ok('Outfits has helmets, uniforms and accessories', text('[data-akind]').join() === 'Helmets,Uniforms,Accessories', text('[data-akind]').join());
+    const counts = ['helmet', 'uniform', 'accessory'].map((k) => { click(`[data-akind="${k}"]`); return qa('[data-item]').length; });
+    ok('each outfit list has items and shows the marine', counts.every((n) => n > 0) && menus.showing.unit === 'marine', counts.join());
+    click('[data-akind="helmet"]'); click('[data-atab="loadout"]'); click('[data-aslot="main"]');
+    click('[data-back]'); click('[data-go="hangar"]');
+    ok('the Hangar opens, without the room', menus.showing.screen === 'hangar' && !menus.showing.room);
+    ok('the Hangar\'s tabs are Paint, Emblems, Names', text('[data-htab]').join() === 'Paint,Emblems,Names', text('[data-htab]').join());
+    const kinds = []; for (const b of qa('[data-htab]').map((x) => x.dataset.htab)) { click(`[data-htab="${b}"]`); kinds.push(menus.showing.unit); }
+    ok('the Hangar shows vehicles only (no marine, no gun, no Gunsmith)', !kinds.includes('marine') && !kinds.includes('gun') && !q('[data-gspage]') && !q('[data-atab]'), kinds.join());
+    click('[data-htab="paint"]');
+    ok('the Hangar points to the Armory', !!q('.unitlist [data-go="armory"]'));
+  } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }
+  finally { menus.show('title'); }
+  const fail = out.filter((r) => r[1] !== 'pass');
+  return { pass: out.length - fail.length, fail: fail.map((r) => [r[0], r[2]]), all: out };
+}

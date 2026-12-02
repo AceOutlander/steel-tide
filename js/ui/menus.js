@@ -25,6 +25,7 @@ import { touch } from './touch.js';
 import { gunsmith, gs } from './gunsmith.js';
 import { loadout } from '../core/loadout.js';
 import { buildGun, guns } from '../units/v2/guns.js';
+import { GUN, ATT, gunStats, noneName, CLASS_NAMES, SLOT_NAMES } from '../core/arsenal.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -61,7 +62,7 @@ const rankUpArea = () => {
 const SCREENS = {
   title: () => `<div class="screen dim"><div class="title-col">
       <div class="logo">STEEL<br>TIDE<small>MODERN NAVAL WARFARE</small></div>
-      <div class="menu"><button class="btn primary" data-go="nation">Play</button><button class="btn" data-go="hangar">Hangar</button><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="howto">How to Play</button></div>
+      <div class="menu"><button class="btn primary" data-go="nation">Play</button><span class="menurow"><button class="btn" data-go="hangar" title="Paint, emblems and names for ships, submarines and aircraft">Hangar</button><button class="btn" data-go="armory" title="The marines' guns, shields and outfits">Armory</button></span><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="howto">How to Play</button></div>
       ${rankChip()}
       ${wallet()}
       ${store.enabled ? `<div class="storerow"><button class="btn small" data-go="store">Get Credits</button><button class="btn small" data-go="account">${store.signedIn ? 'Account' : 'Sign in'}</button></div>` : '<div class="soon">Store coming soon</div>'}
@@ -127,12 +128,12 @@ const SCREENS = {
       <div><h3>Submarines</h3><p><b>R / F</b> (or Space / Ctrl) rise and dive · <b>P</b> periscope (works at periscope depth, about 13 m) · <b>Q</b> active sonar ping: shows contacts but gives your position away.</p><p>Attack sub: <b>Left click</b> fires a torpedo along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or press <b>E</b>.</p>
         <h3>Planes</h3><p>On the catapult hold <b>Shift</b> to full throttle to launch. <b>W</b> nose down · <b>S</b> nose up · <b>A / D</b> bank and turn (let go and the wings level) · <b>Q / E</b> rudder for small corrections · <b>Shift / Ctrl</b> throttle, and on the fighter keep holding Shift past 100% for afterburner. The <b>mouse</b> only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going. <b>G</b> gear · <b>X</b> flares and chaff.</p><p>Hard turns bleed speed. Below stall speed the nose drops. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>C</b> cloak (time limited). The yellow ring shows where bombs will fall.</p></div>
       <div><h3>Helicopters</h3><p><b>W / S</b> collective (up and down) · <b>mouse</b> tilts (pitch and roll) · <b>A / D</b> turn · <b>Space</b> levels out · <b>X</b> flares.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p>
-        <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>You carry a main gun and a sidearm: <b>1 / 2</b> or the <b>wheel</b> changes between them. Hold the <b>right button</b> to aim through the sight (steadier than firing from the hip). <b>F</b> switches a fitted flashlight on and off. Sights, grips, lasers, suppressors and reticle colours are fitted in the Hangar's <b>Gunsmith</b>.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
+        <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>You carry a main gun and a sidearm: <b>1 / 2</b> or the <b>wheel</b> changes between them. Hold the <b>right button</b> to aim through the sight (steadier than firing from the hip). <b>F</b> switches a fitted flashlight on and off. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: drop flares (<b>X</b>), turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier (gear down, onto the strip from astern); the deck crew rearm, refuel and repair in 20 to 40 s, then taxi to the catapult. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> the four tubes reload from 12 torpedoes carried aboard; when those are gone, dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p></div>
     </div><div class="actions"><button class="btn" data-go="pay">Pay: how Credits are earned</button><button class="btn primary" data-back>Back</button></div></div></div>`),
   pay: () => `<div class="screen center"><div class="panel" style="width:40em"><h2>Pay</h2>
-      <p style="color:var(--dim);line-height:1.5">Credits (${CREDIT}) are earned in battle and spent on looks in the Hangar. Only your own kills pay; an assist pays half.</p>
+      <p style="color:var(--dim);line-height:1.5">Credits (${CREDIT}) are earned in battle and spent in the Hangar (paint, emblems and names for ships, submarines and aircraft) and in the Armory (the marines' outfits, weapon parts and shields). Only your own kills pay; an assist pays half.</p>
       <table class="paytable"><tr><th>Destroyed</th><th>Pays</th></tr>${PAY_TABLE.map((r) => `<tr><td>${r[0]}</td><td>${fmtCredits(r[1])}</td></tr>`).join('')}
         <tr><td>Assist</td><td>half the value</td></tr><tr><td>Taking part in a battle</td><td>${fmtCredits(PAY.participation)}</td></tr><tr><td>Winning the battle</td><td>${fmtCredits(PAY.win)} more</td></tr></table>
       <p style="line-height:1.5">The same things earn rank XP: ${fmtXp(XP.participation)} XP for taking part, ${fmtXp(XP.win)} more for a win, and XP for your kills and assists at a rate set for the unit you are in. The Ranks page has the details.</p>
@@ -142,7 +143,7 @@ const SCREENS = {
   // Get Credits: the four packs. Prices come from the server and are always shown with CAD; Credits always with the anchor.
   store: () => `<div class="screen center"><div class="panel" style="width:46em"><h2>Get Credits</h2>
       ${!store.signedIn ? `<p>Sign in to buy Credits, so they are kept with your account on any computer.</p><div class="actions"><button class="btn primary" data-go="account">Sign in</button><button class="btn" data-back>Back</button></div>`
-    : `<p style="color:var(--dim)">Credits (${CREDIT}) buy looks in the Hangar: paint, helmets, uniforms and accessories. They never change how a unit performs. Your Credits: <b style="color:#ffe9a8">${fmtCredits(econ.credits)}</b></p>
+    : `<p style="color:var(--dim)">Credits (${CREDIT}) buy looks: paint and emblems in the Hangar; helmets, uniforms and accessories in the Armory. They never change how a unit performs. Your Credits: <b style="color:#ffe9a8">${fmtCredits(econ.credits)}</b></p>
       <div class="packs">${(store.packs || []).map((p) => `<div class="pack${p.best ? ' best' : ''}">${p.best ? '<span class="tag">BEST VALUE</span>' : ''}<b>${fmtCredits(p.credits)}</b><span class="price">${p.label}</span><button class="btn primary small" data-pack="${p.id}">Buy</button></div>`).join('') || '<p>Loading the packs…</p>'}</div>
       <p class="hmsg">${st.msg}</p>
       <p style="color:var(--dim);font-size:.85em;line-height:1.5">Payments are handled by Stripe and open in a new tab. Prices are in Canadian dollars (CAD). Purchases may need a parent's or guardian's permission. <a href="store.html" target="_blank" rel="noopener" style="color:#9fd0ff">What you are buying, refunds, accounts and privacy</a></p>
@@ -174,21 +175,33 @@ const SCREENS = {
       ${rankUpArea()}
       <div class="actions"><button class="btn primary" data-back>Back</button></div></div></div>`;
   },
-  // Hangar: try on, buy and equip looks. Left: tabs and the list; middle: the 3D preview; right: the selected item.
+  // Hangar (ships, submarines and aircraft only): try on, buy and equip paint and emblems, and name a unit. Left: tabs and
+  // the list; middle: the 3D preview; right: the selected item. Everything a marine carries or wears is in the Armory.
   hangar: () => {
-    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories'], ['guns', 'Gunsmith'], ['names', 'Names']], N = NATIONS[hg.nation];
+    const tabs = [['paint', 'Paint'], ['emblem', 'Emblems'], ['names', 'Names']], N = NATIONS[hg.nation];
     const list = ITEMS.filter((i) => i.kind === hg.tab && ready(i.id));
     // the Names tab lists the units instead of items: each ship, submarine and aircraft type with the name it carries
     const nrow = (k) => { const nm = names.unit(hg.nation, k); return `<button class="hitem${k === hg.unit ? ' on' : ''}" data-nunit="${k}" style="--tier:${nm ? '#ffcf4a' : '#9aa7b0'}"><b>${UNITS[k].label}</b><small>${N.classes[k]}</small><span class="st">${nm ? esc(nm) : 'No name'}</span></button>`; };
     const shown = names.unit(hg.nation, hg.unit);
-    const row = (i) => { const own = cosmetics.owns(i.id), eq = cosmetics.isEquipped(hg.nation, i.id, hg.unit), na = !cosmetics.fits(i.id, hg.unit); return `<button class="hitem${i.id === hg.sel ? ' on' : ''}${na ? ' na' : ''}" data-item="${i.id}" style="--tier:${TIERS[i.tier].color}"><b>${i.name}</b><small>${i.kind === 'accessory' ? SLOTS[i.slot] + ' · ' : ''}${TIERS[i.tier].label}</small>${na ? `<em class="only">${ONLY_AIR}</em>` : ''}<span class="st">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<i class="lock"></i>' + cosmetics.priceText(i)}</span></button>`; };
     return `<div class="screen"><div class="topbar"><h1>Hangar</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
       <div class="unitsel"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-htab="${t[0]}" class="${hg.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
-        ${hg.tab === 'guns' ? gunsmith.list(hg.nation) : ''}
         ${hg.tab === 'names' ? `<p class="hnote">One name for each unit type, per nation. First name ${fmtCredits(NAME_PRICES.first)}, rename ${fmtCredits(NAME_PRICES.rename)}.</p>${NAMEABLE.map(nrow).join('')}` : ''}
-        ${hg.tab === 'paint' || hg.tab === 'emblem' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>${shown ? `<p class="hnote">Named <b class="uname">${esc(shown)}</b></p>` : ''}` : hg.tab === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}
-        ${list.map(row).join('')}</div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
+        ${hg.tab === 'paint' || hg.tab === 'emblem' ? `<label class="hsel">Show on <select data-hunit>${PAINT_UNITS.map((k) => `<option value="${k}"${k === hg.unit ? ' selected' : ''}>${UNITS[k].label}</option>`).join('')}</select></label>${shown ? `<p class="hnote">Named <b class="uname">${esc(shown)}</b></p>` : ''}` : ''}
+        ${list.map(itemRow).join('')}
+        <p class="hnote">Ships, submarines and aircraft only. The marines' guns, shields and outfits are in the Armory.</p><button class="btn small" data-go="armory" style="margin-top:.5em;width:100%">Open the Armory</button></div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
+  },
+  // Armory (marines only): Loadout (the six slots a marine carries), Gunsmith (js/ui/gunsmith.js) and Outfits (helmets,
+  // uniforms, accessories). Built from the Hangar's shared parts; the room drawn behind it is armoryLook() below.
+  armory: () => {
+    const tabs = [['loadout', 'Loadout'], ['guns', 'Gunsmith'], ['outfits', 'Outfits']], kinds = [['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']];
+    const list = am.tab === 'outfits' ? ITEMS.filter((i) => i.kind === am.kind && ready(i.id)) : [];
+    return `<div class="screen armory"><div class="topbar"><h1>Armory</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
+      <div class="unitsel"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-atab="${t[0]}" class="${am.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+        <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
+        ${am.tab === 'loadout' ? loadoutList() : am.tab === 'guns' ? gunsmith.list(hg.nation) : `<div class="seg htabs" style="margin:.2em 0 .5em">${kinds.map((t) => `<button data-akind="${t[0]}" class="${am.kind === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+        ${am.kind === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}${list.map(itemRow).join('')}`}
+        </div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
   },
   // after every battle: what it paid, line by line
   results: () => {
@@ -243,7 +256,7 @@ const howtoTouch = () => `<div class="screen center"><div class="panel"><h2>How 
       <div><h3>Submarines</h3><p>Steer like a ship. Hold <b>DIVE</b> or <b>SURFACE</b> to change depth · <b>SCOPE</b> raises the periscope (works at periscope depth, about 13 m) · <b>PING</b> is the active sonar: it shows contacts but gives your position away.</p><p>Attack sub: <b>TORPEDO</b> fires along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or tap <b>DOCK</b>.</p>
         <h3>Planes</h3><p>On the catapult push the <b>throttle slider</b> (right edge) to the top to launch. The joystick flies the plane: <b>up</b> nose down · <b>down</b> nose up · <b>left / right</b> bank and turn (let go and the wings level). On the fighter, leave the slider in the <b>AB</b> zone at the top for afterburner. Dragging on the right only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going.</p><p><b>GEAR</b> · <b>FLARES</b> · <b>LOCK</b> takes the next guided missile: hold the target near the nose until it says LOCKED, then FIRE. Hard turns bleed speed. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>CLOAK</b> (time limited). The yellow ring shows where bombs will fall.</p>
         <h3>Helicopters</h3><p>The <b>collective slider</b> (right edge): above the middle climbs, below descends, the middle holds your height. The joystick tilts the helicopter and it levels out when you let go. Drag on the right to turn the nose. <b>FLARES</b> · <b>WEAPON</b>.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p></div>
-      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>You carry a main gun and a sidearm: <b>WEAPON</b> changes between them. <b>AIM</b> brings the sight up (steadier than firing from the hip). <b>LIGHT</b> shows when a flashlight is fitted. Sights, grips, lasers, suppressors and reticle colours are fitted in the Hangar's <b>Gunsmith</b>.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
+      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>You carry a main gun and a sidearm: <b>WEAPON</b> changes between them. <b>AIM</b> brings the sight up (steadier than firing from the hip). <b>LIGHT</b> shows when a flashlight is fitted. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: tap <b>FLARES</b>, turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier; the deck crew rearm, refuel and repair in 20 to 40 s, then tap <b>TAXI</b>. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p>
         <h3>Options</h3><p>Settings has touch sensitivity, gyro aiming (tilt the phone to fine-tune your aim), aim assist and vibration. A keyboard and mouse work at the same time as the touch controls.</p></div>
@@ -271,14 +284,120 @@ function xpAnimStart() {
 }
 // ---- Hangar ----
 const hg = { tab: 'paint', sel: '', unit: 'fighter', nation: 'aethia', confirm: '', msg: '', spin: 0.6, zoom: 1, drag: false, ntext: '' }; // ntext: the unit name being typed
+// ---- Armory: the tab, the Loadout slot and the outfit kind in view (the nation, the turntable and the purchase messages are the Hangar's) ----
+const am = { tab: 'loadout', slot: 'main', kind: 'helmet' };
+const shop = () => cur === 'hangar' || cur === 'armory';
+// the tab in view as the shared parts read it: an item kind ('paint' ... 'accessory'), 'names', 'guns' or 'loadout'
+const tabNow = () => (cur === 'armory' ? (am.tab === 'outfits' ? am.kind : am.tab) : hg.tab);
+// the item selected must be one of the list in view
+const fixSel = () => { const k = tabNow(), it = ITEM[hg.sel]; if (['paint', 'emblem', 'helmet', 'uniform', 'accessory'].includes(k) && (!it || it.kind !== k || !ready(it.id))) hg.sel = ITEMS.find((i) => i.kind === k && ready(i.id)).id; };
+const itemRow = (i) => { const own = cosmetics.owns(i.id), eq = cosmetics.isEquipped(hg.nation, i.id, hg.unit), na = !cosmetics.fits(i.id, hg.unit); return `<button class="hitem${i.id === hg.sel ? ' on' : ''}${na ? ' na' : ''}" data-item="${i.id}" style="--tier:${TIERS[i.tier].color}"><b>${i.name}</b><small>${i.kind === 'accessory' ? SLOTS[i.slot] + ' · ' : ''}${TIERS[i.tier].label}</small>${na ? `<em class="only">${ONLY_AIR}</em>` : ''}<span class="st">${eq ? 'EQUIPPED' : own ? 'OWNED' : '<i class="lock"></i>' + cosmetics.priceText(i)}</span></button>`; };
+// The Loadout: six slots. Primary and pistol are the guns carried (fitted in the Gunsmith); a slot whose item is not built
+// yet says "Not available yet" (never "Coming soon": those words are kept for things that cost real money).
+const LOADOUT_SLOTS = [
+  { k: 'main', name: 'Primary', gun: true },
+  { k: 'side', name: 'Pistol', gun: true },
+  { k: 'melee', name: 'Melee', text: 'A close-quarters weapon for when the magazine is empty.' },
+  { k: 'shield', name: 'Shield', text: 'A ballistic shield, carried on the back and raised in front of the marine.' },
+  { k: 'nvg', name: 'Gear: night vision', text: 'Night-vision goggles for dark compartments and night battles.' },
+  { k: 'chute', name: 'Gear: parachute', text: 'A parachute, for leaving an aircraft in the air.' },
+];
+const NOT_YET = 'Not available yet';
+const turnNote = () => (input.mode === 'touch' ? 'Drag to turn, pinch to zoom' : 'Drag to turn, wheel to zoom');
+const fitWords = (id, fit) => loadout.slots(id).filter((s) => fit[s]).map((s) => ATT[fit[s]].name).join(', ') || 'No attachments';
+function loadoutList() {
+  const s = loadout.carry(hg.nation), N = NATIONS[hg.nation];
+  return '<p class="hnote" style="margin:0 0 .2em">What your marine carries into battle. Pick a slot to look at it.</p>' + LOADOUT_SLOTS.map((L) => {
+    const on = am.slot === L.k ? ' on' : '';
+    if (L.gun) { const g = s[L.k]; return `<button class="hitem${on}" data-aslot="${L.k}" style="--tier:${N.color}"><b>${esc(GUN[g.id].name)}</b><small>${L.name} · ${esc(fitWords(g.id, g.fit))}</small><span class="st">CARRIED</span></button>`; }
+    return `<button class="hitem na${on}" data-aslot="${L.k}" style="--tier:#9aa7b0"><b>${L.name}</b><small>${NOT_YET}</small></button>`;
+  }).join('');
+}
+function loadoutInfo() {
+  const box = el('hinfo'); if (!box) return; const L = LOADOUT_SLOTS.find((x) => x.k === am.slot) || LOADOUT_SLOTS[0], N = NATIONS[hg.nation];
+  const note = `<p class="hnote">${turnNote()}. Loadouts are saved for ${N.name}.</p>`;
+  if (L.gun) {
+    const g = loadout.carry(hg.nation)[L.k], G = GUN[g.id], st = gunStats(g.id, g.fit);
+    box.innerHTML = `<h2>${esc(G.name)}</h2><div class="cls" style="color:${N.color}">${L.name} · ${CLASS_NAMES[G.class]} · ${N.name}</div><p>${esc(G.desc)}</p>
+      ${loadout.slots(g.id).map((sl) => `<div class="stat"><span>${SLOT_NAMES[sl]}</span><span>${g.fit[sl] ? esc(ATT[g.fit[sl]].name) : esc(noneName(g.id, sl))}</span></div>`).join('')}
+      <div class="stat"><span>Damage · fire rate</span><span>${st.dmg.toFixed(0)} · ${st.rof.toFixed(1)}/s</span></div><div class="stat"><span>Magazine · reload</span><span>${st.mag} rounds · ${st.reload.toFixed(1)} s</span></div><div class="stat"><span>Range</span><span>${Math.round(st.rangeFar)} m</span></div>
+      <p class="hmsg">${esc(hg.msg)}</p><div class="hact"><button class="btn primary" data-agun="${L.k}">Open in the Gunsmith</button></div>${note}`;
+    return;
+  }
+  box.innerHTML = `<h2>${L.name}</h2><div class="cls" style="color:#9aa7b0">${NOT_YET}</div><p>${L.text}</p><p>This slot is not built yet, so there is nothing to put in it for now. Nothing here can be bought.</p><p class="hmsg"></p>${note}`;
+}
+// ---- the Armory's room: a weapons locker drawn behind the bench and the marine. A few hundred boxes in ONE instanced mesh,
+// one small painted texture (the pegboard) and one warm lamp; built the first time the Armory opens, so the title screen and
+// the Hangar never pay for it. Its open side faces the showroom camera (0.5 rad round, as renderShowroom places it). ----
+function armoryRoom() {
+  const room = new THREE.Group(); room.rotation.y = 0.5;
+  const list = [], soft = [], B = (w, h, d, x, y, z, c, to = list) => to.push([w, h, d, x, y, z, c]);   // size, centre, colour (list: painted steel; soft: wood, rubber, canvas)
+  const STEEL = 0x30353a, STEEL2 = 0x262a2e, EDGE = 0x0c0d0e, WOOD = 0x4a3422, RAIL = 0x7b8085, GUNC = 0x141618, OLIVE = 0x3a4030, ZW = -1.75;   // ZW: the back wall
+  B(46, 5.2, 0.3, 0, 2.6, ZW - 0.15, 0x2b3035, soft);                                              // the wall
+  B(46, 0.16, 0.06, 0, 0.08, ZW + 0.03, EDGE);                                               // its kick plate
+  for (let i = 0; i < 28; i++) {                                                             // lockers either side of the pegboard
+    const side = i < 14 ? -1 : 1, k = i % 14, x = side * (3.62 + k * 0.74), zf = ZW + 0.56;
+    B(0.72, 2.2, 0.56, x, 1.1, ZW + 0.28, k % 3 === 1 ? STEEL2 : STEEL);
+    B(0.025, 2.16, 0.02, x - 0.36, 1.1, zf, EDGE);                                           // the gap between two doors
+    for (let v = 0; v < 5; v++) B(0.4, 0.012, 0.02, x, 1.8 + v * 0.045, zf, EDGE);           // vent slots
+    for (let v = 0; v < 3; v++) B(0.4, 0.012, 0.02, x, 0.26 + v * 0.045, zf, EDGE);
+    B(0.03, 0.15, 0.035, x + 0.26, 1.12, zf + 0.012, RAIL); B(0.17, 0.065, 0.012, x, 1.56, zf, 0x9aa0a6);   // handle, label plate
+  }
+  B(46, 0.07, 0.6, 0, 2.235, ZW + 0.3, STEEL2);                                              // the lockers' top rail
+  // the work bench under the pegboard: cabinets with drawers, a wooden top, a vice-sized block and ammunition boxes
+  B(6.4, 0.9, 0.86, 0, 0.45, ZW + 0.45, STEEL2); B(6.5, 0.075, 0.98, 0, 0.9375, ZW + 0.49, WOOD, soft);
+  for (let i = 0; i < 6; i++) { const x = -2.66 + i * 1.064; for (let r = 0; r < 3; r++) { B(0.98, 0.012, 0.02, x, 0.2 + r * 0.26, ZW + 0.885, EDGE); B(0.3, 0.025, 0.03, x, 0.33 + r * 0.26, ZW + 0.9, RAIL); } B(0.014, 0.86, 0.02, x + 0.532, 0.45, ZW + 0.885, EDGE); }
+  B(0.5, 0.2, 0.3, -2.7, 1.075, ZW + 0.4, OLIVE, soft); B(0.5, 0.2, 0.3, -2.15, 1.075, ZW + 0.36, OLIVE, soft); B(0.5, 0.2, 0.3, -2.44, 1.275, ZW + 0.38, 0x4b533c, soft); B(0.34, 0.15, 0.24, 2.6, 1.05, ZW + 0.4, 0x6a2c22, soft); B(0.2, 0.26, 0.2, 2.1, 1.105, ZW + 0.42, STEEL);
+  // the rack on the pegboard: two rails, pegs, and plain dark long guns resting on them
+  for (const y of [1.5, 2.12]) {
+    B(5.6, 0.035, 0.05, 0, y, ZW + 0.06, RAIL);
+    for (let i = 0; i < 5; i++) {
+      const x = -2.2 + i * 1.1 + (y > 2 ? 0 : 0.08), yy = y + 0.11, z = ZW + 0.1;
+      B(0.03, 0.03, 0.12, x - 0.2, y + 0.03, z, RAIL); B(0.03, 0.03, 0.12, x + 0.22, y + 0.03, z, RAIL);                       // pegs
+      B(0.46, 0.075, 0.045, x, yy, z, GUNC); B(0.34, 0.026, 0.026, x + 0.4, yy + 0.012, z, GUNC); B(0.25, 0.1, 0.04, x - 0.35, yy - 0.02, z, GUNC);   // body, barrel, stock
+      B(0.055, 0.17, 0.03, x + 0.06, yy - 0.115, z, GUNC); B(0.045, 0.1, 0.035, x - 0.13, yy - 0.085, z, GUNC); B(0.2, 0.03, 0.03, x + 0.02, yy + 0.05, z, GUNC);   // magazine, grip, sight rail
+    }
+  }
+  B(3.4, 0.09, 0.34, 0, 3.08, ZW + 0.7, 0x17191b);                                           // the work lamp's housing over the bench
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.5 }), matte = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), box = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4(), C = new THREE.Color();
+  const inst = (items, mt = mat) => { const m = new THREE.InstancedMesh(box, mt, items.length); items.forEach((b, i) => { M.makeScale(b[0], b[1], b[2]).setPosition(b[3], b[4], b[5]); m.setMatrixAt(i, M); m.setColorAt(i, C.set(b[6])); }); m.frustumCulled = false; return m; };
+  room.add(inst(list), inst(soft, matte));
+  // the bench under a gun on show (not there while the marine stands in the room): a cabinet, its top and a rubber mat
+  const front = []; B(2.9, 0.98, 1.5, 0, 0.49, 0.05, 0x1d2023, front); B(3.0, 0.07, 1.6, 0, 1.015, 0.05, WOOD, front); B(1.7, 0.014, 0.75, 0, 1.057, 0.05, 0x1d2a25, front);
+  const bench = inst(front, matte); room.add(bench); room.userData.bench = bench;
+  // the floor (bare concrete) and the pegboard (hardboard with a grid of holes, painted once on a small canvas)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 34), new THREE.MeshStandardMaterial({ color: 0x24211e, roughness: 0.82, metalness: 0.05 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 8; room.add(floor);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#a98a62'; c.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${i % 2 ? 0 : 255},${i % 2 ? 0 : 240},${i % 2 ? 0 : 210},.03)`; c.fillRect((i * 53) % 128, (i * 31) % 128, 20 + (i % 7) * 6, 2); }   // the board's grain
+  c.fillStyle = '#17120d'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.beginPath(); c.arc(16 + x * 32, 16 + y * 32, 4.6, 0, 7); c.fill(); }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6.2 / 0.16, 1.7 / 0.16); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const peg = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.7), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 })); peg.position.set(0, 1.9, ZW + 0.012); room.add(peg);
+  cv.width = cv.height = 0;
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.03, 0.2), new THREE.MeshBasicMaterial({ color: 0xffe6bf, toneMapped: false })); tube.position.set(0, 3.03, ZW + 0.7); room.add(tube);
+  const lamp = new THREE.SpotLight(0xffcf9c, 0, 0, 1.05, 0.8, 1.6); lamp.position.set(0, 3.3, 2.4); lamp.target.position.set(0, 1.5, -1.7); room.add(lamp, lamp.target); room.userData.lamp = lamp;
+  return room;
+}
+function armoryLook(on, bench) {
+  const sc = show.scene; if (!sc) return;
+  if (on && !show.room) { show.room = armoryRoom(); sc.add(show.room); }
+  if (show.room) { show.room.visible = on; show.room.userData.bench.visible = on && bench; show.room.userData.lamp.intensity = on ? (bench ? 60 : 150) : 0; }
+  show.floor.visible = !on; show.ring.visible = !on || !bench;
+  if (on && !bench) { show.ring.scale.setScalar(0.62); show.dist = 5.2; show.h = 1.7; show.look = 0.95; }   // the marine stands nearer than a unit in the Hangar: the room is small
+  sc.background.set(on ? 0x0c0b0a : 0x0b1c2b); sc.fog.color.copy(sc.background); sc.fog.near = on ? 30 : 400; sc.fog.far = on ? 90 : 1800;
+  show.sun.intensity = on ? 1.1 : 3.2; show.sun.color.set(on ? 0xffdcb8 : 0xfff2e0); show.hemi.intensity = on ? 0.45 : 0.9;
+  if (on) sc.environmentIntensity = bench ? 0.9 : 0.3;
+}
 const lockedWhy = (it) => { const r = rankInfo(it.rankOnly), left = r.xp - ranks.xp; return `Reach ${r.name} to unlock it${left > 0 ? `: ${fmtXp(left)} XP to go` : ''}. It cannot be bought.`; };
 const ONLY_AIR = 'Jets and helicopters only';
 // The unit on show is the player's choice ("Show on"): selecting an item never changes it. A paint that unit cannot
 // wear is not drawn on it; the unit stays as it is equipped now.
 function hangarPreview() {
   // the Gunsmith: the gun on the bench, with the part being tried on, side on (it turns only when dragged)
-  if (hg.tab === 'guns') { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'gun', gun: gunsmith.preview(hg.nation) }); if (was !== 'gun' && show.pivot) show.pivot.rotation.y = 0; return; }
-  if (hg.tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
+  const tab = tabNow(), bench = (gun) => { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'gun', gun }); if (was !== 'gun' && show.pivot) show.pivot.rotation.y = 0; };
+  if (tab === 'guns') return bench(gunsmith.preview(hg.nation));
+  // the Loadout: the gun in the slot as it is fitted, or the marine as dressed for a slot that holds nothing yet
+  if (tab === 'loadout') { const L = LOADOUT_SLOTS.find((x) => x.k === am.slot), s = loadout.carry(hg.nation); if (L && L.gun) return bench({ id: s[L.k].id, fit: s[L.k].fit }); showroomSet({ nation: hg.nation, unit: 'marine', outfit: cosmetics.outfit(hg.nation) }); return; }
+  if (tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
   const it = ITEM[hg.sel]; if (!it) return;
   if (it.kind === 'paint') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.fits(it.id, hg.unit) ? it.key : cosmetics.paintFor(hg.nation, hg.unit) });
   else if (it.kind === 'emblem') showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit), emblem: it.key });
@@ -301,8 +420,10 @@ function nameInfo() {
     <div class="hact">${act}</div><p class="hnote">Names are saved for ${NATIONS[hg.nation].name}: your ${NATIONS[otherNation(hg.nation)].name} ${d.label} can carry a different one. A name is a look only.</p>`;
 }
 function hangarInfo() {
-  if (hg.tab === 'guns') { const box = el('hinfo'); if (box) { box.innerHTML = gunsmith.info(hg.nation); gunsmith.drawReticle(hg.nation, show.t); } return; }
-  if (hg.tab === 'names') return nameInfo();
+  const tab = tabNow();
+  if (tab === 'guns') { const box = el('hinfo'); if (box) { box.innerHTML = gunsmith.info(hg.nation); gunsmith.drawReticle(hg.nation, show.t); } return; }
+  if (tab === 'loadout') return loadoutInfo();
+  if (tab === 'names') return nameInfo();
   const box = el('hinfo'), it = ITEM[hg.sel]; if (!box || !it) return;
   const own = cosmetics.owns(it.id), eq = cosmetics.isEquipped(hg.nation, it.id, hg.unit), short = Math.max(0, it.price - econ.credits), T = TIERS[it.tier];
   const na = !cosmetics.fits(it.id, hg.unit), allLabel = it.air ? 'Apply to every aircraft' : 'Apply to all units';
@@ -349,7 +470,7 @@ function showroomSet(custom = null) {
   if (!show.scene) {
     show.scene = new THREE.Scene(); show.scene.background = new THREE.Color(0x0b1c2b); show.scene.environment = gfx.scene.environment; show.scene.environmentIntensity = 0.6;
     show.scene.fog = new THREE.Fog(0x0b1c2b, 400, 1800);
-    const sun = new THREE.DirectionalLight(0xfff2e0, 3.2); sun.position.set(-0.6, 1, 0.7); show.scene.add(sun, new THREE.HemisphereLight(0xbcd6f0, 0x1a2835, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff2e0, 3.2); sun.position.set(-0.6, 1, 0.7); show.sun = sun; show.hemi = new THREE.HemisphereLight(0xbcd6f0, 0x1a2835, 0.9); show.scene.add(sun, show.hemi);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(900, 64), new THREE.MeshStandardMaterial({ color: 0x0f2a3d, roughness: 0.25, metalness: 0.6 })); floor.rotation.x = -Math.PI / 2; show.scene.add(floor); show.floor = floor;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1, 96), new THREE.MeshBasicMaterial({ color: 0x5aa9ff, transparent: true, opacity: 0.5 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; show.scene.add(ring); show.ring = ring;
     show.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 4000); show.pivot = new THREE.Group(); show.scene.add(show.pivot);
@@ -363,6 +484,7 @@ function showroomSet(custom = null) {
     let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
     else if (unit === 'gun') { // a gun on the Gunsmith's bench: held at chest height, turned side on, its middle over the pivot
       g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0 }), ud = m.userData, turn = new THREE.Group();
+      if (ud.beam) { ud.beam.visible = false; if (ud.beam.userData.dot) ud.beam.userData.dot.visible = false; }   // on the bench the laser unit shows; its beam and dot are not drawn
       m.position.set(0, ud.pistol ? 0.02 : -0.03, -(ud.butt.z * (ud.pistol ? 0.1 : 1) + ud.muzzle.z) / 2); turn.rotation.y = Math.PI / 2 + 0.5; turn.add(m); g.add(turn);
       g.userData.size = Math.max(0.42, ud.pistol ? ud.len : ud.butt.z - ud.muzzle.z); g.userData.lift = 1.3; g.userData.gun = true;
     }
@@ -372,10 +494,11 @@ function showroomSet(custom = null) {
   if (show.model) show.pivot.remove(show.model);
   show.model = show.cache[key]; show.model.position.y = show.model.userData.lift; show.pivot.add(show.model);
   const s = show.model.userData.size; show.ring.scale.setScalar(s * 0.62); show.dist = s * 1.85 + 3; /* far enough that the whole unit fits between the two panels at any angle */ show.h = s * 0.26 + 1.0; show.look = show.model.userData.lift + s * 0.07;
-  show.scene.environmentIntensity = show.model.userData.gun ? 2.2 : 0.6; // (a dark gun needs more of the sky on it to show its shape)
+  show.scene.environmentIntensity = unit_ === 'gun' ? 2.2 : 0.6; // (a dark gun needs more of the sky on it to show its shape)
   // a gun is sized to the gap between the two panels (wide on a desktop, narrow on a phone), whatever is fitted to its muzzle
-  if (show.model.userData.gun) { const dr = el('hdrag'), free = dr && dr.clientWidth ? dr.clientWidth / innerWidth : 0.45; show.dist = Math.max(s * 1.1, s / (0.78 * free * 2 * Math.tan((16 * Math.PI) / 180) * (gfx.w / gfx.h)) / 1.27); show.h = show.model.userData.lift + s * 0.08; show.look = show.model.userData.lift; show.ring.scale.setScalar(0.7); }
-  show.ring.material.color.set(NATIONS[nation].color);
+  if (unit_ === 'gun') { const dr = el('hdrag'), free = dr && dr.clientWidth ? dr.clientWidth / innerWidth : 0.45; show.dist = Math.max(s * 1.1, s / (0.78 * free * 2 * Math.tan((16 * Math.PI) / 180) * (gfx.w / gfx.h)) / 1.27); show.h = show.model.userData.lift + s * 0.08; show.look = show.model.userData.lift; show.ring.scale.setScalar(0.7); }
+  show.ring.material.color.set(NATIONS[nation_].color);
+  armoryLook(cur === 'armory', unit_ === 'gun');
 }
 
 export const menus = {
@@ -384,12 +507,12 @@ export const menus = {
     app = a; root = el('screens');
     guns.onLoad(() => { if (show.model && show.model.userData.gun && show.custom) showroomSet(show.custom); });   // a gun's model file arrived: the bench takes it
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
-    store.onChange = () => { if (cur === 'title' || cur === 'units' || (cur === 'hangar' && !typing()) || cur === 'ranks') this.refresh(); };
+    store.onChange = () => { if (cur === 'title' || cur === 'units' || (shop() && !typing()) || cur === 'ranks') this.refresh(); };
     // Enter in a name box presses its button; typing a different unit name takes back a "Confirm"
     root.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !e.target.id) return; const b = e.target.id === 'cs-name' ? root.querySelector('[data-cssave]') : e.target.id === 'un-name' ? root.querySelector('[data-nameunit]') : null; if (b) { e.preventDefault(); b.click(); } });
     root.addEventListener('click', (e) => { if (cur === 'results' && xa.on) xpAnimStop(true); this.click(e); }); // any click finishes the XP bar
     const pts = new Map(), spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
-    root.addEventListener('pointerdown', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); hg.drag = true; hg.px = e.clientX; if (pts.size === 2) hg.pinch = spread(); try { e.target.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } } });
+    root.addEventListener('pointerdown', (e) => { if (shop() && e.target.id === 'hdrag') { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); hg.drag = true; hg.px = e.clientX; if (pts.size === 2) hg.pinch = spread(); try { e.target.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } } });
     root.addEventListener('pointermove', (e) => {
       const p = pts.get(e.pointerId); if (p) { p.x = e.clientX; p.y = e.clientY; }
       if (pts.size === 2 && hg.pinch) { const d = spread(); hg.zoom = clamp(hg.zoom * hg.pinch / d, 0.35, 1.6); hg.pinch = d; }   // fingers apart: closer
@@ -397,7 +520,7 @@ export const menus = {
     });
     const lift = (e) => { pts.delete(e.pointerId); hg.pinch = 0; hg.drag = pts.size > 0; if (hg.drag) hg.px = [...pts.values()][0].x; };
     root.addEventListener('pointerup', lift); root.addEventListener('pointercancel', lift);
-    root.addEventListener('wheel', (e) => { if (cur === 'hangar' && e.target.id === 'hdrag') hg.zoom = clamp(hg.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.6); }, { passive: true });
+    root.addEventListener('wheel', (e) => { if (shop() && e.target.id === 'hdrag') hg.zoom = clamp(hg.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.6); }, { passive: true });
     root.addEventListener('change', (e) => { if (e.target.dataset.hunit !== undefined) { hg.unit = e.target.value; this.refresh(); } });
     root.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); if (b && b !== this._hov) { this._hov = b; audio.play('hover'); } else if (!b) this._hov = null; }); root.addEventListener('input', (e) => this.inputEv(e));
     el('notice').addEventListener('click', (e) => { if (e.target.dataset.act && this._noticeFn) this._noticeFn(); el('notice').hidden = true; });
@@ -407,17 +530,17 @@ export const menus = {
     // first play (and the first visit after signing in to a fresh account): the title screen asks for a callsign, once
     if (name === 'title' && names.ask) { name = 'callsign'; cs.first = true; cs.msg = ''; stack = []; }
     else if (name === 'callsign' && cur !== 'callsign') { cs.first = !!o.first; cs.msg = ''; }
-    if (cur && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
+    if (cur && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'armory' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
-    if (name === 'hangar' && !hg.sel) { hg.nation = world.playerNation || nation; hg.sel = ITEMS.find((i) => i.kind === 'paint').id; }
+    if ((name === 'hangar' || name === 'armory') && !hg.seen) { hg.seen = true; hg.nation = world.playerNation || nation; }   // the first visit opens on the nation being played
     xpAnimStop(false);
     if (cur === 'customize' && name !== 'customize') touch.customizeClose();
-    cur = name; root.innerHTML = SCREENS[name]();
+    cur = name; if (shop()) fixSel(); root.innerHTML = SCREENS[name]();
     if (name === 'customize') touch.customizeOpen();
-    if (name === 'results') xpAnimStart(); this.showroomActive = name === 'units' || name === 'hangar';
+    if (name === 'results') xpAnimStart(); this.showroomActive = name === 'units' || name === 'hangar' || name === 'armory';
     if (app) app.syncHud(); // a menu is open: the battle HUD goes
-    if (name === 'hangar') { hangarPreview(); hangarInfo(); }
+    if (name === 'hangar' || name === 'armory') { hangarPreview(); hangarInfo(); }
     if (name === 'store' && store.signedIn && !store.packs) store.loadPacks().then(() => { if (cur === 'store') this.refresh(); });
     if (name === 'account' && store.signedIn && !st.fresh) { st.fresh = true; store.refresh().then(() => { if (cur === 'account') this.refresh(); }); }
     if (name === 'units') { showroomSet(); unitInfo(); document.documentElement.style.setProperty('--nation', NATIONS[nation].color); }
@@ -428,7 +551,8 @@ export const menus = {
   // what the showroom is showing now (checks): the unit, the paint scheme given to it, and whether the scheme added parts (the jaws)
   // the XP bar on the results screen (checks): finish it now, or draw it part-way (0 to 1)
   xpAnim: { skip: () => xpAnimStop(true), at: (k) => { xpAnimStop(false); xpAnimDraw(xa.from + (xa.to - xa.from) * k); }, get on() { return xa.on; } },
-  get showing() { return { unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')) }; },
+  // (also for checks: the screen that is open, whether the Armory's room is drawn, and whether a laser beam is drawn on the gun on show: null = no laser)
+  get showing() { let beam = null; if (show.model) show.model.traverse((o) => { if (o.name === 'laser') beam = o.visible; }); return { screen: cur, unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')), room: !!(show.room && show.room.visible), beam }; },
   hide() { if (cur === 'customize') touch.customizeClose(); cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
   // (the list is copied before show(): show() adds the screen being left to it, which would make Back go forward again)
   back() { if (cur === 'pause') { app.resume(); return; } const prev = stack.pop(); if (prev) { const s = stack.slice(); this.show(prev, opts); stack = s; } else if (cur === 'nation' || cur === 'units') this.show(cur === 'units' ? 'nation' : 'title'); else this.show(app.state === 'paused' ? 'pause' : 'title'); },
@@ -496,15 +620,20 @@ export const menus = {
     if (d.signout !== undefined) { store.signOut().then(() => { st.msg = 'Signed out. Playing as a guest.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     if (d.delacct !== undefined) { if (!st.del) { st.del = true; st.msg = 'This removes your account, Credits and cosmetics from the server for good.'; return this.refresh(); } st.del = false; store.deleteAccount().then((r) => { st.msg = r.ok ? 'Account deleted.' : r.message || 'Could not delete the account.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     // ---- the Gunsmith (js/ui/gunsmith.js): its own clicks; the lists keep their place when the page is redrawn ----
-    if (cur === 'hangar' && hg.tab === 'guns' && gunsmith.click(d, hg.nation)) {
+    if (cur === 'armory' && am.tab === 'guns' && gunsmith.click(d, hg.nation)) {
       const a = root.querySelector('.unitlist'), b = el('hinfo'), ya = a ? a.scrollTop : 0, yb = b ? b.scrollTop : 0; this.refresh();
       const a2 = root.querySelector('.unitlist'), b2 = el('hinfo'); if (a2) a2.scrollTop = ya; if (b2) b2.scrollTop = d.gsact ? yb : 0; return;
     }
-    if (d.htab) { hg.tab = d.htab; if (d.htab !== 'names' && d.htab !== 'guns') hg.sel = ITEMS.find((i) => i.kind === hg.tab && ready(i.id)).id; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
+    if (d.htab) { hg.tab = d.htab; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
+    // ---- the Armory: its tabs, the outfit kinds, the Loadout's slots, and the jump from a carried gun to the Gunsmith ----
+    if (d.atab) { am.tab = d.atab; hg.confirm = ''; hg.msg = ''; gunsmith.reset(); return this.refresh(); }
+    if (d.akind) { am.kind = d.akind; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
+    if (d.aslot) { am.slot = d.aslot; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
+    if (d.agun) { am.tab = 'guns'; gs.page = d.agun; gs.gun = ''; gs.rpick = ''; gunsmith.reset(); return this.refresh(); }
     if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; hg.confirm = ''; gs.gun = ''; gs.rpick = ''; gunsmith.reset(); return this.refresh(); }
     if (d.item) { hg.sel = d.item; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.buy) { if (hg.confirm !== d.buy) { hg.confirm = d.buy; hangarInfo(); return; } hg.confirm = '';
-      if (store.signedIn) { hg.msg = 'Buying…'; hangarInfo(); store.buyCosmetic(d.buy).then((r) => { hg.msg = r.ok ? 'Bought. It is yours for good.' : r.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : r.message || 'Could not buy that.'; if (cur === 'hangar') this.refresh(); }); return; }
+      if (store.signedIn) { hg.msg = 'Buying…'; hangarInfo(); store.buyCosmetic(d.buy).then((r) => { hg.msg = r.ok ? 'Bought. It is yours for good.' : r.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : r.message || 'Could not buy that.'; if (shop()) this.refresh(); }); return; }
       const r = cosmetics.buy(d.buy); hg.msg = r.ok ? 'Bought. It is yours for good.' : ''; return this.refresh(); }
     if (d.hair !== undefined) { hg.unit = 'fighter'; hg.msg = ''; return this.refresh(); }   // the only way an item's screen changes the unit on show: the player asks
     if (d.equip) {
@@ -513,7 +642,7 @@ export const menus = {
         : (r.on ? (it.air ? 'Painted on every jet and helicopter.' : 'Painted on all units.') : (it.air ? 'Removed from every jet and helicopter.' : 'Removed from all units.')) + (r.skipped ? ' Ships and submarines cannot wear it, so they were skipped.' : '');
       if (r.ok) store.saveEquip(); return this.refresh();
     }
-    if (d.store !== undefined) { if (store.enabled) this.show('store'); else { hg.msg = gs.msg = 'Store coming soon.'; if (cur === 'hangar') hangarInfo(); else this.notice('Store coming soon.'); } return; }
+    if (d.store !== undefined) { if (store.enabled) this.show('store'); else { hg.msg = gs.msg = 'Store coming soon.'; if (shop()) hangarInfo(); else this.notice('Store coming soon.'); } return; }
     if (d.continue !== undefined) { this.show('units', { redeploy: true, next: true }); return; }
     if (d.resume !== undefined) return app.resume();
     if (d.change !== undefined) return app.changeUnit();
@@ -533,14 +662,14 @@ export const menus = {
     if (id === 'resScale') gfx.resize(); if (id === 'fov') { gfx.camera.fov = v; gfx.camera.updateProjectionMatrix(); } if (id === 'sfx' || id === 'music') audio.setVolumes(s.sfx, s.music);
   },
   renderShowroom(dt) {
-    if (!show.scene || !show.model) return; show.t += dt; if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (cur === 'hangar' ? 0.22 : 0.35);
-    if (cur === 'hangar' && hg.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t);   // (the Prismatic reticle's picture drifts)
-    const c = show.cam, a = 0.5, z = cur === 'hangar' ? hg.zoom : 1; c.aspect = gfx.w / gfx.h; c.updateProjectionMatrix();
+    if (!show.scene || !show.model) return; show.t += dt; if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (shop() ? 0.22 : 0.35);
+    if (cur === 'armory' && am.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t);   // (the Prismatic reticle's picture drifts)
+    const c = show.cam, a = 0.5, z = shop() ? hg.zoom : 1; c.aspect = gfx.w / gfx.h; c.updateProjectionMatrix();
     // the Gunsmith's gun sits in the middle of the gap between the panels, not of the screen
     const dr = show.unit === 'gun' ? el('hdrag') : null;
     if (dr) { const r = dr.getBoundingClientRect(); c.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (r.left + r.width / 2), 0, innerWidth, innerHeight); } else if (c.view) c.clearViewOffset();
     c.position.set(Math.sin(a) * show.dist * 1.25 * z, show.h + show.dist * 0.2 * z, Math.cos(a) * show.dist * 1.25 * z); c.lookAt(0, show.look, 0);
-    if (show.unit === 'marine') animateSoldier(show.model, cur === 'hangar' ? 'idle' : 'aim', show.t, 0, 0);
+    if (show.unit === 'marine') animateSoldier(show.model, shop() ? 'idle' : 'aim', show.t, 0, 0);
     const m = show.model.userData.model; if (m) for (const s of m.spinners) s.node.rotation[s.axis] += s.speed * dt * (s.blades ? 0.15 : 1);
     gfx.renderer.render(show.scene, c);
   },

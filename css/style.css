@@ -190,7 +190,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stat em { font-style: normal; color: #ffb347; font-size: .85em; margin-left: .4em; } .stat.total { border-top: 1px solid var(--line); font-weight: 700; } .stat.total span:last-child { color: #ffe9a8; }
 #h-feed .mine { border-color: #ffe07a; }
 
-/* ---- Hangar ---- */
+/* ---- Hangar and Armory (shared parts) ---- */
 .htabs { display: flex; gap: .3em; flex-wrap: wrap; } .htabs button { flex: 1; }
 .hitem { display: grid; grid-template-columns: 1fr auto; gap: .1em .6em; width: 100%; text-align: left; margin-top: .4em; padding: .55em .7em; border: 1px solid var(--line); border-left: .3em solid var(--tier); border-radius: .3em; background: rgba(20, 44, 64, .7); color: inherit; font: inherit; cursor: pointer; }
 .hitem:hover { background: rgba(40, 80, 112, .9); }
@@ -202,7 +202,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hnote { color: var(--dim); font-size: .8em; line-height: 1.4; margin: .5em 0 0; } .hmsg { min-height: 2.6em; color: #ffd98a; } .need { color: #ff9c92; font-weight: 700; }
 .hact { display: flex; flex-direction: column; gap: .5em; margin-top: auto; } .unitinfo .hact .btn { margin-top: 0; }
 .hdrag { cursor: grab; pointer-events: auto; } .hdrag:active { cursor: grabbing; }
-/* ---- Gunsmith (a Hangar tab, js/ui/gunsmith.js): slot headings, stat bars with the change a part makes, challenge progress, the reticle picture ---- */
+/* ---- Gunsmith (an Armory tab, js/ui/gunsmith.js): slot headings, stat bars with the change a part makes, challenge progress, the reticle picture ---- */
 .gshead { margin: 1em 0 0; font-size: .74em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .unitinfo h3 { margin: .5em 0 .1em; font-size: 1.05em; }
 .gsbar { display: grid; grid-template-columns: 6.6em 1fr auto; gap: .5em; align-items: center; font-size: .8em; margin-top: .34em; }
@@ -214,6 +214,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gspm { margin: .2em 0; font-size: .86em; line-height: 1.35; } .gspm.good::before { content: "+ "; color: var(--good); font-weight: 700; } .gspm.cost::before { content: "\2212  "; color: var(--bad); font-weight: 700; }
 .gsret { display: block; width: 9em; height: 9em; margin: .5em auto; border-radius: .5em; border: 1px solid var(--line); }
 .gssw { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.15em; margin-right: .5em; border: 1px solid rgba(0, 0, 0, .6); }
+/* ---- Armory (the marines' screen: Loadout, Gunsmith, Outfits). The Hangar's parts in dark locker steel under a warm work light; the room itself is drawn in 3D (armoryRoom in js/ui/menus.js) ---- */
+.screen.armory { --panel: rgba(17, 18, 19, .84); --line: rgba(226, 180, 120, .26); --dim: #b9b2a6; }
+.screen.armory .unitlist, .screen.armory .unitinfo { background: linear-gradient(180deg, rgba(40, 42, 44, .9), rgba(17, 18, 19, .9) 7em), repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 5.5em); border-top: .22em solid #c8873a; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), 0 .6em 1.6em rgba(0, 0, 0, .45); }
+.screen.armory .topbar h1 { color: #ffd9a6; text-shadow: 0 0 .9em rgba(255, 170, 80, .45); } .screen.armory .topbar h1::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .6em; border-radius: 50%; background: #ffb65c; box-shadow: 0 0 .7em .15em rgba(255, 170, 80, .7); vertical-align: .1em; }
+.screen.armory .hitem { background: rgba(44, 46, 48, .78); } .screen.armory .hitem:hover { background: rgba(72, 70, 64, .92); } .screen.armory .hitem.on { background: rgba(86, 72, 50, .95); }
+.screen.armory .seg button { background: #26282a; } .screen.armory .seg button.on { background: #a8661d; border-color: #f0c078; color: #fff; }
+.screen.armory .btn { background: rgba(48, 50, 52, .9); } .screen.armory .btn:hover { background: rgba(80, 76, 66, .96); border-color: #f0c078; }
+.screen.armory .btn.primary { background: linear-gradient(180deg, #c98a35, #96601c); border-color: #f0c078; } .screen.armory .btn.primary:hover { background: linear-gradient(180deg, #dc9a42, #a66b20); }
+.screen.armory .gsbar u { background: #d9c3a0; } .screen.armory .hitem.na small { color: #d7dde2; }
+/* the title screen: Hangar (vehicles) and Armory (marines) side by side */
+.menurow { display: flex; gap: .7em; } .menurow .btn { flex: 1; padding: 0 1em; }
 
 /* ---- store and account ---- */
 .storerow { display: flex; gap: .5em; margin: 0 0 .6em; } .soon { color: var(--dim); font-size: .8em; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 .6em; }

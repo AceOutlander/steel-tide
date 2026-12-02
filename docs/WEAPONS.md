@@ -47,7 +47,7 @@ figures the rest. If phones struggle, drawing the far-level gun at the figure's 
 `assets/weapons/index.json` is `{ "guns": ["m4a1"], "att": ["holo"] }`. The game asks only for files the list names
 (no request, and no console error, for a model that does not exist yet). **Nothing is fetched at game start** (the
 battle behind the title screen builds marines too: their guns only note what they would like). The files are asked
-for at the first real need, `guns.need()`: the player is a marine (fpview.js), the unit screen or the Hangar shows a
+for at the first real need, `guns.need()`: the player is a marine (fpview.js), the unit screen or the Armory shows a
 marine or the Gunsmith's bench (menus.js `showroomSet`), or a marine is drawn at its near or mid level once the
 player has deployed in any unit (`guns.live`; human.js `animateSoldier`). Then the list is fetched, then the files of
 the guns and parts actually built. Until a file is here the stand-in is drawn, and it stays if the file fails.
@@ -243,7 +243,7 @@ back as its own mesh (for measuring, see "Draw cost" above).
   first-person gun in it.
 - Third person: `dev.lineup([{ nation: 'extro', role: 'marine', state: 'aim', gun: { id: 'm4a1', fit: { sight:
   'scope3' } } }, ...], name, dir)`.
-- The Gunsmith (Hangar): every gun and attachment, turned by drag.
+- The Gunsmith (main menu, Armory, Gunsmith tab): every gun and attachment, turned by drag.
 - Checks: `node tools/tests/guncheck.node.mjs` (config), `guncheck.js` `await run()` in a marine battle (everything),
   `node tools/tests/gunfiles.node.mjs --table` (the files against this contract, guns.js building every fit from
   them, how much of the aimed view each sight takes, and a table of triangles, texture sizes and bytes).

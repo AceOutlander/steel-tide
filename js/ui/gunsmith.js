@@ -1,8 +1,8 @@
-// The Gunsmith: the Hangar's page for the marines' guns. Pick the main gun and the sidearm (per nation), try and fit
+// The Gunsmith: the Armory's page for the marines' guns (it was a Hangar tab until the Armory was built). Pick the main gun and the sidearm (per nation), try and fit
 // attachments slot by slot with the stat bars showing what each one changes, buy with Credits or see how far its challenge
 // has come, and choose the reticle colour with a live picture of the reticle.
 // Every number, name and price comes from js/core/arsenal.js; what is owned and fitted lives in js/core/loadout.js.
-// js/ui/menus.js draws this inside the Hangar's shared parts (.unitlist, .hitem, .unitinfo, .hact, .stat), so it is
+// js/ui/menus.js draws this inside the Armory, from the Hangar's shared parts (.unitlist, .hitem, .unitinfo, .hact, .stat), so it is
 // touch-friendly without rules of its own. Nothing here is hover-only.
 import { NATIONS } from '../core/config.js';
 import { econ, fmtCredits } from '../core/economy.js';
@@ -114,7 +114,7 @@ export const gunsmith = {
     if (!d.gsact) return false;
     sync(nation);
     const act = d.gsact, p = gs.pick, said = (r, ok) => { gs.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
-    // buying: first press asks, second press pays (as everywhere in the Hangar). With an account the wallet is the server's,
+    // buying: first press asks, second press pays (as everywhere in the Hangar and the Armory). With an account the wallet is the server's,
     // and it does not sell weapon parts yet: nothing is taken.
     const buy = (key, fn, ok) => {
       if (store.signedIn) { gs.msg = 'Weapon parts cannot be bought with an account yet. Coming soon.'; return; }

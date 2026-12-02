@@ -242,7 +242,7 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   stats, price and unlock are the same.
   **docs/WEAPONS.md is the contract** (axes, origin, `ap_*` nodes, the `reticle` plane, budgets) and says how to
   rebuild a file. Weapon files are never fetched at game start: they are asked for at the first real need
-  (`guns.need()`: the player is a marine, the Hangar shows a marine or the Gunsmith, or a marine is drawn near the
+  (`guns.need()`: the player is a marine, the Armory shows a marine or the Gunsmith, or a marine is drawn near the
   camera after the player has deployed), the stand-in is drawn meanwhile, and `guns.onLoad` tells the holders (first
   person, every armed figure, the Gunsmith's bench) to rebuild once. Phones and Fast Graphics take the copies in `assets/weapons/m/`
   (`tools/mobile/build.py -- --weapons`). Reticles are a shader on the sight's plane; a magnifying sight's lens is
@@ -254,7 +254,8 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   A figure aiming lifts the gun until its sight line meets the eye (pose key `eye` in human.js). A figure's gun at
   the mid and far levels is ONE mesh with vertex colours taken from the file's texture (`mergedGeometry`;
   `guns.setMerge(false)` undoes it for measuring); the first-person gun and the near level keep their parts.
-- **The Gunsmith** is a Hangar tab: `js/ui/gunsmith.js`, drawn by `js/ui/menus.js` from the shared Hangar parts.
+- **The Gunsmith** is an Armory tab (see "Hangar and Armory" below): `js/ui/gunsmith.js`, drawn by `js/ui/menus.js`
+  from the shared Hangar parts. On its bench a fitted laser shows its unit but never its beam or dot.
 - **Touch:** WEAPON changes gun, AIM is the sight, `light` (LIGHT) shows only while the gun in hand has a flashlight.
 - **To look and to check:** behind the passcode lock, `dev.gun(mainFit, sideFit, reticle)` and `dev.aim(true)`;
   `dev.uishot(name, dir, 2, true)` keeps the first-person gun in the picture. `node tools/tests/guncheck.node.mjs`
@@ -265,6 +266,27 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (pictures of each rifle fitted, from the side and through every sight with the first-person camera's numbers).
   **Look through every new sight in the game** (nothing may lie between `ap_eye` and the `reticle` plane), and look
   at the hands from outside the first-person scene (render the `fpview` scene with a camera of your own).
+
+## Hangar and Armory
+
+Two main-menu screens side by side on the title screen (`.menurow`), both in `js/ui/menus.js` and both built from the
+same parts (`.unitsel`, `.unitlist`, `.hitem`, `.unitinfo`, `.hact`, the turntable `showroomSet` / `renderShowroom`).
+
+- **Hangar (`hangar`): ships, submarines and aircraft only.** Tabs Paint, Emblems, Names (`hg.tab`). Nothing a marine
+  carries or wears is listed here; a line under the list opens the Armory.
+- **Armory (`armory`): marines only.** State `am = { tab, slot, kind }`; it shares the Hangar's nation, selection,
+  purchase messages and turntable (`hg`), so `shop()` (either screen is open) and `tabNow()` (the tab as the shared
+  parts read it) are what the shared code asks. Tabs: **Loadout** (`LOADOUT_SLOTS`: primary, pistol, melee, shield,
+  night vision, parachute; a gun slot shows the gun carried with its fitted parts and "Open in the Gunsmith"; a slot
+  whose item is not built says "Not available yet", never "Coming soon": those words are kept for real-money items),
+  **Gunsmith** (`js/ui/gunsmith.js`, moved whole) and **Outfits** (Helmets, Uniforms, Accessories: `am.kind`).
+- **The room** behind the Armory is `armoryRoom()`: a few hundred boxes in two instanced meshes (lockers, a work bench,
+  a rack of plain long guns), one 128 px painted pegboard texture and one warm spot light, built the first time the
+  Armory opens. `armoryLook(on, bench)` switches the showroom between the Hangar's open sea floor and the room, and
+  shows the bench under a gun only while a gun (not the marine) is on show. No files, nothing at game start.
+- A new marine item goes in the Armory; a new vehicle look goes in the Hangar. Text that sends a player to either
+  place: the title buttons, How to Play (both versions), the Pay and Get Credits screens, `store.html`, the marine's
+  blurb in `js/core/config.js`.
 
 ## Touch and mobile (since Phase 1.5)
 

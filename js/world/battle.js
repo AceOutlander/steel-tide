@@ -150,7 +150,7 @@ export const battle = {
     return u;
   },
   // hand a unit back to its crew (when the player moves to another unit)
-  // Looks: paint a unit's model (once), or note a marine's outfit. The player's units wear what is equipped in the Hangar;
+  // Looks: paint a unit's model (once), or note a marine's outfit. The player's units wear what is equipped in the Hangar (vehicles) and the Armory (marines);
   // about one in six of the others wears something too, so the cosmetics are seen in action.
   dress(u, paint, outfit) {
     if (u.kind === 'soldier') { if (outfit && u.setOutfit) u.setOutfit(outfit); return; }

@@ -1,5 +1,5 @@
 // Credits: the in-game currency (always written with the anchor sign, never a dollar sign). Earned only by the player's own
-// kills and by taking part in battles; spent on looks in the Hangar. Until accounts exist the wallet lives in the local save;
+// kills and by taking part in battles; spent in the Hangar (vehicles) and the Armory (marines). Until accounts exist the wallet lives in the local save;
 // everything goes through this module so a server can take it over later (see `sync` at the bottom).
 // Rank XP is earned here too, from exactly the same events (js/core/ranks.js holds the ladder and the conversion).
 import { save } from './save.js';

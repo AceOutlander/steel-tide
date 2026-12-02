@@ -94,7 +94,7 @@ html.mobile .title-col .wallet { grid-area: 3 / 1; margin: 0; } html.mobile .soo
 html.mobile .title-col .menu { grid-area: 1 / 2 / 4 / 3; align-self: center; width: 20em; margin: 0; gap: .5em; } html.mobile .title-col .fastrow { grid-area: 4 / 2 / 6 / 3; width: 20em; margin: 0; }
 /* nation */
 html.mobile .nations { gap: 1.2em; } html.mobile .nation-card { width: 22em; padding: 1em 1.2em; } html.mobile .insig { width: 4.2em; height: 4.2em; } html.mobile .nation-card h3 { font-size: 1.6em; }
-/* unit select and Hangar: list, 3D view, details; the main action stays in view while the details scroll */
+/* unit select, Hangar and Armory: list, 3D view, details; the main action stays in view while the details scroll */
 html.mobile .unitsel { inset: var(--st) var(--sr) var(--sb) var(--sl); grid-template-columns: 17em 1fr 21em; }
 html.mobile .unitlist { margin: 4.1em 0 .6em .6em; padding: .6em; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
 html.mobile .unitinfo { margin: 4.1em .6em .6em 0; padding: .9em; overscroll-behavior: contain; touch-action: pan-y; }
@@ -145,5 +145,5 @@ html.mobile .scoreboard { width: 20em; font-size: .78em; } html.mobile .sbmore, 
 /* text boxes (the callsign, a unit's name): a full-height tap target, and 16 px text so iPhone Safari does not zoom in on focus */
 html.mobile .field input { min-height: 44px; font-size: max(16px, 1.15em); }
 html.mobile .csrow { gap: .5em; }
-/* the Hangar's six tabs: each as wide as its word needs, wrapping onto as many rows as it takes (never a clipped label) */
+/* the Hangar's and the Armory's tabs: each as wide as its word needs, wrapping onto as many rows as it takes (never a clipped label) */
 html.mobile .htabs button { flex: 1 0 auto; padding: 0 .3em; }

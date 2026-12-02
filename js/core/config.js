@@ -59,7 +59,7 @@ export const UNITS = {
   attackheli: { key: 'attackheli', label: 'Attack Helicopter', cat: 'Air', kind: 'heli', role: 'Gunship: missiles and chin gun', crew: 2, speed: 86, hp: 190, armor: 0, radar: 7000, sig: 0.9, seats: 0, weapons: ['chin', 'agm'], flares: 10, score: 4,
     blurb: 'Guided missiles and a quad-barrel chin machine gun. Deadly against boats and corvettes.' },
   marine: { key: 'marine', label: 'Marine', cat: 'On Foot', kind: 'soldier', role: 'Infantry', crew: 1, speed: 6.2, hp: 100, armor: 0, radar: 1500, sig: 0.05, weapons: ['rifle'], score: 1,
-    blurb: 'On foot with a rifle and a pistol, fitted out in the Hangar\'s Gunsmith. Walk the decks, man a gun mount, board a helicopter and take the fight to the islands.' },
+    blurb: 'On foot with a rifle and a pistol, fitted out in the Armory. Walk the decks, man a gun mount, board a helicopter and take the fight to the islands.' },
 };
 export const UNIT_ORDER = ['patrol', 'corvette', 'battlecruiser', 'carrier', 'superdestroyer', 'reconsub', 'attacksub', 'fighter', 'bomber', 'recon', 'transport', 'attackheli', 'marine'];
 
