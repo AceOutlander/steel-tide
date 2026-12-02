@@ -89,6 +89,10 @@ export const GEAR_ITEMS = {
   // y0 and y1, so a strap that goes on round the neck stays on the neck.
   // the drop-leg holster on the right thigh: its '_opt' part is the two thigh straps (wrap), the rest moves out (out)
   'acc.sidearm': { file: 'acc_sidearm', kind: 'acc', nations: ['extro'], side: 1, out: { drysuit: 0.004, heavy: 0.005 }, outCode: -0.006, wrap: { c: [0.1, -0.03], drysuit: [1.0, 1.04], heavy: [1.04, 1.1], code: [0.94, 0.95] } },
+  // inst: the file is ONE pouch (at x = 0, its back on z = 0), drawn once per placement [x, z, yaw]: `vest` on the sides
+  // of a vest or armour, `plain` ([x, yaw]) across the chest of a uniform without one, or a Blender-built uniform's own
+  // list; optPlain: its '_opt' part (a chest band behind the pouch) is drawn only where there is no vest
+  'acc.magpouches': { file: 'acc_magpouches', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.09, 0.3], [0, 0], [0.09, -0.3]], drysuit: [[-0.09, -0.136, 0.3], [0, -0.148, 0], [0.09, -0.136, -0.3]], optPlain: true } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];

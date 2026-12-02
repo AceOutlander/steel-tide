@@ -176,19 +176,26 @@ const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) 
 // on the side it is worn (its GEAR_ITEMS side). Returns false while the file is not in (the caller draws the stand-in).
 // chest (a chest item): zf is the code-built chest front and arm says a vest is worn; the item moves forward or back by
 // the difference to the chest front it was modelled on, fading out between the heights chest.y0 and chest.y1.
+// inst (pouches): the file holds ONE item, modelled at x = 0 with its back on the plane z = 0; it is drawn once per
+// placement [x, z, yaw]: inst[uniform key] for a Blender-built uniform that has its own, else inst.vest over a vest or
+// armour, else inst.plain ([x, yaw]: on the cloth of the chest). inst.optPlain: the '_opt' part (a chest band behind the
+// pouch) is drawn only where there is no vest to carry the pouch.
 function addAcc(A, S, key, L, U, UI, zf = 0, arm = false) {
   const it = people.ready ? gear.get('acc.' + key) : null; if (!it) return false;
   const lod = it.lods[clamp(L, 0, it.lods.length - 1)]; if (!lod.shell) return false;
-  const d = it.def, o = UI ? (d.out && d.out[S.ukey]) || 0 : (d.outCode || 0) + ((U.fit && U.fit.off) || 0.012) - 0.0155, dx = (d.side || 0) * o;
-  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 : zf + ((U.fit && U.fit.off) || 0.012) + 0.006) - CH.ref : 0;
+  const d = it.def, off = (U.fit && U.fit.off) || 0.012, o = UI ? (d.out && d.out[S.ukey]) || 0 : (d.outCode || 0) + off - 0.0155, dx = (d.side || 0) * o;
+  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12) - CH.ref : 0;
   const W = d.wrap, w = W ? (UI ? W[S.ukey] : W.code) : null, T = A.s['acc.' + key]; // (the '_opt' part: straps round a limb, scaled about its axis)
-  for (const part of ['shell', 'opt']) {
-    const P = lod[part]; if (!P) continue; const base = T.p.length / 3, col = P.col[S.nation] || P.col[''], strap = part === 'opt' && !!W;
+  const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12), yaw]));
+  for (const pl of PL) for (const part of ['shell', 'opt']) {
+    const P = lod[part]; if (!P || (part === 'opt' && I && I.optPlain && PL === I.vest)) continue; const base = T.p.length / 3, col = P.col[S.nation] || P.col[''], strap = part === 'opt' && !!W;
+    const ca = pl ? Math.cos(pl[2]) : 1, sa = pl ? Math.sin(pl[2]) : 0;
     for (let i = 0; i < P.n; i++) {
-      let x = P.pos[i * 3], z = P.pos[i * 3 + 2];
-      if (!strap) x += dx; else if (w) { x = W.c[0] + (x - W.c[0]) * w[0]; z = W.c[1] + (z - W.c[1]) * w[1]; }
+      let x = P.pos[i * 3], z = P.pos[i * 3 + 2], nx = P.nrm[i * 3], nz = P.nrm[i * 3 + 2];
+      if (pl) { const x0 = x, n0 = nx; x = x0 * ca + z * sa + pl[0]; z = -x0 * sa + z * ca + pl[1]; nx = n0 * ca + nz * sa; nz = -n0 * sa + nz * ca; }
+      else if (!strap) x += dx; else if (w) { x = W.c[0] + (x - W.c[0]) * w[0]; z = W.c[1] + (z - W.c[1]) * w[1]; }
       if (cz) { const t = clamp((P.pos[i * 3 + 1] - CH.y0) / (CH.y1 - CH.y0), 0, 1); z -= cz * (1 - t * t * (3 - 2 * t)); }
-      T.p.push(x, P.pos[i * 3 + 1], z); T.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
+      T.p.push(x, P.pos[i * 3 + 1], z); T.n.push(nx, P.nrm[i * 3 + 1], nz); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
       T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
     }
     for (let i = 0; i < P.idx.length; i++) T.idx.push(base + P.idx[i]);
@@ -775,9 +782,9 @@ function buildFigure(S) {
       for (const x of dual ? [-0.064, 0.064] : [0]) tube(A, G, [{ y: 1.07, rx: r * 0.75 }, { y: 1.1, rx: r }, { y: 1.43, rx: r }, { y: 1.47, rx: r * 0.6 }, { y: 1.5, rx: 0.018 }, { y: 1.525, rx: 0.024 }], { seg: sg, c: tc, b: CHEST, m: TM(x, 0, zb + r) });
       const hose = new THREE.TorusGeometry(0.15, 0.008, 5, 12, PI); addGeo(A, G, hose, TM(0.085, 1.41, 0.01, 0, PI / 2, 0), CHEST, dk); rbox(A, G, 0.05, 0.05, 0.03, TM(0.085, 1.4, -zf - 0.01), { b: CHEST, c: dk, seg: 6, n: 4 });
     }
-    if (has('magpouches')) for (const [x, yaw] of arm ? [[-0.165, 0.9], [0.165, -0.9]] : [[-0.09, 0.3], [0, 0], [0.09, -0.3]]) tube(A, G, [R(1.148, 0.036, 0.022, [SPINE, CHEST, 0.5]), R(1.255, 0.037, 0.024, [SPINE, CHEST, 0.5]), R(1.262, 0.04, 0.028, [SPINE, CHEST, 0.5]), R(1.285, 0.039, 0.027, [SPINE, CHEST, 0.5])], { seg: 6, n: 4, c: pc, m: TM(x, 0, -(arm ? 0.085 : zf + 0.012 - Math.abs(x) * 0.12), 0, yaw, 0), a0: PI / 4 });
-    if (has('radio')) { rbox(A, G, 0.055, 0.13, 0.04, TM(0.115, 1.37, -zf - 0.002, 0, -0.25, 0), { b: CHEST, c: dk, seg: sg, n: 5 }); addGeo(A, G, new THREE.CylinderGeometry(0.0025, 0.004, 0.42, 5), TM(0.13, 1.64, -zf + 0.02, 0.1, 0, -0.06), CHEST, C(0x0c0c0c)); }
-    if (has('grenades')) for (const x of [-0.11, 0.11]) { addGeo(A, G, new THREE.SphereGeometry(0.031, 8, 6), TM(x, 1.2, -zf - 0.012 + Math.abs(x) * 0.12, 0, 0, 0, [1, 1.25, 1]), [SPINE, CHEST, 0.5], C(0x3f4a34)); rbox(A, G, 0.02, 0.03, 0.02, TM(x, 1.245, -zf - 0.012 + Math.abs(x) * 0.12), { b: [SPINE, CHEST, 0.5], c: C(0x8d9093), seg: 4, n: 4 }); }
+    if (has('magpouches') && !addAcc(A, S, 'magpouches', L, U, UI, zf, arm)) for (const [x, yaw] of arm ? [[-0.165, 0.9], [0.165, -0.9]] : [[-0.09, 0.3], [0, 0], [0.09, -0.3]]) tube(A, G, [R(1.148, 0.036, 0.022, [SPINE, CHEST, 0.5]), R(1.255, 0.037, 0.024, [SPINE, CHEST, 0.5]), R(1.262, 0.04, 0.028, [SPINE, CHEST, 0.5]), R(1.285, 0.039, 0.027, [SPINE, CHEST, 0.5])], { seg: 6, n: 4, c: pc, m: TM(x, 0, -(arm ? 0.085 : zf + 0.012 - Math.abs(x) * 0.12), 0, yaw, 0), a0: PI / 4 });
+    if (has('radio') && !addAcc(A, S, 'radio', L, U, UI, zf, arm)) { rbox(A, G, 0.055, 0.13, 0.04, TM(0.115, 1.37, -zf - 0.002, 0, -0.25, 0), { b: CHEST, c: dk, seg: sg, n: 5 }); addGeo(A, G, new THREE.CylinderGeometry(0.0025, 0.004, 0.42, 5), TM(0.13, 1.64, -zf + 0.02, 0.1, 0, -0.06), CHEST, C(0x0c0c0c)); }
+    if (has('grenades') && !addAcc(A, S, 'grenades', L, U, UI, zf, arm)) for (const x of [-0.11, 0.11]) { addGeo(A, G, new THREE.SphereGeometry(0.031, 8, 6), TM(x, 1.2, -zf - 0.012 + Math.abs(x) * 0.12, 0, 0, 0, [1, 1.25, 1]), [SPINE, CHEST, 0.5], C(0x3f4a34)); rbox(A, G, 0.02, 0.03, 0.02, TM(x, 1.245, -zf - 0.012 + Math.abs(x) * 0.12), { b: [SPINE, CHEST, 0.5], c: C(0x8d9093), seg: 4, n: 4 }); }
     if (has('flaregun') && !addAcc(A, S, 'flaregun', L, U, UI)) { rbox(A, G, 0.035, 0.13, 0.075, TM(-0.196, 0.93, -0.035, -0.1), { b: HIPS, c: dk, seg: sg, n: 4 }); rbox(A, G, 0.03, 0.07, 0.04, TM(-0.198, 1.03, -0.005, -0.4), { b: HIPS, c: C(0xe0641a), seg: 6, n: 4 }); }
     if (has('diveknife') && !addAcc(A, S, 'diveknife', L, U, UI)) { rbox(A, G, 0.02, 0.2, 0.038, TM(-0.19, 0.9, 0.065, 0.1), { b: HIPS, c: dk, seg: 6, n: 4 }); rbox(A, G, 0.022, 0.09, 0.028, TM(-0.19, 1.04, 0.078, 0.1), { b: HIPS, c: C(0xc9b21e), seg: 6, n: 4 }); }
     if (has('sidearm') && !addAcc(A, S, 'sidearm', L, U, UI)) { rbox(A, G, 0.036, 0.18, 0.09, TM(0.19, 0.77, 0.005), { b: LEG_R, c: dk, seg: sg, n: 4 }); rbox(A, G, 0.03, 0.075, 0.045, TM(0.192, 0.885, 0.03, -0.3), { b: LEG_R, c: C(0x0d0e0f), seg: 6, n: 4 }); tube(A, G, [R(0.79, 0.089, 0.094, LEG_R, { x: 0.094 }), R(0.765, 0.087, 0.092, LEG_R, { x: 0.094 })], { seg: lseg, c: dk, cap0: false, cap1: false }); }
