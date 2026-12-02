@@ -75,6 +75,11 @@ export const GEAR_ITEMS = {
   // on the back with their chest strap, is left off while a back accessory is worn (opt.drop), as tanks or a pack take that place.
   'uniform.drysuit': { file: 'drysuit', kind: 'uniform', nations: ['extro'], gloves: true, boots: true, belt: true, opt: { drop: ['tacpack', 'parachute', 'oxygen', 'dualoxygen'] } },
   'uniform.heavy': { file: 'heavy_suit', kind: 'uniform', nations: ['extro'], gloves: true, boots: true, belt: true, armour: { zf: 0.18, zb: 0.146 } },
+  // Accessories ('acc.<ACCESSORIES key>', kind 'acc'): fetched the first time a figure wears one (never at start-up);
+  // human.js draws the code-built stand-in until the file is in. Modelled where it sits over the Fleet fatigues; `out`
+  // is how far (m) it moves away from the body over the other Blender-built uniforms (a weight belt, hip armour);
+  // over a code-built uniform it follows the cloth's thickness (human.js addAcc). side: -1 worn on the left, 1 on the right.
+  'acc.flaregun': { file: 'acc_flaregun', kind: 'acc', nations: ['extro'], side: -1, out: { drysuit: 0.03, heavy: 0.016 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -114,7 +119,7 @@ export function loadGear() {
   if (started) return standard; started = true;
   const wait = [], later = [];
   loading.parts.delete('reserve:gear'); // (js/boot.js held their place on the loading bar)
-  for (const key in GEAR_ITEMS) { if (GEAR_ITEMS[key].standard) wait.push(loadItem(key, true)); else if (assetTier()) later.push(key); else loadItem(key); }
+  for (const key in GEAR_ITEMS) { if (GEAR_ITEMS[key].kind === 'acc') continue; if (GEAR_ITEMS[key].standard) wait.push(loadItem(key, true)); else if (assetTier()) later.push(key); else loadItem(key); }
   standard = Promise.all(wait);
   // the small-files tier: everything else arrives behind the game, one file at a time, so it never competes with start-up
   if (later.length) standard.then(async () => { await new Promise((r) => setTimeout(r, 3000)); for (const key of later) { if (!items.has(key)) await loadItem(key); } });

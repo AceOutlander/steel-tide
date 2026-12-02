@@ -38,7 +38,8 @@ const BASE = 0.955, L1 = 0.295, L2 = 0.264, SOLE = 0.085;
 const armBase = (s) => (s > 0 ? ARM_R : ARM_L), legBase = (s) => (s > 0 ? LEG_R : LEG_L);
 
 /* =============================================================== geometry */
-const SLOTS = ['cloth', 'gear', 'skin', 'glass', 'hel', 'helglass', 'heltint', 'uni', 'unicamo'], WHITE = [1, 1, 1], SKINUV = [0.5, 0.045];
+const ACC_SLOTS = Object.keys(GEAR_ITEMS).filter((k) => GEAR_ITEMS[k].kind === 'acc'); // a Blender-built accessory has its own slot (its own baked material)
+const SLOTS = ['cloth', 'gear', 'skin', 'glass', 'hel', 'helglass', 'heltint', 'uni', 'unicamo', ...ACC_SLOTS], WHITE = [1, 1, 1], SKINUV = [0.5, 0.045];
 const CC = new Map(), _c = new THREE.Color();
 const C = (hex, k = 1) => { const key = hex + ':' + k; let v = CC.get(key); if (!v) { _c.setHex(hex); v = [_c.r * k, _c.g * k, _c.b * k]; CC.set(key, v); } return v; };
 class Acc { constructor() { this.parts = {}; this.fixed = []; this.s = {}; for (const k of SLOTS) this.s[k] = { p: [], n: [], uv: [], c: [], si: [], sw: [], t: [], idx: [] }; } }
@@ -171,6 +172,20 @@ function addItem(A, it, L, nation, acc = [], push = 0, lift = false, tint = 0, p
   });
 }
 const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) : null);
+// A Blender-built accessory (gear.js 'acc.<key>'): added as it is to its own slot, moved `out` metres away from the body
+// on the side it is worn (its GEAR_ITEMS side). Returns false while the file is not in (the caller draws the stand-in).
+function addAcc(A, S, key, L, U, UI) {
+  const it = people.ready ? gear.get('acc.' + key) : null; if (!it) return false;
+  const P = it.lods[clamp(L, 0, it.lods.length - 1)].shell; if (!P) return false;
+  const d = it.def, o = UI ? (d.out && d.out[S.ukey]) || 0 : ((U.fit && U.fit.off) || 0.012) - 0.0155, dx = (d.side || 0) * o;
+  const T = A.s['acc.' + key], base = T.p.length / 3, col = P.col[S.nation] || P.col[''];
+  for (let i = 0; i < P.n; i++) {
+    T.p.push(P.pos[i * 3] + dx, P.pos[i * 3 + 1], P.pos[i * 3 + 2]); T.n.push(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
+    T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
+  }
+  for (let i = 0; i < P.idx.length; i++) T.idx.push(base + P.idx[i]);
+  return true;
+}
 // A Blender-built uniform (gear.js 'uniform.<key>'): it replaces the body's shirt and trousers (and, as its entry says, the
 // hands with its gloves, the boots, the belt). Its parts go to the slots 'uni' (boots, gloves, belt, tapes...) and 'unicamo'
 // (the camouflage cloth), with their camouflage coordinates (cu). armsOnly: the first-person arms (only triangles whose three
@@ -754,7 +769,7 @@ function buildFigure(S) {
     if (has('magpouches')) for (const [x, yaw] of arm ? [[-0.165, 0.9], [0.165, -0.9]] : [[-0.09, 0.3], [0, 0], [0.09, -0.3]]) tube(A, G, [R(1.148, 0.036, 0.022, [SPINE, CHEST, 0.5]), R(1.255, 0.037, 0.024, [SPINE, CHEST, 0.5]), R(1.262, 0.04, 0.028, [SPINE, CHEST, 0.5]), R(1.285, 0.039, 0.027, [SPINE, CHEST, 0.5])], { seg: 6, n: 4, c: pc, m: TM(x, 0, -(arm ? 0.085 : zf + 0.012 - Math.abs(x) * 0.12), 0, yaw, 0), a0: PI / 4 });
     if (has('radio')) { rbox(A, G, 0.055, 0.13, 0.04, TM(0.115, 1.37, -zf - 0.002, 0, -0.25, 0), { b: CHEST, c: dk, seg: sg, n: 5 }); addGeo(A, G, new THREE.CylinderGeometry(0.0025, 0.004, 0.42, 5), TM(0.13, 1.64, -zf + 0.02, 0.1, 0, -0.06), CHEST, C(0x0c0c0c)); }
     if (has('grenades')) for (const x of [-0.11, 0.11]) { addGeo(A, G, new THREE.SphereGeometry(0.031, 8, 6), TM(x, 1.2, -zf - 0.012 + Math.abs(x) * 0.12, 0, 0, 0, [1, 1.25, 1]), [SPINE, CHEST, 0.5], C(0x3f4a34)); rbox(A, G, 0.02, 0.03, 0.02, TM(x, 1.245, -zf - 0.012 + Math.abs(x) * 0.12), { b: [SPINE, CHEST, 0.5], c: C(0x8d9093), seg: 4, n: 4 }); }
-    if (has('flaregun')) { rbox(A, G, 0.035, 0.13, 0.075, TM(-0.196, 0.93, -0.035, -0.1), { b: HIPS, c: dk, seg: sg, n: 4 }); rbox(A, G, 0.03, 0.07, 0.04, TM(-0.198, 1.03, -0.005, -0.4), { b: HIPS, c: C(0xe0641a), seg: 6, n: 4 }); }
+    if (has('flaregun') && !addAcc(A, S, 'flaregun', L, U, UI)) { rbox(A, G, 0.035, 0.13, 0.075, TM(-0.196, 0.93, -0.035, -0.1), { b: HIPS, c: dk, seg: sg, n: 4 }); rbox(A, G, 0.03, 0.07, 0.04, TM(-0.198, 1.03, -0.005, -0.4), { b: HIPS, c: C(0xe0641a), seg: 6, n: 4 }); }
     if (has('diveknife')) { rbox(A, G, 0.02, 0.2, 0.038, TM(-0.19, 0.9, 0.065, 0.1), { b: HIPS, c: dk, seg: 6, n: 4 }); rbox(A, G, 0.022, 0.09, 0.028, TM(-0.19, 1.04, 0.078, 0.1), { b: HIPS, c: C(0xc9b21e), seg: 6, n: 4 }); }
     if (has('sidearm')) { rbox(A, G, 0.036, 0.18, 0.09, TM(0.19, 0.77, 0.005), { b: LEG_R, c: dk, seg: sg, n: 4 }); rbox(A, G, 0.03, 0.075, 0.045, TM(0.192, 0.885, 0.03, -0.3), { b: LEG_R, c: C(0x0d0e0f), seg: 6, n: 4 }); tube(A, G, [R(0.79, 0.089, 0.094, LEG_R, { x: 0.094 }), R(0.765, 0.087, 0.092, LEG_R, { x: 0.094 })], { seg: lseg, c: dk, cap0: false, cap1: false }); }
     if (has('gasmask') && H !== 'diver' && H !== 'flight' && H !== 'heavy') {
@@ -844,7 +859,7 @@ export function buildRifle(lod = 0) {
 /* ============================================================ the figure */
 const GEO = new Map();
 function figureGeo(S) {
-  const key = [S.nation, S.ukey + (uniformFor(S) ? '*' : '') + (S.U.vest || '-'),S.helmet + (itemFor(S) ? '*' : ''),S.jersey || '', S.vest ? 1 : 0, S.prop || '', S.lod, S.parts || '', S.tintable ? 1 : 0, S.acc.join('+'), people.ready ? 's' + S.skin : ''].join('|');
+  const key = [S.nation, S.ukey + (uniformFor(S) ? '*' : '') + (S.U.vest || '-'),S.helmet + (itemFor(S) ? '*' : ''),S.jersey || '', S.vest ? 1 : 0, S.prop || '', S.lod, S.parts || '', S.tintable ? 1 : 0, S.acc.map((k) => k + (gear.has('acc.' + k) ? '*' : '')).join('+'), people.ready ? 's' + S.skin : ''].join('|');
   let g = GEO.get(key); if (!g) { g = finish(buildFigure(S), true); GEO.set(key, g); }
   return g;
 }
@@ -864,7 +879,7 @@ function indexGeo(geo) {
 const copyIndex = (b) => { if (b[IDX]) { b[IDX].rotation.copy(b[ARM_R + 3].rotation); b[IDX + 1].rotation.copy(b[ARM_R + 4].rotation); } };
 // the dyed part of a Blender-built helmet takes the colour the code-built one wore (the cranial: the flight-deck jersey's)
 const itemTint = (S) => (S.U.tintTop ? S.U.top : 0xd9ad18);
-function materialsFor(S, slots) { return slots.map((k) => (k === 'uni' ? gear.material('uniform.' + S.ukey, 'shell', S.nation) : k === 'unicamo' ? gear.material('uniform.' + S.ukey, 'camo', S.nation) : k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'heltint' ? gear.material(S.helmet, 'tint', S.nation, itemTint(S)) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
+function materialsFor(S, slots) { return slots.map((k) => (k.startsWith('acc.') ? gear.material(k, 'shell', S.nation) : k === 'uni' ? gear.material('uniform.' + S.ukey, 'shell', S.nation) : k === 'unicamo' ? gear.material('uniform.' + S.ukey, 'camo', S.nation) : k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'heltint' ? gear.material(S.helmet, 'tint', S.nation, itemTint(S)) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
 const ATTACH = { head: [HEAD, 0, 1.705, 0.005], face: [HEAD, 0, 1.675, -0.1], back: [CHEST, 0, 1.3, 0.13], chest: [CHEST, 0, 1.3, -0.15], belt: [HIPS, 0, 1.02, 0], neck: [CHEST, 0, 1.47, -0.07], shoulderL: [ARM_L, -0.208, 1.468, 0], shoulderR: [ARM_R, 0.208, 1.468, 0], kneeL: [LEG_L + 1, -0.092, 0.505, -0.075], kneeR: [LEG_R + 1, 0.092, 0.505, -0.075] };
 let SEED = 1;
 
@@ -877,10 +892,11 @@ gear.onLoad((key) => {
   for (const ref of WAITING) {
     const root = ref.deref(); if (!root) { WAITING.delete(ref); continue; }
     const rig = root.userData.rig2; if (!rig) { WAITING.delete(ref); continue; }
-    const uk = 'uniform.' + rig.S.ukey; if (rig.S.helmet !== key && uk !== key) continue;
+    const uk = 'uniform.' + rig.S.ukey, mine = key.startsWith('acc.') && rig.S.parts !== 'arms' && rig.S.acc.includes(key.slice(4)); if (rig.S.helmet !== key && uk !== key && !mine) continue;
     refit(root);
     const helmetDone = rig.S.parts === 'arms' || !GEAR_KEYS.has(rig.S.helmet) || gear.has(rig.S.helmet), uniformDone = !GEAR_KEYS.has(uk) || gear.has(uk);
-    if (helmetDone && uniformDone) WAITING.delete(ref);
+    const accDone = rig.S.parts === 'arms' || rig.S.acc.every((k) => !GEAR_KEYS.has('acc.' + k) || gear.has('acc.' + k));
+    if (helmetDone && uniformDone && accDone) WAITING.delete(ref);
   }
 });
 function refit(root) {
@@ -919,7 +935,8 @@ export function buildSoldier(nation, opts = {}) {
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
   SEED++; rig.S = base;
   const pendHelmet = !arms && !gear.has(helmet) && GEAR_KEYS.has(helmet), pendUniform = !gear.has('uniform.' + ukey) && GEAR_KEYS.has('uniform.' + ukey);
-  if (people.ready && (pendHelmet || pendUniform)) { WAITING.add(new WeakRef(root)); if (pendHelmet) gear.load(helmet); if (pendUniform) gear.load('uniform.' + ukey); } // (first-person arms wait for their uniform too; an item still queued behind others is fetched now)
+  const pendAcc = arms ? [] : base.acc.filter((k) => GEAR_KEYS.has('acc.' + k) && !gear.has('acc.' + k)); // (a Blender-built accessory is fetched the first time someone wears it)
+  if (people.ready && (pendHelmet || pendUniform || pendAcc.length)) { WAITING.add(new WeakRef(root)); if (pendHelmet) gear.load(helmet); if (pendUniform) gear.load('uniform.' + ukey); for (const k of pendAcc) gear.load('acc.' + k); } // (first-person arms wait for their uniform too; an item still queued behind others is fetched now)
   root.userData.rig2 = rig; root.userData.attach = attach; root.userData.rifle = rifle; root.userData.shadow = shadow; root.userData.uniform = opts.uniform || ukey; root.userData.helmet = opts.helmet || helmet; root.userData.acc = base.acc;
   root.userData.tris = tris; root.userData.size = 2.6;
   if (opts.shield && !arms) setFigureShield(root, { id: opts.shield.id || opts.shield, nation });   // (carried on the back until a caller raises it: animateSoldier's ex.shield)
