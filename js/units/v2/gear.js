@@ -97,6 +97,10 @@ export const GEAR_ITEMS = {
   // y1 above the item all of it moves together)
   'acc.radio': { file: 'acc_radio', kind: 'acc', nations: ['extro'], chest: { ref: 0.172, drysuit: 0.143, heavy: 0.167, x: 0.1, y0: 1.7, y1: 1.8 } },
   'acc.grenades': { file: 'acc_grenades', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.11, 0.4], [0.11, -0.4]], drysuit: [[-0.11, -0.124, 0.4], [0.11, -0.124, -0.4]], optPlain: true } },
+  // chest.back: a pack: what is behind the body was modelled for a back `back` metres behind the axis (`backs`: where each
+  // Blender-built uniform's back really is, the plate carrier's included)
+  // and moves with each uniform's back, fading out between by0 and by1; the straps' ends on the chest move with the chest
+  'acc.tacpack': { file: 'acc_tacpack', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];

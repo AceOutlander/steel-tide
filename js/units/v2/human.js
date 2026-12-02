@@ -180,11 +180,15 @@ const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) 
 // placement [x, z, yaw]: inst[uniform key] for a Blender-built uniform that has its own, else inst.vest over a vest or
 // armour, else inst.plain ([x, yaw]: on the cloth of the chest). inst.optPlain: the '_opt' part (a chest band behind the
 // pouch) is drawn only where there is no vest to carry the pouch.
-function addAcc(A, S, key, L, U, UI, zf = 0, arm = false) {
+// chest.back (a pack): its vertices behind the body move with the back instead (chest.backs for a Blender-built uniform,
+// else from zb, the code-built back of the body or its vest),
+// fading out between chest.by0 and chest.by1.
+function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
   const it = people.ready ? gear.get('acc.' + key) : null; if (!it) return false;
   const lod = it.lods[clamp(L, 0, it.lods.length - 1)]; if (!lod.shell) return false;
   const d = it.def, off = (U.fit && U.fit.off) || 0.012, o = UI ? (d.out && d.out[S.ukey]) || 0 : (d.outCode || 0) + off - 0.0155, dx = (d.side || 0) * o;
   const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12) - CH.ref : 0;
+  const bz = CH && CH.back ? (UI ? CH.backs[S.ukey] ?? CH.back : arm ? zb - 0.009 : zb - 0.027 + off) - CH.back : 0; // (measured: the code-built backs are nearer than zb says)
   const W = d.wrap, w = W ? (UI ? W[S.ukey] : W.code) : null, T = A.s['acc.' + key]; // (the '_opt' part: straps round a limb, scaled about its axis)
   const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12), yaw]));
   for (const pl of PL) for (const part of ['shell', 'opt']) {
@@ -194,7 +198,7 @@ function addAcc(A, S, key, L, U, UI, zf = 0, arm = false) {
       let x = P.pos[i * 3], z = P.pos[i * 3 + 2], nx = P.nrm[i * 3], nz = P.nrm[i * 3 + 2];
       if (pl) { const x0 = x, n0 = nx; x = x0 * ca + z * sa + pl[0]; z = -x0 * sa + z * ca + pl[1]; nx = n0 * ca + nz * sa; nz = -n0 * sa + nz * ca; }
       else if (!strap) x += dx; else if (w) { x = W.c[0] + (x - W.c[0]) * w[0]; z = W.c[1] + (z - W.c[1]) * w[1]; }
-      if (cz) { const t = clamp((P.pos[i * 3 + 1] - CH.y0) / (CH.y1 - CH.y0), 0, 1); z -= cz * (1 - t * t * (3 - 2 * t)); }
+      if (cz || bz) { const back = !!CH.back && z > 0, y0 = back ? CH.by0 : CH.y0, t = clamp((P.pos[i * 3 + 1] - y0) / ((back ? CH.by1 : CH.y1) - y0), 0, 1); z += (back ? bz : -cz) * (1 - t * t * (3 - 2 * t)); }
       T.p.push(x, P.pos[i * 3 + 1], z); T.n.push(nx, P.nrm[i * 3 + 1], nz); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
       T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
     }
@@ -775,7 +779,7 @@ function buildFigure(S) {
   if (S.acc && S.acc.length && L <= 1) {
     const has = (k) => S.acc.includes(k), arm = V === 'carrier' || V === 'flak' || V === 'float' || !!UD.armour, zf = UD.armour ? UD.armour.zf : arm ? 0.168 : surfZ(1.3, 0) + 0.01, zb = UD.armour ? UD.armour.zb : V === 'carrier' ? 0.178 : arm ? 0.15 : 0.124;
     const pc = C(U.pouchCol ?? U.nat.pouch), dk = C(0x16181a), sg = hi ? 10 : 6, G = 'gear';
-    if (has('tacpack')) { rbox(A, G, 0.27, 0.36, 0.14, TM(0, 1.29, zb + 0.07), { b: CHEST, c: pc, seg: sg, n: 4 }); rbox(A, G, 0.2, 0.15, 0.05, TM(0, 1.23, zb + 0.16), { b: CHEST, c: C(U.nat.web), seg: sg, n: 4 }); rbox(A, G, 0.25, 0.08, 0.1, TM(0, 1.49, zb + 0.055), { b: CHEST, c: C(U.nat.web), seg: sg, n: 3 }); }
+    if (has('tacpack') && !addAcc(A, S, 'tacpack', L, U, UI, zf, arm, zb)) { rbox(A, G, 0.27, 0.36, 0.14, TM(0, 1.29, zb + 0.07), { b: CHEST, c: pc, seg: sg, n: 4 }); rbox(A, G, 0.2, 0.15, 0.05, TM(0, 1.23, zb + 0.16), { b: CHEST, c: C(U.nat.web), seg: sg, n: 4 }); rbox(A, G, 0.25, 0.08, 0.1, TM(0, 1.49, zb + 0.055), { b: CHEST, c: C(U.nat.web), seg: sg, n: 3 }); }
     if (has('parachute')) { rbox(A, G, 0.31, 0.4, 0.11, TM(0, 1.26, zb + 0.055), { b: CHEST, c: C(0x4c4f3c), seg: sg, n: 4 }); rbox(A, G, 0.24, 0.1, 0.03, TM(0, 1.38, zb + 0.12), { b: CHEST, c: C(0x3a3d2e), seg: sg, n: 4 }); rbox(A, G, 0.035, 0.03, 0.02, TM(0.105, 1.34, -zf - 0.012), { b: CHEST, c: C(0xb32d24), seg: 6, n: 4 }); }
     if (has('oxygen') || has('dualoxygen')) {
       const dual = has('dualoxygen'), r = dual ? 0.056 : 0.07, tc = C(dual ? 0xc9b21e : 0x9aa0a6);
