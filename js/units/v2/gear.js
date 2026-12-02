@@ -104,6 +104,8 @@ export const GEAR_ITEMS = {
   // the breathing sets: backplate, cylinders and harness, placed as the pack is
   'acc.oxygen': { file: 'acc_oxygen', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
   'acc.dualoxygen': { file: 'acc_dualoxygen', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
+  // both knee pads in one file, each on its lower leg; not moved per uniform (the Pad Set still draws the code-built ones)
+  'acc.kneepads': { file: 'acc_kneepads', kind: 'acc', nations: ['extro'] },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
