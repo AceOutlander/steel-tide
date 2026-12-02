@@ -1,5 +1,27 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.16.0 (nine more accessories rebuilt)
+
+Nine more accessories are now real models (eleven of seventeen done; the shoulder pads, pad set, dog tags,
+chemlights and strobe, parachute pack, gas mask and night-vision goggles are still to come).
+
+- **Binoculars:** compact rubber-armoured binoculars with lens caps, on a neck strap.
+- **Sidearm Holster:** a drop-leg holster with a retention hood and two thigh straps, a pistol in it.
+- **Mag Pouches:** open-top rifle magazine pouches with bungee retention and the magazines showing.
+- **Radio:** a radio in a pouch on the left chest with a whip antenna and a cable to a push-to-talk button.
+- **Grenade Pouches:** rounded flap pouches with the grenades' shape showing.
+- **Tac-Pack:** a compact assault pack with webbing rows, zips, compression straps, a grab handle and a
+  hydration tube clipped to the shoulder strap.
+- **Oxygen Tank** and **Dual Oxygen Tank:** cylinders on a backplate with harness, valve, regulator and hoses;
+  the twin set has a manifold and bands.
+- **Knee Pads:** hard caps on padded backings with elastic straps, following the knee when crouching.
+- Webbing and cloth take each nation's colours. All are fetched the first time someone wears them, with smaller
+  copies for phones.
+- **Known rough edges:** the holster's pistol is always the same one, not the pistol you carry; with the arms
+  hanging and no rifle the wrist passes through the holster's strap; pack and tank straps stand 1 to 2 cm off the
+  shoulders on uniforms without a vest; the binoculars' strap disappears under high collars; the knee pads sink a
+  few millimetres into the drysuit; the Shoulder and Knee Pad Set still shows the old knee pads.
+
 ## Beta 0.15.0 (new first-person arms and hands)
 
 The marine's arms in first person are rebuilt. (The body seen from outside comes later, with the body and face work.)
