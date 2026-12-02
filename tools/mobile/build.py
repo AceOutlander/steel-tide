@@ -12,10 +12,11 @@
 #   assets/cosmetics/m/<file>_<nation>.webp  the nation colourways, halved
 #   assets/people/m/people.json + people.bin the human base without its near level (mid and far only)
 #   assets/people/m/skin_<i>.webp            the skin atlases, halved (2048 x 1536 -> 1024 x 768)
+#   assets/people/m/fparms.glb               the first-person arm, copied as it is (56 KB, no textures)
 #   assets/weapons/m/<id>.glb, m/att/<id>.glb the marine weapons with their textures halved (every detail level kept)
 # Run it again after any script in tools/cosmetics/ or tools/people/ has written a new full-size file.
 # Blender is used only to read and write WebP images; the .glb and .bin files are cut up as plain bytes.
-import bpy, json, os, struct, sys, tempfile
+import bpy, json, os, shutil, struct, sys, tempfile
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -147,6 +148,10 @@ def cut_people(tmp):
         a, b = os.path.join(PEO, 'skin_%d.webp' % i), os.path.join(out_dir, 'skin_%d.webp' % i)
         size = halve_webp(a, b, 84); before += os.path.getsize(a); after += os.path.getsize(b)
         log('skin_%d.webp: %d -> %d bytes (%d x %d)' % (i, os.path.getsize(a), os.path.getsize(b), size[0], size[1]))
+    # the first-person arm (tools/people/fparms.py): no near level to leave out and no textures to halve, so the copy is the file itself
+    fa = os.path.join(PEO, 'fparms.glb')
+    if os.path.isfile(fa):
+        shutil.copyfile(fa, os.path.join(out_dir, 'fparms.glb')); before += os.path.getsize(fa); after += os.path.getsize(fa); log('fparms.glb: %d bytes, copied as it is' % os.path.getsize(fa))
     TOTAL['before'] += before; TOTAL['after'] += after
 
 def cut_weapons(tmp, only=()):

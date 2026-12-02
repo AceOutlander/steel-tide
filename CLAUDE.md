@@ -423,7 +423,8 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   finger lies along the frame and goes onto the trigger while firing.
 - **The Karambit** hangs on the modelled index finger's first bone (`MOUNT.finger2` in melee.js), its ring on the finger.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
-  uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`, `close`).
+  uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`, `close`). `node tools/tests/meleecheck.node.mjs`
+  checks the poses and the arm file too (60 checks, eight of them the hands').
 
 ## Hangar and Armory
 

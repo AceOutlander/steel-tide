@@ -45,6 +45,28 @@ else {
   }
   console.log('files: ' + sizes.join(', '));
 }
+// ---- the first-person hands (run 7): the named poses of js/sim/v2/handposes.js and the arm file ----
+{
+  const HP = await import('../../js/sim/v2/handposes.js'), AR = await import('../../js/core/arsenal.js'), P = HP.HAND_POSES, names = Object.keys(P), F = ['idx', 'mid', 'rng', 'pnk'];
+  const num = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v));
+  const whole = names.filter((k) => !(F.every((f) => num(P[k][f], 4)) && Array.isArray(P[k].th) && P[k].th.length === 3 && P[k].th.every((t) => num(t, 3)) && Number.isFinite(P[k].cup)));
+  ok('hands: every named pose gives every joint (four fingers of three joints and a spread, the thumb\'s three joints, the cup)', names.length >= 15 && !whole.length, whole.join() || names.length + ' poses');
+  const reach = names.filter((k) => !F.every((f) => P[k][f].slice(0, 3).every((v) => v >= 0 && v <= 110) && Math.abs(P[k][f][3]) <= 15) || P[k].cup < 0 || P[k].cup > 20 || P[k].th.flat().some((v) => Math.abs(v) > 75));
+  ok('hands: no joint is bent further than a hand can go', !reach.length, reach.join());
+  const a = HP.handPose('fist'), cover = new Array(HP.HAND_N).fill(0); for (const k of ['index', 'fingers', 'thumb']) for (let r = 0; r < HP.PARTS[k].length; r += 2) for (let i = HP.PARTS[k][r]; i < HP.PARTS[k][r + 1]; i++) cover[i]++;
+  ok('hands: a pose is ' + HP.HAND_N + ' numbers, and the index, fingers and thumb tracks own each of them once', a.length === HP.HAND_N && cover.every((n) => n === 1), cover.join(''));
+  const ids = AR.MELEE.filter((m) => m.ready !== false).map((m) => m.id), noHold = ids.filter((id) => !P[HP.MELEE_HANDS[id]]);
+  ok('hands: every melee weapon that can be carried has a hold of its own', ids.length === 5 && !noHold.length && new Set(ids.map((id) => HP.MELEE_HANDS[id])).size === 5, noHold.join() || ids.join());
+  const g = (id, pistol, under) => HP.gunHands(id, pistol, under), sup = [g('m4a1').L, g('aug').L, g('m4a1', false, 'vgrip').L, g('m4a1', false, 'agrip').L, g('usp45', true).L];
+  ok('hands: the support hand is the gun\'s own (M4A1 handguard, AUG foregrip, vertical grip, angled grip, pistol)', sup.join() === 'handguard,foregrip,vgrip,agrip,pistolSupport' && sup.every((k) => P[k]), sup.join());
+  const trig = [g('m4a1'), g('usp45', true)].every((h) => P[h.R] && P[h.fire] && P[h.R].idx[1] < 20 && P[h.fire].idx[1] > 50 && JSON.stringify([P[h.R].mid, P[h.R].rng, P[h.R].pnk, P[h.R].th]) === JSON.stringify([P[h.fire].mid, P[h.fire].rng, P[h.fire].pnk, P[h.fire].th]));
+  ok('hands: the index finger lies along the frame, and only it moves to the trigger', trig);
+  ok('hands: both shields have a hand', !!P[HP.SHIELD_HANDS.heavy] && !!P[HP.SHIELD_HANDS.tactical]);
+  const here = path.dirname(fileURLToPath(import.meta.url)), file = path.join(here, '..', '..', 'assets', 'people', 'fparms.glb'), phone = path.join(here, '..', '..', 'assets', 'people', 'm', 'fparms.glb');
+  let bones = [], joints = 0; if (fs.existsSync(file)) { const b = fs.readFileSync(file), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n).toString('utf8')); bones = (J.nodes || []).map((x) => x.name); joints = J.skins && J.skins[0] ? J.skins[0].joints.length : 0; }
+  const want = ['uarmR', 'larmR', 'handR', 'elbowR', 'tw1R', 'tw2R', 'palmR', 'th1R', 'th2R', 'th3R', ...F.flatMap((f) => [1, 2, 3].map((i) => f + i + 'R'))], missing = want.filter((k) => !bones.includes(k));
+  ok('hands: the arm file has its 22 bones (elbow helper, two twist bones, palm, three a finger, the thumb\'s three), and a phone copy', joints === 22 && !missing.length && fs.existsSync(phone), missing.join() || joints + ' joints');
+}
 const bad = out.filter((r) => r[1] !== 'pass');
 for (const r of out) console.log(`${r[1] === 'pass' ? 'pass' : 'FAIL'}  ${r[0]}${r[2] ? '  [' + r[2] + ']' : ''}`);
 console.log(`\n${out.length - bad.length} of ${out.length} checks pass`);
