@@ -37,6 +37,10 @@ const tester = () => { try { return !!STORE_CONFIG.testerApi && localStorage.get
 // the site account (when its script is loaded and switched on) names the backend and holds the sign-in for every game
 const site = () => (window.HACE && window.HACE.enabled ? window.HACE : null);
 const api = () => { try { return (site() && site().api) || (devlock.flag && devlock.trusted && localStorage.getItem('steelTide.devApi')) || (STORE_CONFIG.enabled ? STORE_CONFIG.api : '') || (tester() ? STORE_CONFIG.testerApi : ''); } catch { return ''; } };
+// The web shop page (hunteracedev.com/shop/) shares this browser's sign-in, so the game can find a sign-out or a sign-in
+// it did not see being made. Signed out there: the guest's save is still put aside and there is no sign-in any more, so
+// it goes back before the game reads the save, and the page loads again with it. (A sign-in made there: see `meet`.)
+try { if (!site() && localStorage.getItem(GUEST_BACKUP) !== null && !localStorage.getItem(SESSION_KEY) && restoreGuest()) location.reload(); } catch { /* ignore */ }
 
 export const store = {
   me: null, online: true, packs: null, mode: '', onChange: null,
@@ -59,10 +63,17 @@ export const store = {
   // (with the rank's Credits bonus and any rank rewards those battles paid here: the server works both out again itself)
   pending() { return (save.data.econ.queue || []).filter((b) => !b.synced && b.played).reduce((s, b) => s + b.ships + b.aircraft + Math.min(b.infantry, 1000) + b.participation + b.win + (b.bonus || 0) + (b.rankCredits || 0), 0); },
   pendingXp() { return (save.data.econ.queue || []).filter((b) => !b.synced && b.played).reduce((s, b) => s + ((b.xp && b.xp.total) || 0), 0); },
+  // A sign-in the game did not see being made (the web shop page): no guest save has been put aside yet. Put it aside
+  // now, before anything of the account's goes into the save, and mark the guest's waiting battles as dealt with, as
+  // signing in here does: an account starts fresh, so nothing a guest earned is sent to it.
+  meet() {
+    try { if (site() || !this.token || localStorage.getItem(GUEST_BACKUP) !== null) return; } catch { return; }
+    backupGuest(); const e = save.data.econ; e.queue = (e.queue || []).map((b) => ({ ...b, synced: true }));
+  },
   // take the server's word for the wallet, and for rank XP once the server keeps it (me.xp). Rank rewards are then the
   // server's to pay, so the local "paid up to" mark just follows the rank.
   adopt(me) {
-    if (!me) return; this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = me.owned.slice(); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email;
+    if (!me) return; this.meet(); this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = me.owned.slice(); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email;
     if (Number.isFinite(me.xp)) { e.xp = Math.max(0, Math.floor(me.xp)) + this.pendingXp(); e.rankPaid = rankOf(e.xp); }
     // the callsign and the custom unit names, once the server keeps them (me.callsign, me.names): the server's word, as for Credits
     if (typeof me.callsign === 'string' && checkName(me.callsign).ok) save.data.profile = { ...(save.data.profile || {}), callsign: me.callsign, picked: true, asked: true };
@@ -78,7 +89,7 @@ export const store = {
     if (r.ok && r.token) { if (!site()) backupGuest(); try { localStorage.setItem(SESSION_KEY, r.token); } catch { /* ignore */ } e.queue = (e.queue || []).map((b) => ({ ...b, synced: true })); this.adopt(r.me); }
     return r;
   },
-  async refresh() { if (!this.signedIn) return null; await this.flush(); const r = await this.call('/me'); if (r.ok) this.adopt(r.me); return r; },
+  async refresh() { if (!this.signedIn) return null; this.meet(); await this.flush(); const r = await this.call('/me'); if (r.ok) this.adopt(r.me); return r; },
   // send finished battles the server has not seen yet (each is counted once there, so sending twice is harmless)
   async flush() {
     if (!this.signedIn) return;
