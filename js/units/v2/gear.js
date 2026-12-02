@@ -83,6 +83,11 @@ export const GEAR_ITEMS = {
   // wrap: the item's '_opt' part is straps round a limb: scaled [x, z] about the limb's axis `c` ([x, z]) per uniform
   // (`code`: over any code-built uniform, whose legs are thinner than the fatigues' boots); outCode: the same for `out`.
   'acc.diveknife': { file: 'acc_diveknife', kind: 'acc', side: -1, out: { heavy: 0.02 }, outCode: -0.006, wrap: { c: [-0.1, 0.017], heavy: [1.36, 1.24], code: [0.92, 0.94] } },
+  // chest: an item on the front of the chest, modelled on the plate carrier the fatigues wear (its front `ref` metres in
+  // front of the body's axis where the item sits); over another Blender-built uniform it moves to that uniform's own
+  // number, over a code-built one to the cloth or the vest (human.js addAcc). The move fades out between the heights
+  // y0 and y1, so a strap that goes on round the neck stays on the neck.
+  'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
