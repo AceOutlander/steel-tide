@@ -1,5 +1,23 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.15.0 (new first-person arms and hands)
+
+The marine's arms in first person are rebuilt. (The body seen from outside comes later, with the body and face work.)
+
+- **Arms:** each arm is now one continuous sleeve, cuff and glove instead of separate blocks. The sleeve ends in a
+  folded cuff with thickness and the glove is tucked inside it. The elbow keeps its shape when bent and the forearm
+  twists with the wrist. Sleeves take each uniform's colour or camouflage; every uniform now wears gloves.
+- **Hands:** fully jointed fingers with their own hold for each weapon: the M4A1's handguard, the AUG's fore-end,
+  the vertical and angled grips, the pistol's two-handed grip, the Tactical shield and all five melee weapons. The
+  index finger rests along the frame and goes to the trigger when firing.
+- **Karambit:** the ring sits on the index finger while it spins, and the hold now shows the flat of the blade with
+  a nearly straight wrist. **Butterfly Knife:** the fingers open in time for the swinging handle.
+- **Vertical grip:** held upright in the fist (it ran diagonally through the hand before).
+- **Known rough edges:** the Butterfly Knife's inspect shows the knife lying across an open hand in some frames; at
+  the end of the Karambit's inspect three fingers stand open for a moment; inside the fist the Karambit's wide handle
+  cuts into the fingers (out of sight); the sleeve has lost its fine cloth weave; the pistol aimed shows two rounded
+  thumb bases at the bottom of the screen.
+
 ## Beta 0.14.1 (accessories rebuilt: the Flare Gun and the Dive Knife)
 
 The first two of the accessories being rebuilt as real models (fifteen more to come, in later versions).
