@@ -184,10 +184,10 @@ const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) 
 // else from zb, the code-built back of the body or its vest),
 // fading out between chest.by0 and chest.by1.
 // Where a part that rides on the helmet goes: the helmet file's anchor `name` (a point on its shell and the shell's
-// normal there), or the top of the back of a code-built helmet.
-const _av = new THREE.Vector3(), _an = new THREE.Vector3(), _am = new THREE.Matrix4();
+// normal there), or the top of the back of a code-built helmet, the soft cap or the bare head.
+const _av = new THREE.Vector3(), _an = new THREE.Vector3(), _am = new THREE.Matrix4(), SOFT_TOP = { p: [0, 1.784, 0.06], n: [0, 0.78, 0.62] }; // (measured: the back of the top of the soft cap and of the bare head)
 function anchorMat(S, name) {
-  const IT = itemFor(S), cb = IT && IT.def.anchors && IT.def.anchors[name];
+  const IT = itemFor(S), cb = (IT && IT.def.anchors && IT.def.anchors[name]) || (S.helmet === 'cap' || S.helmet === 'none' ? SOFT_TOP : null);
   return cb ? _am.compose(new THREE.Vector3(...cb.p), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...cb.n).normalize()), new THREE.Vector3(1, 1, 1)) : _am.makeTranslation(0, 1.801, 0.06);
 }
 function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
