@@ -183,18 +183,30 @@ const itemFor = (S) => (people.ready && S.parts !== 'arms' ? gear.get(S.helmet) 
 // chest.back (a pack): its vertices behind the body move with the back instead (chest.backs for a Blender-built uniform,
 // else from zb, the code-built back of the body or its vest),
 // fading out between chest.by0 and chest.by1.
+// Where a part that rides on the helmet goes: the helmet file's anchor `name` (a point on its shell and the shell's
+// normal there), or the top of the back of a code-built helmet.
+const _av = new THREE.Vector3(), _an = new THREE.Vector3(), _am = new THREE.Matrix4();
+function anchorMat(S, name) {
+  const IT = itemFor(S), cb = IT && IT.def.anchors && IT.def.anchors[name];
+  return cb ? _am.compose(new THREE.Vector3(...cb.p), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...cb.n).normalize()), new THREE.Vector3(1, 1, 1)) : _am.makeTranslation(0, 1.801, 0.06);
+}
 function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
   const it = people.ready ? gear.get('acc.' + key) : null; if (!it) return false;
   const lod = it.lods[clamp(L, 0, it.lods.length - 1)]; if (!lod.shell) return false;
   const d = it.def, off = (U.fit && U.fit.off) || 0.012, o = UI ? (d.out && d.out[S.ukey]) || 0 : (d.outCode || 0) + off - 0.0155, dx = (d.side || 0) * o;
-  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12) - CH.ref : 0;
+  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 + (CH.dArm || 0) : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12 + (CH.dPlain || 0)) - CH.ref : 0;
   const bz = CH && CH.back ? (UI ? CH.backs[S.ukey] ?? CH.back : arm ? zb - 0.009 : zb - 0.027 + off) - CH.back : 0; // (measured: the code-built backs are nearer than zb says)
   const W = d.wrap, w = W ? (UI ? W[S.ukey] : W.code) : null, T = A.s['acc.' + key]; // (the '_opt' part: straps round a limb, scaled about its axis)
   const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12), yaw]));
   for (const pl of PL) for (const part of ['shell', 'opt']) {
     const P = lod[part]; if (!P || (part === 'opt' && I && I.optPlain && PL === I.vest)) continue; const base = T.p.length / 3, col = P.col[S.nation] || P.col[''], strap = part === 'opt' && !!W;
-    const ca = pl ? Math.cos(pl[2]) : 1, sa = pl ? Math.sin(pl[2]) : 0;
+    const ca = pl ? Math.cos(pl[2]) : 1, sa = pl ? Math.sin(pl[2]) : 0, AM = part === 'opt' && d.optAnchor ? anchorMat(S, d.optAnchor) : null;
     for (let i = 0; i < P.n; i++) {
+      if (AM) { // (a part that rides on the helmet: from the origin to the helmet's anchor)
+        _av.set(P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]).applyMatrix4(AM); _an.set(P.nrm[i * 3], P.nrm[i * 3 + 1], P.nrm[i * 3 + 2]).transformDirection(AM);
+        T.p.push(_av.x, _av.y, _av.z); T.n.push(_an.x, _an.y, _an.z); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
+        T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0); continue;
+      }
       let x = P.pos[i * 3], z = P.pos[i * 3 + 2], nx = P.nrm[i * 3], nz = P.nrm[i * 3 + 2];
       if (pl) { const x0 = x, n0 = nx; x = x0 * ca + z * sa + pl[0]; z = -x0 * sa + z * ca + pl[1]; nx = n0 * ca + nz * sa; nz = -n0 * sa + nz * ca; }
       else if (!strap) x += d.spread ? Math.sign(x) * o : dx; else if (w) { x = W.c[0] + (x - W.c[0]) * w[0]; z = W.c[1] + (z - W.c[1]) * w[1]; }
@@ -800,8 +812,8 @@ function buildFigure(S) {
     if (has('binoculars') && !addAcc(A, S, 'binoculars', L, U, UI, zf, arm)) { for (const s of [-1, 1]) addGeo(A, G, new THREE.CylinderGeometry(0.02, 0.016, 0.11, 8), TM(s * 0.027, 1.32, -zf - 0.03), CHEST, dk); rbox(A, G, 0.03, 0.04, 0.02, TM(0, 1.33, -zf - 0.03), { b: CHEST, c: dk, seg: 6, n: 4 }); const st = new THREE.TorusGeometry(0.1, 0.004, 4, 14); addGeo(A, G, st, TM(0, 1.44, -0.03, 1.2, 0, 0, [0.9, 1.25, 1]), CHEST, dk); }
     if ((has('kneepads') || has('padset')) && !addAcc(A, S, 'kneepads', L, U, UI)) for (const s of [-1, 1]) shell(A, G, [s * 0.094, 0.507, -0.058], [0.068, 0.086, 0.046], { rows: 5, seg: sg, th0: -1.75, th1: 1.75, p0: 0.25, p1: PI - 0.25, b: legBase(s) + 1, c: dk, center: [s * 0.094, 0.507, 0] });
     if ((has('shoulderpads') || has('padset')) && !UD.armour && !addAcc(A, S, 'shoulderpads', L, U, UI)) for (const s of [-1, 1]) { shell(A, G, [s * 0.212, 1.47, 0], [0.068, 0.048, 0.078], { rows: 5, seg: 8, b: armBase(s), c: dk }); shell(A, G, [s * 0.234, 1.385, 0], [0.032, 0.07, 0.06], { rows: 4, seg: 8, b: armBase(s), c: C(0x202326) }); }
-    if (has('dogtags')) { const ch = new THREE.TorusGeometry(0.085, 0.002, 3, 14); addGeo(A, G, ch, TM(0, 1.46, -0.035, 1.15, 0, 0, [0.9, 1.3, 1]), CHEST, C(0xaeb3b8)); for (const dx of [-0.006, 0.008]) rbox(A, G, 0.018, 0.03, 0.003, TM(dx, 1.385, -zf - 0.004 - dx * 0.3, 0, 0, dx * 20), { b: CHEST, c: C(0xaeb3b8), seg: 4, n: 4 }); }
-    if (has('chemlights')) { const CL = [0x55ff7a, 0xff9a2e, 0x4aa8ff]; for (let k = 0; k < 3; k++) addGeo(A, G, new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), TM(-0.125 + k * 0.017, 1.4, -zf * 0.93 + 0.004), CHEST, C(CL[k], 1.6)); const cb = IT && IT.def.anchors && IT.def.anchors.crownBack, m0c = mark(A); // on a Blender-built helmet: its own spot, lying on the shell
+    if (has('dogtags') && !addAcc(A, S, 'dogtags', L, U, UI, zf, arm)) { const ch = new THREE.TorusGeometry(0.085, 0.002, 3, 14); addGeo(A, G, ch, TM(0, 1.46, -0.035, 1.15, 0, 0, [0.9, 1.3, 1]), CHEST, C(0xaeb3b8)); for (const dx of [-0.006, 0.008]) rbox(A, G, 0.018, 0.03, 0.003, TM(dx, 1.385, -zf - 0.004 - dx * 0.3, 0, 0, dx * 20), { b: CHEST, c: C(0xaeb3b8), seg: 4, n: 4 }); }
+    if (has('chemlights') && !addAcc(A, S, 'chemlights', L, U, UI, zf, arm)) { const CL = [0x55ff7a, 0xff9a2e, 0x4aa8ff]; for (let k = 0; k < 3; k++) addGeo(A, G, new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), TM(-0.125 + k * 0.017, 1.4, -zf * 0.93 + 0.004), CHEST, C(CL[k], 1.6)); const cb = IT && IT.def.anchors && IT.def.anchors.crownBack, m0c = mark(A); // on a Blender-built helmet: its own spot, lying on the shell
       rbox(A, G, 0.03, 0.022, 0.04, cb ? new THREE.Matrix4().compose(new THREE.Vector3(...cb.p).addScaledVector(new THREE.Vector3(...cb.n), 0.011), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...cb.n).normalize()), _s1) : TM(0, 1.812, 0.06), { b: HEAD, c: dk, seg: 6, n: 4 }); if (cb) fixed(A, m0c); }
   }
   if (S.prop === 'binoculars' && L <= 1) {

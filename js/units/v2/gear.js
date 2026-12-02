@@ -109,6 +109,12 @@ export const GEAR_ITEMS = {
   // both shoulder guards in one file, each on its upper arm; spread: `out` moves each side away from the middle
   // (the Heavy suit has its own shoulder guards: human.js draws none over it). The Pad Set is these two files (ACC_SETS).
   'acc.shoulderpads': { file: 'acc_shoulderpads', kind: 'acc', nations: ['extro'], spread: true, out: { drysuit: 0.008 } },
+  // on the top of the chest (the plate carrier's upper edge): dArm / dPlain correct the code-built chest fronts, which
+  // are worked out for the middle of the chest, to this height (over a vest, over plain cloth)
+  'acc.dogtags': { file: 'acc_dogtags', kind: 'acc', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, dArm: -0.032, dPlain: -0.045, y0: 1.445, y1: 1.5 } },
+  // glow: the item's own colours light it (the light sticks; the rest of it is near black). optAnchor: its '_opt' part
+  // (the strobe, modelled standing on the origin) goes on that anchor of the helmet worn (human.js addAcc)
+  'acc.chemlights': { file: 'acc_chemlights', kind: 'acc', glow: 0.5, optAnchor: 'crownBack', chest: { ref: 0.151, drysuit: 0.119, heavy: 0.152, x: 0.05, dArm: -0.032, dPlain: -0.045, y0: 1.6, y1: 1.7 } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 // An accessory that is drawn with other accessories' files (it has none of its own): human.js fetches and draws these.
@@ -260,6 +266,7 @@ function makeMaterials(key, def, src, glassSrc, nat) {
       const orm = src.roughnessMap || src.metalnessMap || src.aoMap; m.roughnessMap = orm; m.metalnessMap = orm; m.aoMap = src.aoMap || orm; m.aoMapIntensity = 1;
       if (!orm) { m.roughness = src.roughness; m.metalness = src.metalness; }
       if (def.coat) { m.clearcoat = def.coat; m.clearcoatRoughness = 0.1; m.clearcoatMap = map; }
+      if (def.glow) { m.emissiveMap = map; m.emissive.setScalar(def.glow); }
     }
     mats.set(key + ':shell:' + nation, m);
     if (def.kind === 'uniform') mats.set(key + ':camo:' + nation, camoMaterial(m, nation || 'aethia'));
