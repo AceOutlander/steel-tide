@@ -6,8 +6,8 @@
 // pistol's stays at arm's length), the reticle in front of the eye, the muzzle moved by a device, the left hand on a
 // grip, iron sights off under an optic, the pistols taking their own pistol-sized parts (att/p_<id>.glb) and their
 // two-handed hold, a figure's gun welded into one mesh at the mid and far levels, and how much of the aimed view each
-// sight takes. The ten sight variants: Holo A, Reflex A and Red Dot B are drawn from the files holo, reflex and cobra; the
-// other seven are code-built stand-ins (each with a window and a reticle plane on the sight line) until their files are made.
+// sight takes. The sight variants: each is drawn from a file of its own id once it is made (run 6: holo_a, reflex_a, reddot_b,
+// reddot_a, reddot_c ...; a pistol's three from p_<id>); a variant with no file yet is a code-built stand-in with a window.
 // It does NOT draw anything: the look is checked in the game (dev.gun, dev.aim) and with tools/weapons/fitcheck.py.
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,7 +82,7 @@ for (const kind of ['guns', 'att']) for (const id in D[kind]) G.guns.adopt(kind,
 ok('files handed in: the version moves and holders are told', G.guns.version === bumps && bumps === list.guns.length + list.att.length && list.guns.every((g) => G.gunSource(g) === 'file'));
 const P = (o) => o.getWorldPosition(new THREE.Vector3()), near = (a, b, e = 1e-4) => Math.abs(a - b) < e, FOV = 46, views = [];
 for (const id of list.guns) {
-  const g = A.GUN[id], d = D.guns[id], ap = (n) => new THREE.Vector3().fromArray(d.nodes[n].translation), pistol = g.class === 'pistol', partOf = (a) => (pistol && D.att['p_' + a] ? 'p_' + a : A.ATT[a].file || a), filed = (a) => !!a && !!D.att[partOf(a)]; let built = 0, bad = '';
+  const g = A.GUN[id], d = D.guns[id], ap = (n) => new THREE.Vector3().fromArray(d.nodes[n].translation), pistol = g.class === 'pistol', partOf = (a) => (pistol && D.att['p_' + a] ? 'p_' + a : G.OWN_FILES.has(a) ? a : A.ATT[a].file || a), filed = (a) => !!a && !!D.att[partOf(a)]; let built = 0, bad = '';
   const ways = (1 + g.slots.sight.length) * (1 + g.slots.under.length) * (1 + g.slots.muzzle.length) * 6;
   for (const sight of ['', ...g.slots.sight]) for (const under of ['', ...g.slots.under]) for (const muzzle of ['', ...g.slots.muzzle]) for (const lod of [0, 1, 2]) for (const fp of [false, true]) {
     try {
@@ -124,11 +124,11 @@ for (const id of list.guns) {
 for (const [id, sight, f] of views) { const one = A.ATT[sight].zoom === 1, far = A.GUN[id].class === 'pistol', small = one && A.ATT[sight].type !== 'holo'; ok(`${id} + ${sight}: the ${one ? 'window' : 'lens'} takes ${(f * 100).toFixed(0)}% of the aimed view's height`, far ? f > 0.04 && f < 0.15 : small ? f > 0.1 && f < 0.4 : one ? f > 0.2 && f < 0.4 : f > 0.3 && f < 0.6); }
 // the sight types and variants: which file serves which, and the stand-ins
 { const nm = (id, fit) => { const n = []; G.buildGun(id, fit, { lod: 0, fp: true }).traverse((o) => n.push(o.name)); return n; };
-  ok('the three old sight files serve a rifle with Holo A, Reflex A and Red Dot B', nm('m4a1', { sight: 'holo_a' }).includes('holo_lod0') && nm('aug', { sight: 'reflex_a' }).includes('reflex_lod0') && nm('m4a1', { sight: 'reddot_b' }).includes('cobra_lod0') && nm('aug', { sight: 'reddot_b' }).includes('cobra_lod0'));
+  ok('a rifle draws Holo A, Reflex A and Red Dot B from files of their own (holo_a, reflex_a, reddot_b), each with a glass pane; the old holo, reflex and cobra files are gone', nm('m4a1', { sight: 'holo_a' }).includes('holo_a_lod0') && nm('aug', { sight: 'reflex_a' }).includes('reflex_a_lod0') && nm('m4a1', { sight: 'reddot_b' }).includes('reddot_b_lod0') && nm('aug', { sight: 'holo_a' }).includes('glass') && !['holo', 'reflex', 'cobra'].some((f) => list.att.includes(f) || existsSync(join(W, 'att', f + '.glb')) || existsSync(join(W, 'm', 'att', f + '.glb'))));
   ok('a pistol takes its own miniature of each of its three sights, flush on the slide (p_reflex_a, p_reflex_c, p_reddot_b), with a glass pane', ['usp45', 'glock17'].every((gid) => ['reflex_a', 'reflex_c', 'reddot_b'].every((s) => { const n = nm(gid, { sight: s }); return n.includes('p_' + s + '_lod0') && n.includes('glass') && n.includes('reticle') && !n.includes('reflex_lod0') && !n.includes('cobra_lod0'); })));
-  const seven = A.ATTACHMENTS.filter((a) => a.type && !a.file).map((a) => a.id), bad7 = seven.filter((id) => { const gun = 'm4a1', r = G.buildGun(gun, { sight: id }, { lod: 0, fp: true }), u = r.userData, names = []; let glass = 0, tris = 0; r.traverse((o) => { names.push(o.name); if (o.isMesh && Array.isArray(o.material) && o.geometry.groups.length === 2) { glass += o.geometry.groups[1].count / 3; tris += o.geometry.groups[0].count / 3; } });
+  const seven = A.ATTACHMENTS.filter((a) => a.type && !D.att[a.id]).map((a) => a.id), bad7 = seven.filter((id) => { const gun = 'm4a1', r = G.buildGun(gun, { sight: id }, { lod: 0, fp: true }), u = r.userData, names = []; let glass = 0, tris = 0; r.traverse((o) => { names.push(o.name); if (o.isMesh && Array.isArray(o.material) && o.geometry.groups.length === 2) { glass += o.geometry.groups[1].count / 3; tris += o.geometry.groups[0].count / 3; } });
     return !(u.reticle && glass >= 2 && tris > 60 && !names.some((n) => /^att_/.test(n)) && !G.guns.hasFile('att', id)); });
-  ok(`the other seven variants are stand-in housings, each with a window (${seven.join(', ')})`, seven.length === 7 && !bad7.length, bad7.join(' '));
+  ok(`the variants with no file yet are stand-in housings, each with a window (${seven.join(', ')})`, seven.length === 10 - list.att.filter((id) => A.ATT[id] && A.ATT[id].type).length && !bad7.length, bad7.join(' '));
   const kinds = new Set(A.ATTACHMENTS.filter((a) => a.type).map((a) => G.RETICLE_KIND[a.id]));
   ok('every sight has a reticle kind of its own to draw', A.ATTACHMENTS.filter((a) => a.slot === 'sight').every((a) => Number.isInteger(G.RETICLE_KIND[a.id])) && kinds.size >= 3, [...kinds].join()); }
 // the sights rebuilt in run 6 (tools/weapons/sights.py): real glass, drawn with the game's sight-glass material

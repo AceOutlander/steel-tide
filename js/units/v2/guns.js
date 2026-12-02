@@ -183,9 +183,9 @@ const MODELS = {
 // A sight returns { cy: the height of its optical centre, eb: how far behind the attach point the eye sits,
 //   ret: { w, h | r, z, mask } }: the plane that carries the reticle (which reticle it draws is the sight's own: RETICLE_KIND).
 //   A muzzle device returns { adv } (metres the muzzle moves forward), a laser or light { emit: [x, y, z] }.
-// The ten non-magnifying sights: Holo A, Reflex A and Red Dot B have model files (holo, reflex, cobra: their stand-ins
-// here are only drawn until the file is in, or if it fails); the other seven are STAND-INS until their Blender models are
-// made, shaped after the housings described in js/core/arsenal.js SIGHT_TYPES, each with a tinted window to look through.
+// The ten non-magnifying sights all have model files of their own since run 6 (tools/weapons/sights.py; a pistol's three
+// are miniatures, p_<id>): the stand-ins here are only drawn until a file is in, or if it fails. They are shaped after the
+// housings described in js/core/arsenal.js SIGHT_TYPES, each with a tinted window to look through.
 // Nothing may stand between the eye and the window: what is behind a window stays under the line from the eye to its lower edge.
 const ATTB = {
   reddot_a(P) { // a round tube on a low mount, a battery box on its right side, a cap on top
@@ -574,8 +574,10 @@ const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
 // A sight variant is drawn from the file its arsenal entry names (Holo A: holo, Reflex A: reflex, Red Dot B: cobra); a
 // variant that names none asks for a file of its own id, which index.json does not list yet: its stand-in is drawn.
 // A pistol's three sights are miniatures of their own too (run 6: p_reflex_a, p_reflex_c, p_reddot_b, flush on the slide);
-// a rifle's Reflex A and Red Dot B stay the files `reflex` and `cobra`, its Reflex C a stand-in, until their own are made.
-const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake', reflex_a: 'p_reflex_a', reflex_c: 'p_reflex_c', reddot_b: 'p_reddot_b' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || (ATT[a] && ATT[a].file) || a;
+// on a rifle each sight variant is drawn from a file of its own id (holo_a.glb ... reddot_c.glb: all ten are made, run 6).
+// OWN_FILES: the three whose arsenal entries still name an old file (holo, reflex, cobra: those files are gone).
+export const OWN_FILES = new Set(['holo_a', 'reflex_a', 'reddot_b']);
+const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake', reflex_a: 'p_reflex_a', reflex_c: 'p_reflex_c', reddot_b: 'p_reddot_b' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || (OWN_FILES.has(a) ? a : (ATT[a] && ATT[a].file) || a);
 const QE = (x, y, z, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
 // A pistol in two hands: both palms on the sides of the grip, the hands lying along the barrel and tipped down by the
 // grip's rake (the firing hand high under the tang, the other wrapped over its fingers), thumbs forward along the frame.

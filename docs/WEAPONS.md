@@ -178,6 +178,18 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
   a tube along the right side, or in the right wall); a brightness button on the left. Reflex A: a curved-top window.
   Reflex C: a square window. Red Dot B: a round window. The window takes 5 to 6% of the aimed view's height: the
   housing frames the view and the eye looks through the glass. (A rifle's sights are files of their own.)
+- **The rifle sights rebuilt** (run 6: all ten; `tools/weapons/sights.py`; one file a variant, named by its id; each
+  with a real `glass` pane or lens, a housing with bevelled edges, a rail clamp with slotted cross-bolts):
+  **Holo A** `holo_a.glb`: a boxy hooded housing, a rounded window 38 x 32 mm, four cross-head screws in the corners
+  of the rear face under it, a battery cap on the left, two buttons, two adjusters, a low electronics box behind.
+  **Reflex A** `reflex_a.glb`: the low-profile open housing with a curved-top window (the pistol miniature's plan at
+  1.35 times the size) on a short clamp. **Red Dot B** `reddot_b.glb`: a round window (29 mm) on a tall box mount with
+  two battery doors in its rear face and a knob on its right. **Red Dot A** `reddot_a.glb`: a short round tube the
+  eye looks through, a battery box with a slotted cap on its right side, a knurled cap on top. **Red Dot C**
+  `reddot_c.glb`: a longer tube in two ring mounts, knurled turrets on top and on the right, a big illumination dial
+  with a pointer and scale low on the left. The old `holo`, `reflex` and `cobra` files are gone (`OWN_FILES` in
+  guns.js sends Holo A, Reflex A and Red Dot B to their own files; their arsenal entries are unchanged).
+  **Holo B** `holo_b.glb`: a rounder window over a rear face with a minus and a plus button (paint-filled signs) and four small screws. **Holo C** `holo_c.glb`: a wide, low armoured housing (window 52 x 30 mm), slanted wings with an angular button on each side. **Holo D** `holo_d.glb`: a tall hooded window on a narrow riser, the battery across the back. **Reflex B** `reflex_b.glb`: a round window in a ring, a box on its left with a slotted screw, a small post at the back of the rail. **Reflex C** `reflex_c.glb`: the small boxy housing with the battery in a tube along its right side. No stand-in is drawn any more unless a file fails. **Not rebuilt:** the ACOG keeps its run 3b file.
 - (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 40% for a
   Holo's window, 10 to 40% for the smaller windows of a Red Dot or a Reflex on a rifle, 30 to 60% for a lens.)
 - **Red Dot B** (`cobra.glb`, the old 1x cobra; rifles and pistols): open sight, one tall rectangular window
@@ -188,7 +200,7 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
 - Both are built so that everything behind the window stays under the line from the eye to the window's lower edge,
   at a rifle's eye relief and at a pistol's arm's length. On a pistol the window takes 5 to 9% of the aimed view's
   height (the file check wants 4 to 15% there): small, and right for a sight at arm's length.
-- **Still to model** (stand-ins today; the owner's words): **Red Dot A** round tube with a side battery box; **Red Dot
+- **Modelled in run 6** (see "The rifle sights rebuilt" below; the owner's words for each): **Red Dot A** round tube with a side battery box; **Red Dot
   C** tube with top and side turrets and a big illumination dial; **Holo B** housing with minus / plus brightness
   buttons below the window; **Holo C** wide armoured housing with angular side buttons; **Holo D** tall hooded housing
   on a riser; **Reflex B** round window with a side box and a rear rail post; **Reflex C** small boxy housing with a
@@ -257,7 +269,8 @@ magazine and iron sights in brackets):
 |---|---|---|---|---|---|---|
 | `m4a1` | 10,682 (12,034) | 4,272 (4,810) | 1,500 (1,542) | 3 x 2048 | 1,117 KB | 3 x 1024, 531 KB |
 | `aug` | 5,448 (6,536) | 2,178 (2,612) | 1,500 (1,540) | 3 x 2048 | 862 KB | 3 x 1024, 382 KB |
-| `holo` | 1,708 | 768 | | 3 x 1024 | 136 KB | 3 x 512, 65 KB |
+| the ten 1x sights (run 6: `holo_a` to `holo_d`, `reflex_a` to `reflex_c`, `reddot_a` to `reddot_c`) | 1,326 to 3,678 | 596 to 1,654 | | 3 x 1024 | 105 to 264 KB | 3 x 512, 52 to 131 KB |
+| a pistol's three (`p_reflex_a`, `p_reflex_c`, `p_reddot_b`) | 1,034 to 1,088 | 464 to 488 | | 3 x 512 | 52 to 55 KB | 3 x 256, 31 to 33 KB |
 | `acog` | 2,280 | 1,026 | | 3 x 1024 | 177 KB | 3 x 512, 86 KB |
 | `scope3` (run 6: the riflescope) | 7,526 | 2,557 | | 3 x 1024 | 327 KB | 3 x 512, 172 KB |
 | `vgrip` | 548 | 246 | | 3 x 512 | 52 KB | 3 x 256, 23 KB |

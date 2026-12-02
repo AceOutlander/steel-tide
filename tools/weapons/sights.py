@@ -76,7 +76,7 @@ def ring_mount(z, cy, R, mat='scope'):
     add(box('mount_clamp', (0.0055, 0.0105, 0.02), (-0.018, 0.0046, z), mat='steel', bevel=0.001), small=True)
     add(cyl('mount_nut', 0.0056, -0.0268, -0.0208, (0.0052, z), 'x', 6, 'steel', bevel=0.0007), small=True)
     add(cyl('mount_stud', 0.0026, -0.0284, -0.0268, (0.0052, z), 'x', 8, 'steel', bevel=0.0003), small=True)
-    add(box('mount_pillar', (0.019, cy - R - 0.0085, 0.017), (0, 0.011 + (cy - R - 0.0085) / 2 - 0.001, z), mat=mat, bevel=0.0016))
+    add(box('mount_pillar', (0.019, cy - R - 0.0105, 0.017), (0, 0.011 + (cy - R - 0.0105) / 2 - 0.001, z), mat=mat, bevel=0.0016))   # (its top stays inside the ring: a tube sight's bore is clear)
     add(lathe('ring', [(z - 0.0085, R + 0.0048), (z + 0.0085, R + 0.0048), (z + 0.0085, R - 0.0002), (z - 0.0085, R - 0.0002), (z - 0.0085, R + 0.0048)], 20, (0, cy), 'z', mat, False, False, bevel=0.0009))
     for s in (-1, 1):
         add(box('ring_flange', (0.0085, 0.0125, 0.017), (s * (R + 0.0068), cy, z), mat=mat, bevel=0.0012))
@@ -281,7 +281,112 @@ def holo_a():
     views = [('front', (0.09, 0.08, -0.3), (0, 0.04, -0.01), 60), ('quarter', (0.19, 0.13, 0.22), (0, 0.04, -0.01), 60)]
     return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.115)}, extras=ex, size=0.3, at=(0, 0.04, -0.01), views=views)
 
-BUILD = dict(scope3=scope3, p_reflex_a=p_reflex_a, p_reflex_c=p_reflex_c, p_reddot_b=p_reddot_b, holo_a=holo_a, reflex_a=reflex_a, reddot_b=reddot_b)
+def tube(cy, prof, seg=32, mat='dotblk'):
+    """a sight tube the eye looks through: a hollow turned ring (both caps off), prof going round its section"""
+    add(lathe('tube', prof + [prof[0]], seg, (0, cy), 'z', mat, False, False, bevel=0.0006))
+
+def reddot_a():
+    """Red Dot A: a short round tube on a low mount, a battery box on its right side with a slotted cap, a cap on top"""
+    gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
+    cy = 0.038
+    clamp(0.058, 0.032, (-0.017, 0.017))
+    add(box('saddle', (0.022, 0.012, 0.042), (0, 0.0165, 0), mat='dotblk', bevel=0.002))
+    tube(cy, [(0.037, 0.015), (0.037, 0.0196), (0.03, 0.0196), (0.029, 0.0183), (-0.029, 0.0183), (-0.03, 0.0196), (-0.037, 0.0196), (-0.037, 0.015)])
+    add(box('battery_box', (0.0135, 0.025, 0.033), (0.0245, cy - 0.002, 0.002), mat='dotblk', bevel=0.0022, seg=2))
+    add(cyl('battery_cap', 0.0082, 0.031, 0.0346, (cy - 0.002, 0.002), 'x', 16, 'knurl', bevel=0.0007), small=True)
+    add(box('battery_slot', (0.0005, 0.0013, 0.0105), (0.0346, cy - 0.002, 0.002), mat='rubber', bevel=0), small=True)
+    for z in (-0.006, 0.01): add(box('button', (0.0085, 0.0012, 0.0062), (0.0245, cy + 0.0108, z), mat='rubber', bevel=0.0005), small=True)
+    add(gear('top_cap', 0.0072, 0.0005, 16, cy + 0.0175, cy + 0.0245, 'xz', (0, 0.0), 'knurl'))
+    add(cyl('side_cap', 0.0058, -0.0238, -0.0178, (cy, 0.0), 'x', 12, 'knurl', bevel=0.0006), small=True)
+    ex = [gk.reticle((0, cy, -0.026), r=0.0149), disc('glass', 0.015, (0, cy, -0.0305), (0.2, 0.3, 0.34), 0.16, 1, 28)]
+    views = [('front', (0.07, 0.06, -0.22), (0, 0.03, 0), 60), ('quarter', (0.15, 0.1, 0.16), (0, 0.03, 0), 60)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.14)}, extras=ex, size=0.22, at=(0, 0.03, 0), views=views)
+
+def reddot_c():
+    """Red Dot C: a longer tube in two ring mounts, turrets on top and on the right, a big illumination dial low on the left"""
+    gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
+    cy = 0.042; R = 0.015
+    for z in (-0.024, 0.026): ring_mount(z, cy, R, 'dotblk')
+    tube(cy, [(0.05, 0.0138), (0.05, 0.0186), (0.04, 0.0186), (0.038, R), (-0.036, R), (-0.04, 0.0196), (-0.054, 0.0196), (-0.054, 0.0138)])
+    add(cyl('elev_base', 0.0092, cy + 0.0142, cy + 0.0175, (0, 0.001), 'y', 16, 'dotblk', bevel=0.0005))
+    add(gear('elev_knob', 0.0088, 0.0006, 18, cy + 0.0175, cy + 0.0275, 'xz', (0, 0.001), 'knurl'))
+    add(cyl('wind_base', 0.0092, 0.0142, 0.0175, (cy, 0.001), 'x', 16, 'dotblk', bevel=0.0005))
+    add(gear('wind_knob', 0.0088, 0.0006, 18, 0.0175, 0.0275, 'zy', (0.001, cy), 'knurl'))
+    dy = cy - 0.009; dz = 0.001
+    add(cyl('dial_boss', 0.0085, -0.0195, -0.012, (dy, dz), 'x', 14, 'dotblk', bevel=0.0005))
+    add(gear('dial', 0.013, 0.0009, 22, -0.0305, -0.0195, 'zy', (dz, dy), 'knurl'))
+    add(cyl('dial_face', 0.0105, -0.0312, -0.0305, (dy, dz), 'x', 18, 'dotblk', bevel=0.0003), small=True)
+    add(box('dial_pointer', (0.0005, 0.0085, 0.0012), (-0.0313, dy + 0.004, dz), mat='red', bevel=0), small=True)
+    M = Marks('dial_marks')
+    for i in range(11): M.quad(f_side((dy, dz), 0.0131, math.radians(-150 + i * 30), -0.0212), -0.0012 if i % 2 else -0.002, -0.0002, 0.0, 0.0002)
+    M.done()
+    ex = [gk.reticle((0, cy, -0.04), r=0.0137), disc('glass', 0.0138, (0, cy, -0.046), (0.2, 0.3, 0.34), 0.16, 1, 28)]
+    views = [('front', (0.08, 0.06, -0.26), (0, 0.035, 0), 60), ('quarter', (0.17, 0.11, 0.19), (0, 0.035, 0), 60)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.15)}, extras=ex, size=0.26, at=(0, 0.035, 0), views=views)
+
+def reflex_c():
+    """Reflex C: a small boxy housing round a square window, the battery in a tube along its right side, on a short clamp"""
+    o = raised('c', 1.35, 0.011); clamp(0.066, 0.034, (0.004,)); return o
+
+def reflex_b():
+    """Reflex B: a round window in a ring, a box on its left side with a screw, a small post at the back of the rail"""
+    o = raised('b', 1.55, 0.011); clamp(0.074, 0.034, (0.0,))
+    add(box('side_box', (0.013, 0.02, 0.028), (-0.0262, 0.0235, -0.012), mat='dotblk', bevel=0.002, seg=2))
+    add(cyl('side_box_screw', 0.0042, -0.0342, -0.0327, (0.0235, -0.012), 'x', 8, 'steel', bevel=0.0004), small=True)
+    add(box('side_box_slot', (0.0004, 0.001, 0.0064), (-0.0342, 0.0235, -0.012), mat='rubber', bevel=0), small=True)
+    add(box('rail_post', (0.0062, 0.0055, 0.0062), (0, 0.0258, 0.0318), mat='steel', bevel=0.0008), small=True)   # (low: under the line of sight)
+    return o
+
+def holo_x(kind):
+    """Holo B, C and D on the plan of Holo A. b: a rounder window over a rear face with a minus and a plus button. c: a wide,
+    low armoured housing with slanted wings and an angular button on each side. d: a tall hooded window on a riser."""
+    gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
+    arc = gk.arc
+    hw, cy, ww, wh, rw, ro, z1 = dict(b=(0.0235, 0.0605, 0.036, 0.034, 0.008, 0.009, 0.04), c=(0.0315, 0.054, 0.052, 0.03, 0.004, 0.006, 0.046), d=(0.0215, 0.078, 0.034, 0.04, 0.005, 0.007, 0.05))[kind]
+    wy0 = cy - wh / 2; wy1 = cy + wh / 2; top = wy1 + 0.0045
+    clamp(0.08, 0.036 if kind != 'c' else 0.04, (-0.022, 0.022))
+    h = side('housing', [(0.004, 0.0105), (0.004, top + 0.001), (z1 - 0.008, top + 0.001), (z1, wy0 + 0.004), (z1, 0.0105)], hw * 2 + 0.004, mat='dotblk', bevel=0.0008)
+    if kind == 'c':     # chamfered top corners, the sides slanting out to the wings
+        outer = [(-hw + 0.004, 0.01), (hw - 0.004, 0.01), (hw, 0.03), (hw, top - 0.007), (hw - 0.007, top), (-hw + 0.007, top), (-hw, top - 0.007), (-hw, 0.03)]
+    elif kind == 'd':   # a narrow riser under a wider hooded head
+        rz = 0.014; outer = [(-rz, 0.01), (rz, 0.01), (rz, wy0 - 0.012), (hw, wy0 - 0.006)] + arc((hw - ro, top - ro), ro, 0, 90, 5) + arc((-hw + ro, top - ro), ro, 90, 180, 5) + [(-hw, wy0 - 0.006), (-rz, wy0 - 0.012)]
+    else:
+        outer = [(-hw, 0.01), (hw, 0.01)] + arc((hw - ro, top - ro), ro, 0, 90, 5) + arc((-hw + ro, top - ro), ro, 90, 180, 5)
+    cut(h, extrude('h_outer', outer, -0.07, 0.02, 'xy', mat='dotblk', bevel=0), 'INTERSECT')
+    win = gk.rrect(-ww / 2, wy0, ww / 2, wy1, rw, 4)
+    cut(h, extrude('h_window', win, -0.07, 0.02, 'xy', mat='dotblk', bevel=0))
+    add(h)
+    add(side('rear_box', [(-0.034, 0.0105), (-0.034, 0.0175), (-0.03, 0.021), (0.005, 0.021), (0.005, 0.0105)], 0.034, mat='dotblk', bevel=0.0018, seg=2))
+    zf = -0.0038      # the rear face under the window
+    if kind == 'b':     # the minus and plus buttons, a paint-filled sign on each, a small screw in each corner
+        for s in (-1, 1):
+            add(box('button', (0.0135, 0.0105, 0.0016), (s * 0.0102, 0.0325, zf), mat='rubber', bevel=0.0006), small=True)
+            add(box('sign_bar', (0.0062, 0.0011, 0.0004), (s * 0.0102, 0.0325, zf + 0.001), mat='white', bevel=0), small=True)
+            for y in (0.0245, 0.0405): add(cyl('face_screw', 0.0017, zf - 0.0002, zf + 0.0006, (s * 0.0195, y), 'z', 6, 'steel', bevel=0), small=True)
+        add(box('sign_upright', (0.0011, 0.0062, 0.0004), (0.0102, 0.0325, zf + 0.001), mat='white', bevel=0), small=True)
+        add(cyl('battery_cap', 0.008, hw - 0.0004, hw + 0.0052, (0.028, -0.024), 'x', 16, 'knurl', bevel=0.0008), small=True)
+    elif kind == 'c':   # slanted armour wings, an angular button on each, two screws in the rear face
+        for s in (-1, 1):
+            add(extrude('wing', [(s * (hw - 0.001), 0.012), (s * (hw + 0.0065), 0.02), (s * (hw + 0.0065), 0.034), (s * (hw - 0.001), 0.042)][::s], -0.04, 0.0, 'xy', mat='dotblk', bevel=0.001))
+            add(extrude('wing_button', [(s * (hw + 0.006), 0.0225), (s * (hw + 0.0082), 0.0245), (s * (hw + 0.0082), 0.0305), (s * (hw + 0.006), 0.0325)][::s], -0.028, -0.012, 'xy', mat='rubber', bevel=0.0005), small=True)
+            add(cyl('face_screw', 0.0022, zf - 0.0002, zf + 0.0007, (s * 0.021, 0.03), 'z', 6, 'steel', bevel=0), small=True)
+        add(box('face_plate', (0.02, 0.011, 0.0012), (0, 0.03, zf), mat='dotblk', bevel=0.0005), small=True)
+    else:               # the battery housing across the back of the head, a lever on the riser
+        add(cyl('battery', 0.0078, -hw - 0.003, hw + 0.003, (wy0 - 0.0105, 0.004), 'x', 14, 'dotblk', bevel=0.0007))
+        add(cyl('battery_cap', 0.0084, hw + 0.003, hw + 0.0062, (wy0 - 0.0105, 0.004), 'x', 14, 'knurl', bevel=0.0006), small=True)
+        add(box('riser_lever', (0.004, 0.006, 0.024), (-0.016, 0.03, -0.02), mat='steel', bevel=0.001), small=True)
+        for z in (-0.012, -0.034): add(cyl('riser_bolt', 0.0026, 0.0138, 0.0152, (0.03, z), 'x', 6, 'steel', bevel=0.0003), small=True)
+    for z in (-0.014, -0.03): add(cyl('adjuster', 0.003, -hw - 0.0013, -hw + 0.0003, (cy - 0.004, z), 'x', 10, 'steel', bevel=0.0004), small=True)
+    ex = [gk.reticle((0, cy, -0.03), w=ww, h=wh), pane('glass', win, -0.033, (0.2, 0.3, 0.34), 0.15)]
+    views = [('front', (0.1, 0.09, -0.34), (0, 0.045, -0.01), 60), ('quarter', (0.21, 0.15, 0.25), (0, 0.045, -0.01), 60)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.15 if kind == 'd' else 0.13)}, extras=ex, size=0.34, at=(0, 0.045, -0.01), views=views)
+
+def holo_b(): return holo_x('b')
+def holo_c(): return holo_x('c')
+def holo_d(): return holo_x('d')
+
+BUILD = dict(scope3=scope3, p_reflex_a=p_reflex_a, p_reflex_c=p_reflex_c, p_reddot_b=p_reddot_b, holo_a=holo_a, reflex_a=reflex_a, reddot_b=reddot_b, reddot_a=reddot_a, reddot_c=reddot_c,
+             holo_b=holo_b, holo_c=holo_c, holo_d=holo_d, reflex_b=reflex_b, reflex_c=reflex_c)
 if __name__ == '__main__':
     ids = [a for a in gk.ARGS if a in BUILD] or list(BUILD)
     for i in ids:
