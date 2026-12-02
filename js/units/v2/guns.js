@@ -573,7 +573,9 @@ const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
 // pistol-sized files of the parts the rifles also take: assets/weapons/att/p_<id>.glb (the sights have one size).
 // A sight variant is drawn from the file its arsenal entry names (Holo A: holo, Reflex A: reflex, Red Dot B: cobra); a
 // variant that names none asks for a file of its own id, which index.json does not list yet: its stand-in is drawn.
-const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || (ATT[a] && ATT[a].file) || a;
+// A pistol's three sights are miniatures of their own too (run 6: p_reflex_a, p_reflex_c, p_reddot_b, flush on the slide);
+// a rifle's Reflex A and Red Dot B stay the files `reflex` and `cobra`, its Reflex C a stand-in, until their own are made.
+const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake', reflex_a: 'p_reflex_a', reflex_c: 'p_reflex_c', reddot_b: 'p_reddot_b' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || (ATT[a] && ATT[a].file) || a;
 const QE = (x, y, z, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
 // A pistol in two hands: both palms on the sides of the grip, the hands lying along the barrel and tipped down by the
 // grip's rake (the firing hand high under the tang, the other wrapped over its fingers), thumbs forward along the frame.

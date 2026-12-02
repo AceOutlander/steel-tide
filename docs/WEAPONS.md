@@ -170,6 +170,14 @@ A muzzle device's origin is the gun's muzzle crown; its rear collar (at least 10
   of the file's material: see-through, the file's tint and alpha (capped at 0.6), no depth written, drawn before the
   reticle; a thin coating shows blue looking straight in and turns amber toward a grazing angle, and the sky reflects
   off it (the reflection is left out on phones and Fast Graphics). One standard material a pane: no extra pass.
+- **The pistol red dots** (run 6; `p_reflex_a.glb`, `p_reflex_c.glb`, `p_reddot_b.glb`, by `pistol_dot` in
+  `tools/weapons/sights.py`): on a pistol, Reflex A, Reflex C and Red Dot B are each a miniature of their own
+  (`PISTOL_PARTS` in guns.js), 25 mm wide and 29 mm high, sitting FLUSH on the slide where the rear sight stood, on a
+  2 mm mounting plate. A hood, thick over the top and raked back at the front, round a real pane of glass (`glass`);
+  the emitter in a low block behind the window; slotted elevation and windage screws; a battery cap (in the deck, in
+  a tube along the right side, or in the right wall); a brightness button on the left. Reflex A: a curved-top window.
+  Reflex C: a square window. Red Dot B: a round window. The window takes 5 to 6% of the aimed view's height: the
+  housing frames the view and the eye looks through the glass. (A rifle's sights are files of their own.)
 - (`tools/tests/gunfiles.node.mjs` prints the share of the view each sight takes and fails outside 20 to 40% for a
   Holo's window, 10 to 40% for the smaller windows of a Red Dot or a Reflex on a rifle, 30 to 60% for a lens.)
 - **Red Dot B** (`cobra.glb`, the old 1x cobra; rifles and pistols): open sight, one tall rectangular window
