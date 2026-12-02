@@ -6,7 +6,7 @@ import { weapons } from './weapons.js';
 import { spot, makeWay } from './rearm.js';
 import { flyToward, seekLock } from './jet.js';
 import { WEAPONS, REARM } from '../core/config.js';
-import { AWARE, HANDLING, LIGHT, SHIELD_AI } from '../core/arsenal.js';
+import { AWARE, HANDLING, LIGHT, SHIELD_AI, MELEE_AI } from '../core/arsenal.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3();
 const sgn = (nation) => (nation === 'aethia' ? 1 : -1);
@@ -391,6 +391,7 @@ class MarineAI {
       if (!u.on && !this.target) { const pad = world.pads[u.nation === 'aethia' ? 1 : 0]; this.goal = _c.set(pad.x + rand(-25, 25), 0, pad.z + rand(-25, 25)).clone(); } else if (u.on) this.goal = null;
       this.err = rand(-0.05, 0.05) * (u.dazzT > world.t ? LIGHT.dazzleSpread : 1); if (this.target && this.burst < -1) this.burst = rand(0.5, 1.2);   // (dazzled by a flashlight: the aim wanders)
       c.crouch = !!this.target && Math.random() < 0.4;
+      this.mlRoll = Math.random() < MELEE_AI.chance;   // (whether he would use the knife, should an enemy come within reach before he thinks again)
     }
     c.mx = 0; c.mz = 0; c.run = false; c.fire = false;
     const tg = this.target;
@@ -398,6 +399,14 @@ class MarineAI {
       _a.copy(tg.pos).sub(u.pos); _a.y += 1.0 - (u.ctl.crouch ? 1.1 : 1.6); const d = _a.length();
       u.look = Math.atan2(-_a.x, -_a.z) + this.err; u.lookPitch = Math.atan2(_a.y, Math.hypot(_a.x, _a.z)) + this.err * 0.5;
       if (d > 120 && !u.on) { c.mz = 1; c.run = d > 200; } else if (d < 250) c.fire = this.burst > 0;
+      // Close quarters (MELEE_AI in js/core/arsenal.js): an enemy marine within the blade's reach, and the gun empty, being
+      // reloaded, or the enemy right up against him: he turns square on and strikes with the knife (a quick strike, with
+      // its wind-up, so it can be seen coming), by the chance rolled when he last thought, and not again for a while.
+      const M = u.melee;
+      if (M && this.mlRoll && tg.kind === 'soldier' && !tg.aboard && world.t - (this.mlT ?? -99) > MELEE_AI.cool) {
+        const hd = Math.hypot(tg.pos.x - u.pos.x, tg.pos.z - u.pos.z);
+        if (hd <= M.cfg.reach * 0.92 && Math.abs(tg.pos.y - u.pos.y) < 1.2 && (u.w.mag <= 0 || u.w.reloadT > 0 || hd < MELEE_AI.touch)) { u.look = Math.atan2(u.pos.x - tg.pos.x, u.pos.z - tg.pos.z); c.fire = false; if (u.quickMelee()) { this.mlT = world.t; this.mlRoll = false; } }
+      }
     } else if (this.goal && !u.on) {
       const dx = this.goal.x - u.pos.x, dz = this.goal.z - u.pos.z; if (Math.hypot(dx, dz) > 12) { u.look = Math.atan2(-dx, -dz); c.mz = 1; c.run = !u.swim; }
       u.lookPitch = 0;

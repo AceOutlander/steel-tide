@@ -201,6 +201,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hsel { display: flex; align-items: center; gap: .6em; margin: .2em 0 .4em; color: var(--dim); font-size: .85em; } .hsel select { flex: 1; padding: .35em; background: #10273a; color: inherit; border: 1px solid var(--line); border-radius: .3em; font: inherit; }
 .hnote { color: var(--dim); font-size: .8em; line-height: 1.4; margin: .5em 0 0; } .hmsg { min-height: 2.6em; color: #ffd98a; } .need { color: #ff9c92; font-weight: 700; }
 .hact { display: flex; flex-direction: column; gap: .5em; margin-top: auto; } .unitinfo .hact .btn { margin-top: 0; }
+/* the Armory's melee slot: "Play again" and "Show the draw", side by side under the weapon's description */
+.mlplay { display: flex; gap: .5em; margin: .2em 0 .7em; } .unitinfo .mlplay .btn { flex: 1; margin-top: 0; }
 .hdrag { cursor: grab; pointer-events: auto; } .hdrag:active { cursor: grabbing; }
 /* ---- Gunsmith (an Armory tab, js/ui/gunsmith.js): slot headings, stat bars with the change a part makes, challenge progress, the reticle picture ---- */
 .gshead { margin: 1em 0 0; font-size: .74em; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }

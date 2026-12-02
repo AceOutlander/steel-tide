@@ -141,6 +141,7 @@ export const hud = {
     const keys = player.keys || []; let wh = ''; const filling = veh.supply && veh.supply.on ? veh.supply.keys : null;
     keys.forEach((k, i) => {
       const gun = u.kind === 'soldier' && u.guns ? u.guns[i] : null, def = gun ? gun.def : WEAPONS[k]; let am = '';
+      if (k === 'melee' && u.kind === 'soldier' && u.melee) { wh += `<div class="wp${u.melee.held || u.melee.quick ? ' on' : ''}"><span><kbd>${i + 1}</kbd>${u.melee.cfg.name}</span><span class="am">melee</span></div>`; return; }   // the marine's melee weapon: the third slot
       if (!def) return;   // (the unit has just changed and the list is still the last one's: next frame it is right)
       let dry = false;
       if (veh.fw && veh.fw[k]) { const w = veh.fw[k]; dry = w.ammo <= 0; am = w.ammo === Infinity ? '' : dry ? 'EMPTY' : String(w.ammo); if (w.cd > 0.3 && !dry) am += ' …'; }
@@ -267,7 +268,7 @@ export const hud = {
     } else if (kind === 'heli' || kind === 'jet') {
       const w = veh.fw && veh.fw[veh.selKey], def = WEAPONS[veh.selKey];
       if (def) t = def.name + (w && w.ammo !== Infinity ? `  ·  ${w.ammo <= 0 ? 'EMPTY' : w.ammo}` : '');
-    } else if (kind === 'foot') t = u.shield && u.shield.k > 0 && !u.shield.cfg.fire ? 'NO FIRING BEHIND THE SHIELD' : u.reloadT > 0 ? 'RELOADING' : u.mag <= Math.max(2, u.w.st.mag * 0.17) ? `${u.mag} ROUNDS` : '';
+    } else if (kind === 'foot') t = u.shield && u.shield.k > 0 && !u.shield.cfg.fire ? 'NO FIRING BEHIND THE SHIELD' : u.meleeOn ? '' : u.reloadT > 0 ? 'RELOADING' : u.mag <= Math.max(2, u.w.st.mag * 0.17) ? `${u.mag} ROUNDS` : '';
     if (E.rinfo._t !== t) { E.rinfo.textContent = t; E.rinfo._t = t; }
   },
   // ---- hit markers, damage direction, shell-fall calls (every frame) ----

@@ -126,6 +126,7 @@ export const DEFAULT_KEYS = {
   gear: ['KeyG'], flares: ['KeyX'], cloak: ['KeyC'],
   run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC', 'ControlLeft'], jump: ['Space'],
   use: ['KeyE'], camera: ['KeyV'], map: ['Tab'], pause: ['Escape'], takeControls: ['KeyT'], launchSub: ['KeyU'], returnShip: ['KeyB'], reload: ['KeyR'], light: ['KeyF'], shield: ['KeyG'],
+  melee: ['KeyQ'], inspect: ['KeyX'],   // a marine's quick melee, and a look at the melee weapon in hand (3 takes it in hand: weapon3)
   // fixed-wing aircraft: W/S pitch, A/D a banked turn, Q/E rudder, Shift/Ctrl throttle (the mouse only looks around)
   jetPitchDown: ['KeyW', 'ArrowUp'], jetPitchUp: ['KeyS', 'ArrowDown'], jetLeft: ['KeyA', 'ArrowLeft'], jetRight: ['KeyD', 'ArrowRight'],
   jetRudderLeft: ['KeyQ'], jetRudderRight: ['KeyE'], jetThrottleUp: ['ShiftLeft', 'ShiftRight'], jetThrottleDown: ['ControlLeft', 'ControlRight'],
@@ -139,6 +140,7 @@ export const KEY_LABELS = {
   jetThrottleUp: 'Plane: throttle up (hold past 100% for afterburner)', jetThrottleDown: 'Plane: throttle down', gear: 'Plane: landing gear', flares: 'Aircraft: flares and chaff', cloak: 'Bomber: cloak',
   run: 'Marine: run', crouch: 'Marine: crouch', jump: 'Marine: jump', use: 'Get in or out / take a gun', camera: 'Change camera', map: 'Score and map', pause: 'Pause',
   takeControls: 'Helicopter passenger: take the controls', launchSub: 'Battlecruiser, Super Destroyer: board and launch the docked sub', returnShip: 'Submarine: return to the ship (the crew brings the sub home)', reload: 'Marine: reload', light: 'Marine: flashlight on / off', shield: 'Marine: raise or put away the shield',
+  melee: 'Marine: quick melee (strike and go back to the gun)', inspect: 'Marine: inspect the melee weapon in hand',
   radarIn: 'Radar: zoom in', radarOut: 'Radar: zoom out',
   weapon1: 'Weapon 1', weapon2: 'Weapon 2', weapon3: 'Weapon 3', weapon4: 'Weapon 4',
 };

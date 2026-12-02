@@ -45,6 +45,8 @@ const ICON = {
   sprint: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   light: '<path d="M3 9h9l5-3v12l-5-3H3zM20 8l2-1M20 12h2.5M20 16l2 1"/>',
+  knife: '<path d="M21 3c-6 1-10.5 5-13 10.5l2.5 2.5C16 13.5 20 9 21 3zM8 13.5l-4.5 4.5 2.5 2.5 4.5-4.5M6.5 11.5l6 6"/>',
+  eye: '<path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
   controls: '<path d="M4 13V9a8 8 0 0 1 16 0v4h-4V9M4 13h4V9M12 12v8"/>',
   sub: '<path d="M3 15q0-3 4-3h9q5 0 5 3t-5 3H7q-4 0-4-3zM10 12V8h4v4"/>',
   ship: '<path d="M3 15h18l-3 5H6zM8 15v-5h6v5M11 10V6"/>',
@@ -93,7 +95,11 @@ const CONTROLS = {
   shield: { type: 'tap', act: 'shield', icon: 'shield', label: 'SHIELD', when: (c) => !!c.u.shield && onFoot(c) && !c.u.gun, lit: (c) => !!(c.u.shield && c.u.shield.want) },
   takeControls: { type: 'tap', act: 'takeControls', icon: 'controls', label: 'FLY', when: (c) => c.k.has('T') },
   // the flashlight: shown only while the gun in hand has one fitted (Gunsmith), lit while it is on
-  light: { type: 'tap', act: 'light', icon: 'light', label: 'LIGHT', when: (c) => onFoot(c) && !c.u.gun && !!(c.u.w && c.u.w.st.light), lit: (c) => !!c.u.lightOn },
+  light: { type: 'tap', act: 'light', icon: 'light', label: 'LIGHT', when: (c) => onFoot(c) && !c.u.gun && !!(c.u.w && c.u.w.st.light) && !c.u.meleeOn, lit: (c) => !!c.u.lightOn },
+  // melee: MELEE is the quick strike from either gun (with the melee weapon in hand, a swing); WEAPON takes the melee
+  // weapon in hand as the third weapon, and then FIRE swings, AIM stabs or chops (a tap each) and INSPECT looks at it
+  melee: { type: 'tap', act: 'melee', icon: 'knife', label: 'MELEE', when: (c) => onFoot(c) && !c.u.gun && !!c.u.melee, lit: (c) => !!(c.u.melee && c.u.melee.held) },
+  inspect: { type: 'tap', act: 'inspect', icon: 'eye', label: 'INSPECT', when: (c) => onFoot(c) && !c.u.gun && !!(c.u.melee && c.u.melee.held) },
 };
 
 // ---- the layouts: unit class -> where each control sits by default --------------------------------------------------------
@@ -109,7 +115,8 @@ export const LAYOUTS = {
     ['use', 'br', 23, 51, 13], ['cloak', 'br', 38, 51, 13], ['ads', 'br', 53, 51, 13]],
   heli: [...SYS, ['coll', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
   soldier: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['crouch', 'br', 39, 9, 13], ['jump', 'br', 39, 24, 13], ['sprint', 'br', 54, 24, 13], ['use', 'br', 39, 37.5, 13],
-    ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 52.5, 13]],
+    ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 52.5, 13],
+    ['melee', 'br', 9, 9, 13], ['inspect', 'br', 54, 9, 13]],
 };
 export const CLASS_NAMES = { ship: 'Ship', sub: 'Submarine', jet: 'Plane', heli: 'Helicopter', soldier: 'Marine' };
 // how the joystick reads for each class: ships and submarines need a firm push for the throttle, so steering does not nudge it

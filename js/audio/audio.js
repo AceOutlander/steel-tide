@@ -271,6 +271,48 @@ const SOUNDS = {
     nz(o, t, { ft: 'bandpass', f0: 3200 * p, f1: 1500 * p, q: 0.8, g: 0.4, a: 0.01, d: 0.38 });
     tn(o, t, { f0: 300 * p, f1: 90 * p, g: 0.25, d: 0.06 });
   }],
+  // ---- melee (the animations' own sound cues are in js/sim/v2/meleeanim.js; the hits are played by js/sim/soldier.js) ----
+  // a blade through the air: a short band of noise swept upward and away
+  swish: [9, 0.2, (o, t, p) => {
+    nz(o, t, { ft: 'bandpass', f0: 700 * p, f1: 3200 * p, q: 1.4, g: 0.5, a: 0.03, d: 0.16 });
+    nz(o, t + 0.02, { ft: 'highpass', f0: 4200 * p, g: 0.1, a: 0.03, d: 0.1 });
+  }],
+  // a strike landing on a body: a dull, padded thump (cloth and webbing; nothing wet)
+  meleeBody: [12, 0.2, (o, t, p) => {
+    tn(o, t, { w: 'sine', f0: 150 * p, f1: 58 * p, g: 0.75, a: 0.003, d: 0.13 });
+    nz(o, t, { k: 'brown', ft: 'lowpass', f0: 520 * p, g: 0.7, a: 0.003, d: 0.09 });
+    nz(o, t, { ft: 'bandpass', f0: 1500 * p, q: 0.8, g: 0.16, a: 0.002, d: 0.04 });
+  }],
+  // steel on steel, on a shield or on a rock: a hard ring that dies quickly
+  meleeHard: [22, 0.34, (o, t, p) => {
+    nz(o, t, { ft: 'highpass', f0: 2600, g: 0.5, a: 0.001, d: 0.03 });
+    tn(o, t, { w: 'triangle', f0: 2140 * p, g: 0.2, a: 0.001, d: 0.28 });
+    tn(o, t, { w: 'sine', f0: 3370 * p, g: 0.13, a: 0.001, d: 0.2 });
+    tn(o, t, { w: 'square', f0: 560 * p, f1: 420 * p, g: 0.1, a: 0.001, d: 0.06 });
+  }],
+  // a blade leaving its sheath: a short scrape that rises
+  knifeDraw: [6, 0.2, (o, t, p) => {
+    nz(o, t, { ft: 'bandpass', f0: 2600 * p, f1: 5200 * p, q: 2.2, g: 0.26, a: 0.02, d: 0.16 });
+    tn(o, t + 0.13, { w: 'sine', f0: 5200 * p, g: 0.03, a: 0.002, d: 0.06 });
+  }],
+  // the Karambit's ring turning on the glove: one soft whir a turn, and the slap of the handle caught in the palm
+  ringSpin: [5, 0.12, (o, t, p) => {
+    nz(o, t, { ft: 'bandpass', f0: 1300 * p, f1: 2500 * p, q: 3, g: 0.22, a: 0.03, d: 0.1 });
+  }],
+  knifeCatch: [6, 0.1, (o, t, p) => {
+    nz(o, t, { k: 'brown', ft: 'lowpass', f0: 900 * p, g: 0.55, a: 0.002, d: 0.05 });
+    tn(o, t, { w: 'triangle', f0: 1900 * p, g: 0.07, a: 0.001, d: 0.05 });
+  }],
+  // the Butterfly Knife: a handle swinging on its pin (a light tick), and a handle striking the tang or the other handle (the clack)
+  baliTick: [5, 0.06, (o, t, p) => {
+    tn(o, t, { w: 'square', f0: 3100 * p, g: 0.06, a: 0.001, d: 0.022 });
+    nz(o, t, { ft: 'highpass', f0: 5000, g: 0.12, a: 0.001, d: 0.02 });
+  }],
+  baliClack: [8, 0.12, (o, t, p) => {
+    nz(o, t, { ft: 'highpass', f0: 3000, g: 0.4, a: 0.001, d: 0.025 });
+    tn(o, t, { w: 'triangle', f0: 2650 * p, g: 0.16, a: 0.001, d: 0.09 });
+    tn(o, t, { w: 'square', f0: 1180 * p, g: 0.07, a: 0.001, d: 0.035 });
+  }],
   hover: [1, 0.05, (o, t, p) => { tn(o, t, { f0: 1500 * p, f1: 1250 * p, g: 0.06, a: 0.002, d: 0.03 }); }],
   click: [1, 0.07, (o, t, p) => { tn(o, t, { f0: 920 * p, f1: 600 * p, g: 0.2, a: 0.002, d: 0.05 }); }],
   alarm: [200, 1.5, (o, t, p) => {
@@ -314,7 +356,7 @@ function play(name, opts) {
   try {
     const def = SOUNDS[name];
     if (!def) return;
-    const ui = UI_SOUNDS.has(name);
+    const ui = UI_SOUNDS.has(name) || !!(opts && opts.ui);   // (opts.ui: a battle sound asked for by a menu, such as the Armory's melee preview)
     if (!ui && scene !== 'battle') return; // nothing from the battle starts while a menu is open, so nothing can pile up
     const nowMs = performance.now();
     if (nowMs - (lastPlayed[name] || 0) < 35) return;

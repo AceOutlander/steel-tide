@@ -1,0 +1,60 @@
+// A melee weapon in the first-person hands: plays the keyframe tracks of js/sim/v2/meleeanim.js on a pair of first-person
+// arms (js/units/v2/human.js buildSoldier with parts: 'arms') and a weapon from js/units/v2/melee.js. Used by the battle's
+// first-person view (js/sim/v2/fpview.js) and by the Armory's preview (js/ui/menus.js), each with arms and a view of its own.
+//
+//   const v = meleeView()                  one view (its own weapon, scratch state and after-images)
+//   v.set(arms, id)                        the weapon `id` in these arms (built again only when it or its model file changes)
+//   v.pose(anim, t, len, extra)            the arms and the weapon `t` seconds into `anim` ('' = held still), played over
+//                                          `len` seconds. extra: { x, y, z, rx, ry, rz } added to the hand (the view's own
+//                                          bob, lag and landing dip: metres and radians). -> the sampled tracks
+//   v.blur(k, scene)                       the faint fan of after-images behind the weapon at its fastest (k = the `blur` track)
+//   v.knife                                the weapon's Group (null until set)
+// How the weapon sits in the hand (in the palm; the Karambit on the index finger's own bone, turning about its ring) is
+// MOUNT and seatMelee in js/units/v2/melee.js.
+import * as THREE from 'three';
+import { poseArms, handBones } from '../../units/v2/human.js';
+import { buildMelee, setButterfly, seatMelee, melee, MOUNT } from '../../units/v2/melee.js';
+import { sampleMelee } from './meleeanim.js';
+
+const D2R = Math.PI / 180, _e = new THREE.Euler(), TH = [0, 0, 0];
+
+export function meleeView() {
+  let arms = null, knife = null, key = '', ghosts = [], ghostMat = null;
+  const P = {}, R = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), curl: 1, index: 1, thumb: 1, pole: 0.5 }, L = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), curl: 0.6, pole: 0.55 };
+  const hist = [];   // where the weapon was in the last few drawn frames, for the after-images
+  const clear = () => { if (knife && knife.parent) knife.parent.remove(knife); for (const g of ghosts) if (g.parent) g.parent.remove(g); ghosts = []; hist.length = 0; };
+  return {
+    get knife() { return knife; }, tracks: P,
+    set(a, id) {
+      const k = id + '|' + melee.version; if (a === arms && k === key && knife && knife.parent) return knife;
+      clear(); arms = a; key = k; knife = buildMelee(id, { lod: 0, fp: true }); knife.name = 'meleeknife';
+      const hb = handBones(arms), onFinger = id === 'karambit' && !!hb.index; (onFinger ? hb.index : hb.hand).add(knife); knife.userData.onFinger = onFinger;
+      return knife;
+    },
+    drop() { clear(); knife = null; key = ''; arms = null; },
+    pose(anim, t, len, ex) {
+      if (!arms || !knife) return P;
+      sampleMelee(knife.userData.id, anim, t, len, P);
+      const hp = P['hand.pos'], hr = P['hand.rot'];
+      R.pos.set(hp[0] + (ex ? ex.x : 0), hp[1] + (ex ? ex.y : 0), hp[2] + (ex ? ex.z : 0)).sub(arms.position);
+      R.q.setFromEuler(_e.set(hr[0] * D2R + (ex ? ex.rx : 0), hr[1] * D2R + (ex ? ex.ry : 0), hr[2] * D2R + (ex ? ex.rz : 0), 'YXZ'));
+      R.curl = P.fingers; R.index = P.index; const tw = MOUNT.thumb, th = P.thumb; TH[0] = tw[0] * th; TH[1] = tw[1] * th; TH[2] = tw[2] * th; R.thumb = TH;
+      L.pos.set(MOUNT.left.pos[0], MOUNT.left.pos[1], MOUNT.left.pos[2]).sub(arms.position); L.q.setFromEuler(_e.set(MOUNT.left.rot[0] * D2R, MOUNT.left.rot[1] * D2R, MOUNT.left.rot[2] * D2R, 'XYZ'));
+      poseArms(arms, R, L);
+      seatMelee(knife, P, knife.userData.onFinger);
+      return P;
+    },
+    blur(k, scene) {
+      if (!knife) return;
+      if (!(k > 0.02)) { for (const g of ghosts) g.visible = false; hist.length = 0; return; }
+      knife.updateWorldMatrix(true, true);
+      if (!ghosts.length) {
+        ghostMat = ghostMat || new THREE.MeshBasicMaterial({ color: 0xcfd6dd, transparent: true, opacity: 0.1, depthWrite: false });
+        for (let i = 0; i < 3; i++) { const g = buildMelee(knife.userData.id, { lod: 1, fp: true }); g.traverse((m) => { if (m.isMesh) { m.material = ghostMat; m.renderOrder = 3; } }); g.matrixAutoUpdate = false; g.visible = false; scene.add(g); ghosts.push(g); }
+      }
+      hist.unshift({ m: knife.matrixWorld.clone(), a: P.blade, b: P.bite }); if (hist.length > 4) hist.pop();
+      ghosts.forEach((g, i) => { const h = hist[i + 1]; g.visible = !!h; if (!h) return; g.matrix.copy(h.m); if (g.userData.parts) setButterfly(g, h.a, h.b, 0); g.updateMatrixWorld(true); });
+      ghostMat.opacity = 0.13 * Math.min(1, k);
+    },
+  };
+}

@@ -24,7 +24,7 @@ import { wearEmblem } from '../gfx/emblem.js';
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _f = new V3(), _g = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 // how each plane answers the stick: resp = how fast inputs build (1/s), bank = the bank angle A/D hold (rad)
 const FEEL = { fighter: { resp: 6, bank: 1.31 }, recon: { resp: 3.6, bank: 1.08 }, bomber: { resp: 2.4, bank: 0.87 } };
-const FOOT_KEYS = ['main', 'side']; // a marine's two guns (1 / 2, the wheel, the WEAPON button)
+const FOOT_KEYS = ['main', 'side', 'melee']; // a marine's two guns and the melee weapon (1 / 2 / 3, the wheel, the WEAPON button)
 const MODES = { ship: ['chase', 'first', 'gunner'], sub: ['chase', 'first'], jet: ['chase', 'first'], heli: ['chase', 'first'], soldier: ['first', 'chase'] };
 
 export const player = {
@@ -54,7 +54,7 @@ export const player = {
     const onFoot = u.kind === 'soldier' && !u.aboard && !u.gun;
     if (onFoot) {
       // behind a shield: no aiming with the Heavy; with the Tactical, aiming is the lean over its top corner and takes the shield's own time
-      const S = u.shield, sk = S && S.k > 0 ? S.cfg : null, want = input.rmb && u.swapT <= 0 && !u.swim && !(sk && (!sk.aim || !S.up)) ? 1 : 0;
+      const S = u.shield, sk = S && S.k > 0 ? S.cfg : null, want = input.rmb && u.swapT <= 0 && !u.swim && !u.meleeOn && !(sk && (!sk.aim || !S.up)) ? 1 : 0;   // (a blade in hand has no sight: the aim button is its second attack)
       this.zoom = approach(this.zoom, want, dt / Math.max(0.05, sk && sk.aimTime ? sk.aimTime : u.w.st.aim * (want ? 1 : 0.7))); u.ads = this.zoom * (u.sprintT > 0 ? 0 : 1);
     }
     else this.zoom = damp(this.zoom, input.rmb ? 1 : 0, 10, dt);
@@ -240,6 +240,13 @@ export const player = {
     if (input.tap('reload')) u.reload();
     if (input.tap('light') && u.toggleLight()) audio.play('click');
     if (input.tap('shield') && u.toggleShield()) audio.play('click');   // G / SHIELD: raise it, or put it away
+    // the melee weapon. Q / MELEE: a quick strike from either gun, and back to the gun. In hand (3): fire = swing (held, it
+    // swings left and right in turn), aim = the stab or the chop (a press each; the AIM touch button is a switch, so
+    // each tap of it is a press), X / INSPECT = a look at it. The trigger is not held back by a friend under the reticle:
+    // a blade only ever strikes an enemy.
+    if (input.tap('melee')) u.quickMelee();
+    const rm = input.rmb, rmPress = rm !== this._rm && (rm || input.mode === 'touch'); this._rm = rm;
+    if (u.melee && u.melee.held) { c.fire = false; if (input.lmb) u.strike('swing'); else if (rmPress) u.strike('second'); if (input.tap('inspect')) u.inspect(); }
     // context action: guns, helicopters, climbing out of the water
     let act = null;
     if (u.on) {
@@ -260,7 +267,9 @@ export const player = {
       if (sh.distToPoint(u.pos) < 9) { act = { text: `<kbd>E</kbd> Climb aboard ${sh.name || 'the ship'}`, run: () => { sh.toLocal(u.pos, _a); let best = null, bd = 1e9; for (const d of sh.model.decks) { const x = clamp(_a.x, d.x0 + 0.6, d.x1 - 0.6), z = clamp(_a.z, d.z0 + 0.6, d.z1 - 0.6), dd = Math.hypot(x - _a.x, z - _a.z) + d.y * 0.2; if (dd < bd) { bd = dd; best = { x, y: d.y, z }; } } if (best) { u.swim = false; u.placeOn(sh, _b.set(best.x, best.y, best.z)); } } }; break; }
     }
     if (act) { this.prompt = act.text; if (input.tap('use')) act.run(); }
-    this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard' : 'WASD move  Shift run  C crouch  Space jump  LMB fire  RMB aim  R reload  1/2 gun' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
+    this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard'
+      : u.melee && u.melee.held ? `WASD move  Shift run  C crouch  Space jump  LMB swing  RMB ${u.melee.cfg.second}  X inspect  1/2 gun` + (u.shield ? '  G shield' : '') + '  E use'
+        : 'WASD move  Shift run  C crouch  Space jump  LMB fire  RMB aim  R reload  1/2 gun  3 melee  Q quick melee' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
   },
 
   // ---- camera ----------------------------------------------------------------------------------------------------------------

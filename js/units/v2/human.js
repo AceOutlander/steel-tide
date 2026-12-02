@@ -19,6 +19,8 @@ import { gear, GEAR_ITEMS } from './gear.js';
 import { buildGun, defaultGunOpt, guns } from './guns.js';
 import { buildShield, shields, shieldDamage } from './shields.js';
 import { shieldRect } from '../../core/arsenal.js';
+import { buildMelee, melee, seatMelee, stowMelee } from './melee.js';
+import { sampleMelee } from '../../sim/v2/meleeanim.js';
 import { kit, uniformDef, helmetColor, ROLES, SKIN, hairline, blobGeometry, UNIFORM_ALIAS, HELMET_ALIAS, HELMETS, UNIFORMS, ACCESSORIES } from './humankit.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -846,6 +848,20 @@ function figureGeo(S) {
   let g = GEO.get(key); if (!g) { g = finish(buildFigure(S), true); GEO.set(key, g); }
   return g;
 }
+// The first-person arms' right hand has an index finger of its own (the Karambit turns on it): two more bones after the
+// 23, `idxR` and `idx2R`, standing where finR and fin2R stand, and the index finger's vertices (the finger nearest the
+// thumb, by where it lies in the bind pose) handed over to them. Left alone they copy the other fingers (copyIndex), so
+// a hand on a gun looks as it always did. The geometry is the shared one with its own bone-index list; nothing is rebuilt.
+const IDX = NB, IDX_SPLIT = -0.033, INDEXED = new WeakMap();
+function indexGeo(geo) {
+  let g = INDEXED.get(geo); if (g) return g;
+  const pos = geo.attributes.position, si = geo.attributes.skinIndex, arr = si.array.slice(), n = pos.count, k = si.itemSize;
+  for (let i = 0; i < n; i++) { if (pos.getX(i) <= 0 || pos.getZ(i) >= IDX_SPLIT) continue; for (let j = 0; j < k; j++) { const b = arr[i * k + j]; if (b === ARM_R + 3) arr[i * k + j] = IDX; else if (b === ARM_R + 4) arr[i * k + j] = IDX + 1; } }
+  g = new THREE.BufferGeometry(); for (const key in geo.attributes) g.setAttribute(key, key === 'skinIndex' ? new THREE.BufferAttribute(arr, k) : geo.attributes[key]);
+  g.setIndex(geo.index); for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+  INDEXED.set(geo, g); return g;
+}
+const copyIndex = (b) => { if (b[IDX]) { b[IDX].rotation.copy(b[ARM_R + 3].rotation); b[IDX + 1].rotation.copy(b[ARM_R + 4].rotation); } };
 // the dyed part of a Blender-built helmet takes the colour the code-built one wore (the cranial: the flight-deck jersey's)
 const itemTint = (S) => (S.U.tintTop ? S.U.top : 0xd9ad18);
 function materialsFor(S, slots) { return slots.map((k) => (k === 'uni' ? gear.material('uniform.' + S.ukey, 'shell', S.nation) : k === 'unicamo' ? gear.material('uniform.' + S.ukey, 'camo', S.nation) : k === 'hel' ? gear.material(S.helmet, 'shell', S.nation) : k === 'helglass' ? gear.material(S.helmet, 'glass', S.nation) : k === 'heltint' ? gear.material(S.helmet, 'tint', S.nation, itemTint(S)) : k === 'cloth' ? kit.cloth(S.nation, S.U.cloth) : k === 'gear' ? kit.gear() : k === 'skin' ? kit.skin(S.skin) : kit.glass('visor'))); }
@@ -871,7 +887,7 @@ function refit(root) {
   const rig = root.userData.rig2;
   rig.lods.forEach((lod, i) => {
     const S = { ...rig.S, lod }, g = figureGeo(S), m = rig.meshes[i];
-    m.geometry = g.geo; m.material = materialsFor(S, g.slots); rig.tris[i] = g.tris;
+    m.geometry = rig.bones[IDX] ? indexGeo(g.geo) : g.geo; m.material = materialsFor(S, g.slots); rig.tris[i] = g.tris;
   });
 }
 
@@ -884,10 +900,11 @@ export function buildSoldier(nation, opts = {}) {
   const base = { nation, U, ukey, helmet, jersey: ukey === 'jersey' ? opts.jersey || 'yellow' : '', vest: !!opts.vest, prop: opts.prop || RD.prop || '', acc: arms || !Array.isArray(opts.acc) ? [] : opts.acc.filter((k) => ACCESSORIES.includes(k)).sort(), parts: opts.parts || '', tintable: !!opts.tintable, skin: (opts.skin ?? SEED * 7) % (people.ready ? people.meta.tones.length : SKIN.length) };
   const root = new THREE.Group(), bones = [];
   for (let i = 0; i < NB; i++) { const d = SK[i], b = new THREE.Bone(); b.name = d[0]; const p = d[1]; if (p < 0) { b.position.set(d[2], d[3], d[4]); root.add(b); } else { b.position.set(d[2] - SK[p][2], d[3] - SK[p][3], d[4] - SK[p][4]); bones[p].add(b); } bones.push(b); }
+  if (arms) for (const [nm, par, at] of [['idxR', ARM_R + 2, ARM_R + 3], ['idx2R', IDX, ARM_R + 4]]) { const b = new THREE.Bone(), a = SK[at], pp = SK[par === IDX ? ARM_R + 3 : par]; b.name = nm; b.position.set(a[2] - pp[2], a[3] - pp[3], a[4] - pp[4]); bones[par].add(b); bones.push(b); }   // (the right index finger: see indexGeo)
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones), lods = opts.lod !== undefined ? [opts.lod] : arms ? [-1] : [0, 1, 2], meshes = [], tris = [];
   for (const lod of lods) {
-    const S = { ...base, lod }, g = figureGeo(S), m = new THREE.SkinnedMesh(g.geo, materialsFor(S, g.slots));
+    const S = { ...base, lod }, g = figureGeo(S), m = new THREE.SkinnedMesh(arms ? indexGeo(g.geo) : g.geo, materialsFor(S, g.slots));
     m.bind(skeleton, new THREE.Matrix4()); m.castShadow = lod < 2 && !arms; m.receiveShadow = false; m.visible = meshes.length === 0; m.frustumCulled = !arms;
     m.boundingSphere = g.geo.boundingSphere.clone(); m.boundingBox = g.geo.boundingBox.clone();
     root.add(m); meshes.push(m); tris.push(g.tris);
@@ -906,6 +923,7 @@ export function buildSoldier(nation, opts = {}) {
   root.userData.rig2 = rig; root.userData.attach = attach; root.userData.rifle = rifle; root.userData.shadow = shadow; root.userData.uniform = opts.uniform || ukey; root.userData.helmet = opts.helmet || helmet; root.userData.acc = base.acc;
   root.userData.tris = tris; root.userData.size = 2.6;
   if (opts.shield && !arms) setFigureShield(root, { id: opts.shield.id || opts.shield, nation });   // (carried on the back until a caller raises it: animateSoldier's ex.shield)
+  if (opts.melee && !arms) setFigureMelee(root, { id: opts.melee.id || opts.melee });   // (on the body until a caller draws it: animateSoldier's ex.melee)
   if (!arms) animateSoldier(root, rifle ? 'idle' : 'stand', 0, 0, 0, { snap: true });
   return root;
 }
@@ -1156,14 +1174,20 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
   const sh = rig.shield; if (sh) { const S = ex.shield; sh.S = S || null; sh.k = S ? S.k : 0; sh.aim = S ? S.aim || 0 : 0; sh.rect = S && S.rect ? S.rect : null; }
   // behind a raised shield: the hands close on its handles, and a crouched marine hunches down behind it
   if (sh && sh.k > 0) { const e = sm(sh.k); P.fcL = lerp(P.fcL, 1, e); if (sh.cfg.gripR) P.fcR = lerp(P.fcR, 1, e); if (st === 'crouch' || st === 'crouchwalk') { P.srx -= 0.2 * e; P.crx -= 0.14 * e; P.nrx += 0.22 * e; } }
+  // the melee weapon (ex.melee = u.melee): in hand, the gun hangs on its sling and the left arm is up in a guard; in a
+  // quick strike the left hand keeps the gun and only the right hand leaves it
+  const ml = rig.melee, MS = ml ? ex.melee || null : null, mOn = !!MS && (MS.held || MS.quick) && rf && P.ikR > 0.5 && !(sh && sh.k > 0 && !sh.cfg.fire);
+  if (mOn) { P.ikR = 0; P.eye = 0; P.fcR = 1; if (MS.held) { P.ikL = 0; P.sl = 1; if (!(sh && sh.k > 0)) { P.axL = 0.62; P.elL = 1.5; P.azL = 0.12; P.fcL = 0.9; } } }
   solve(rig, P);
+  if (ml) meleeFigure(rig, MS, mOn, CTX.pitch);
   if (sh && sh.S && sh.S.marks) shieldDamage(sh.lods[Math.min(rig.lod, sh.lods.length - 1)], sh.S);   // impact marks and cracked glass, repainted only when they change
   // detail level by distance (closer levels are kept longer on higher quality presets)
   if (rig.lods.length > 1) {
     const d = ex.dist ?? 0, q = gfx.q ? gfx.q.lod : 1, l = d < 16 * q ? 0 : d < 60 * q ? 1 : 2;
     if (l < 2 && guns.live && !guns.open && rig.rifles) guns.need();   // a marine drawn near the camera in a battle the player has joined: its gun's model file is wanted now
     if (l < 2 && guns.live && !shields.open && sh) shields.need();
-    if (l !== rig.lod) { rig.lod = l; for (let i = 0; i < rig.meshes.length; i++) rig.meshes[i].visible = i === l; if (rig.rifles) { for (let i = 0; i < rig.rifles.length; i++) rig.rifles[i].visible = i === l; } if (sh) for (let i = 0; i < sh.lods.length; i++) sh.lods[i].visible = i === l; }
+    if (l < 2 && guns.live && !melee.open && ml) melee.need();
+    if (l !== rig.lod) { rig.lod = l; for (let i = 0; i < rig.meshes.length; i++) rig.meshes[i].visible = i === l; if (rig.rifles) { for (let i = 0; i < rig.rifles.length; i++) rig.rifles[i].visible = i === l; } if (sh) for (let i = 0; i < sh.lods.length; i++) sh.lods[i].visible = i === l; if (ml) for (let i = 0; i < ml.lods.length; i++) ml.lods[i].visible = i === l && rig.lods[i] < 2; }
   }
 }
 const NOEX = {}, CTX = {};
@@ -1205,6 +1229,38 @@ function shieldPose(rig, P) {
   if (GR) { _hp.set(GR[0], GR[1], GR[2] + 0.05).applyQuaternion(g.quaternion).add(g.position); _hq.copy(g.quaternion).multiply(QGRIPV); armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), w, 0.5); }
 }
 
+/* ======================================================= the melee weapon */
+// A figure may carry a melee weapon (js/units/v2/melee.js builds it, js/core/arsenal.js MELEE has its numbers): on the body
+// when it is not in use (CARRY in melee.js: the knife on the hip, the machete across the back), in the right hand when it
+// is drawn or struck with. In hand, the figure plays the SAME keyframe tracks as the first-person view
+// (js/sim/v2/meleeanim.js): the wrist's path is measured from the figure's eyes as the first-person one is from the
+// camera, so others see the draw, the swing and the stab, the Karambit turning and the Butterfly Knife opening. It is
+// the simpler version all the same: no finger of its own for the ring, no after-images, the arm reaching as far as it can.
+const KNIFED = new Set(), _MP = {}, _mq = new THREE.Quaternion(), _me = new THREE.Euler(), XAX = new THREE.Vector3(1, 0, 0), D2R = PI / 180;
+melee.onLoad(() => { const all = [...KNIFED]; KNIFED.clear(); for (const ref of all) { const root = ref.deref(); if (root && root.userData.melee && root.userData.rig2) setFigureMelee(root, root.userData.melee); } });
+/** give a figure a melee weapon ({ id }), or take it away (null) */
+export function setFigureMelee(model, mo) {
+  const rig = model.userData.rig2; if (!rig) return;
+  const old = rig.melee; if (old) for (const k of old.lods) if (k.parent) k.parent.remove(k);
+  rig.melee = null; model.userData.melee = mo || null; if (!mo || rig.S.parts === 'arms') return;
+  const lods = rig.lods.map((l, i) => { const k = buildMelee(mo.id, { lod: Math.max(0, l) }); k.visible = i === rig.lod && l < 2; return k; });
+  rig.melee = { lods, id: lods[0].userData.id, inHand: null }; KNIFED.add(new WeakRef(model));
+  meleeFigure(rig, null, false, 0);
+}
+function meleeFigure(rig, MS, on, pitch) {
+  const ml = rig.melee, b = rig.bones;
+  if (ml.inHand !== on) { ml.inHand = on; for (const k of ml.lods) { if (on) b[ARM_R + 2].add(k); else b[stowMelee(k) === 'chest' ? CHEST : HIPS].add(k); } }
+  if (!on) return;
+  const k = ml.lods[Math.min(rig.lod, ml.lods.length - 1)], M = rig.M;
+  sampleMelee(ml.id, MS.anim, MS.t, MS.len, _MP);
+  // the wrist where the first-person track has it, measured from the eyes and tipped with the look
+  const hp = _MP['hand.pos'], hr = _MP['hand.rot'], pc = clamp(pitch, -1.1, 1.1) * 0.7;
+  _mq.setFromAxisAngle(XAX, pc); _hp.set(hp[0], hp[1], hp[2] + 0.02).applyQuaternion(_mq); _t.setFromMatrixPosition(M[HEAD]); _hp.x += _t.x; _hp.y += _t.y + 0.085; _hp.z += _t.z - 0.07;
+  _hq.setFromEuler(_me.set(hr[0] * D2R, hr[1] * D2R, hr[2] * D2R, 'YXZ')).premultiply(_mq);
+  armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.4);
+  seatMelee(k, _MP, false);
+}
+
 // Give a figure another gun (a marine changing between the main gun and the sidearm): { id, fit } from the arsenal.
 export function setFigureGun(model, go) {
   const rig = model.userData.rig2; if (!rig || !rig.rifle || !go) return;
@@ -1221,7 +1277,7 @@ export function figureLamp(model, on) { const rig = model.userData.rig2; if (!ri
 export function holdRifle(model, rifle, lh, curlL = 0.85, curlR = 1) {
   const rig = model.userData.rig2, b = rig.bones, ud = rifle.userData, th = ud.thumb; if (!rig) return;
   for (const s of [1, -1]) { const ab = armBase(s), fc = s > 0 ? curlR : curlL; b[ab].quaternion.identity(); b[ab + 1].quaternion.identity(); b[ab + 2].quaternion.identity(); b[ab + 3].rotation.set(0, 0, -s * fc * 1.05); b[ab + 4].rotation.set(0, 0, -s * fc * 1.2); b[ab + 5].rotation.set(0.25 * fc, -s * 0.5 * fc, -s * 0.35 * fc); if (th) b[ab + 5].rotation.set(th[0], s * th[1], s * th[2]); }
-  fk(rig);
+  copyIndex(b); fk(rig);
   _rq.copy(rifle.quaternion); _rp.copy(rifle.position);
   _hp.copy(ud.wristR).applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(ud.handR || QGR); armIK(rig, 1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.5);
   _hp.copy(ud.wristL); if (lh) _hp.add(lh); _hp.applyQuaternion(_rq).add(_rp); _hq.copy(_rq).multiply(ud.handL || QGL); armIK(rig, -1, IKP.copy(_hp), IKQ.copy(_hq), 1, 0.55);
@@ -1253,6 +1309,27 @@ export function bakeFigure(nation, opts, state, o = {}) {
   return { geo: g, tris: idx.count / 3 };
 }
 export { JERSEY, JERSEY_KEYS, NATION_KIT } from './humankit.js';
+/**
+ * First person, hands that hold no gun (a melee weapon): both arms are reached afresh. R, L: { pos (the wrist, the model's
+ * space), q (the hand's turn there), curl (the fingers, 0 open .. 1 closed), index (the right index finger's own curl;
+ * left out, it goes with the others), thumb (0 .. 1, or its own turn [x, y, z] in radians), pole }, or null to leave that arm hanging.
+ * A hand's own frame: the fingers point along -Y, the palm faces -X (the right hand; +X the left), the thumb side is -Z.
+ */
+export function poseArms(model, R, L) {
+  const rig = model.userData.rig2; if (!rig) return; const b = rig.bones;
+  for (const s of [1, -1]) {
+    const ab = armBase(s), H = s > 0 ? R : L, fc = H ? H.curl ?? 1 : 0.5, th = H ? H.thumb ?? fc : fc;
+    b[ab].quaternion.identity(); b[ab + 1].quaternion.identity(); b[ab + 2].quaternion.identity();
+    b[ab + 3].rotation.set(0, 0, -s * fc * 1.05); b[ab + 4].rotation.set(0, 0, -s * fc * 1.2);
+    if (Array.isArray(th)) b[ab + 5].rotation.set(th[0], s * th[1], s * th[2]); else b[ab + 5].rotation.set(0.25 * th, -s * 0.5 * th, -s * 0.35 * th);
+    if (s > 0 && b[IDX]) { const ic = H && H.index !== undefined ? H.index : fc; b[IDX].rotation.set(0, 0, -ic * 1.05); b[IDX + 1].rotation.set(0, 0, -ic * 1.2); }
+  }
+  fk(rig);
+  if (R) armIK(rig, 1, IKP.copy(R.pos), IKQ.copy(R.q), 1, R.pole ?? 0.5);
+  if (L) armIK(rig, -1, IKP.copy(L.pos), IKQ.copy(L.q), 1, L.pole ?? 0.55);
+}
+/** the bones a melee weapon hangs on: { hand, index (the first-person right index finger's first bone, or null) } */
+export function handBones(model) { const rig = model.userData.rig2; return rig ? { hand: rig.bones[ARM_R + 2], index: rig.bones[IDX] || null, index2: rig.bones[IDX + 1] || null } : null; }
 /** first person, after holdRifle: one arm (s: 1 right, -1 left) reaches `pos` (the model's space) with the hand turned `q` */
 export function reachArm(model, s, pos, q, w = 1) { const rig = model.userData.rig2; if (rig) armIK(rig, s, IKP.copy(pos), IKQ.copy(q), w, 0.5); }
 /** for pictures and previews: the shield state animateSoldier wants, from plain options { shield: id, up (0..1, default 1),

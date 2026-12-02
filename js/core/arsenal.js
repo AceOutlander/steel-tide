@@ -1,4 +1,5 @@
-// THE ARSENAL: every number, name, price and unlock for the marines' guns, attachments and reticle colours.
+// THE ARSENAL: every number, name, price and unlock for the marines' guns, attachments, reticle colours, shields and
+// melee weapons.
 // This is the ONE file to edit. Nothing else in the game holds a weapon stat, a weapon name or a weapon price.
 // It imports nothing (so the checks and, later, the server can read the same file).
 //
@@ -331,6 +332,84 @@ export function shieldRound(id, crouch, aim, a, d, height, out = {}) {
   return by >= -B.pad && by <= height + B.pad && Math.abs(bx) <= half + B.pad ? 'hit' : 'past';
 }
 const _rect = {};
+
+// ---- MELEE --------------------------------------------------------------------------------------------------------------------------
+// Six close-quarters weapons, both nations. One is carried in the melee slot (the third weapon slot: 3, the wheel, WEAPON),
+// and quick melee (Q, or the MELEE touch button) strikes with it from either gun and goes straight back to the gun.
+// OWNER'S: the six names, prices and descriptions (word for word, small letters and all); EVERY HIT KILLS IN ONE STRIKE;
+// the Machete and the Tactical Hatchet have a slightly bigger hit area; the Karambit and the Butterfly Knife are the Navy
+// Knife with their own looks and their own equip and inspect animations; Excalibur is listed and not built (ready: false).
+// EVERYTHING ELSE below is a PLACEHOLDER (P): reach, width, every timing, the computer-controlled marines' numbers.
+//   reach ....... metres from the middle of the striker to the middle of the one struck, at most
+//   width ....... metres either side of the line he is facing along which a marine is still struck
+//   swing ....... the primary attack (alternating left and right): [seconds before the strike lands (the wind-up, so it
+//                 can be seen coming), seconds the whole swing takes, seconds before the next attack may start]
+//   second ...... the secondary attack, 'stab' or 'chop' (an overhead chop for the two heavy blades), and its three times
+//   quick ....... quick melee from a gun: the same three times (the gun is back in hand HANDLING.swap after it ends)
+//   equip ....... seconds the draw takes when the melee slot is chosen (the Karambit's ring-spin, the Butterfly's flip-open)
+//   inspect ..... seconds the inspect animation takes (js/sim/v2/meleeanim.js holds the motion itself)
+//   special ..... the owner's note on the weapon, shown in the Armory
+export const MELEE = [
+  { id: 'navyknife', name: 'Navy Knife', price: 0, ready: true, desc: 'a standard-issue navy knife.', special: '',
+    reach: 2.0, width: 0.55, swing: [0.14, 0.46, 0.4], second: 'stab', stab: [0.2, 0.58, 0.52], quick: [0.16, 0.5, 0.5], equip: 0.45, inspect: 1.8,
+    placeholder: ['reach', 'width', 'swing', 'stab', 'quick', 'equip', 'inspect'] },
+  { id: 'machete', name: 'Machete', price: 1999, ready: true, desc: 'hack and slash!', special: 'Slightly bigger hit area',
+    reach: 2.3, width: 0.72, swing: [0.17, 0.52, 0.46], second: 'chop', stab: [0.26, 0.68, 0.62], quick: [0.18, 0.54, 0.54], equip: 0.55, inspect: 2.0,
+    placeholder: ['reach', 'width', 'swing', 'stab', 'quick', 'equip', 'inspect'] },
+  { id: 'hatchet', name: 'Tactical Hatchet', price: 1999, ready: true, desc: 'time for some tactical chopping.', special: 'Slightly bigger hit area',
+    reach: 2.3, width: 0.72, swing: [0.17, 0.52, 0.46], second: 'chop', stab: [0.26, 0.68, 0.62], quick: [0.18, 0.54, 0.54], equip: 0.55, inspect: 2.2,
+    placeholder: ['reach', 'width', 'swing', 'stab', 'quick', 'equip', 'inspect'] },
+  { id: 'karambit', name: 'Karambit', price: 4999, ready: true, desc: 'slash with style, spin that thing!', special: 'Special equip animation: it spins on the finger ring',
+    reach: 2.0, width: 0.55, swing: [0.14, 0.46, 0.4], second: 'stab', stab: [0.2, 0.58, 0.52], quick: [0.16, 0.5, 0.5], equip: 1.0, inspect: 4.0,
+    placeholder: ['reach', 'width', 'swing', 'stab', 'quick', 'equip', 'inspect'] },
+  { id: 'butterfly', name: 'Butterfly Knife', price: 4999, ready: true, desc: 'nice fancy twirling, but can you actually fight with that?', special: 'Special equip animation: it flips open with twirls',
+    reach: 2.0, width: 0.55, swing: [0.14, 0.46, 0.4], second: 'stab', stab: [0.2, 0.58, 0.52], quick: [0.16, 0.5, 0.5], equip: 1.1, inspect: 4.5,
+    placeholder: ['reach', 'width', 'swing', 'stab', 'quick', 'equip', 'inspect'] },
+  // NOT BUILT: listed with the owner's price and words so the Armory can show it as "Not available yet". No model, no play.
+  { id: 'excalibur', name: 'Excalibur', price: 999999, ready: false, desc: 'you can\'t afford this hah', special: 'God mode',
+    reach: 2.0, width: 0.55, swing: [0.14, 0.46, 0.4], second: 'stab', stab: [0.2, 0.58, 0.52], quick: [0.16, 0.5, 0.5], equip: 0.45, inspect: 1.8,
+    placeholder: ['reach', 'width', 'swing', 'stab', 'quick', 'equip', 'inspect'] },
+];
+// The numbers every melee weapon shares. OWNER'S: `kills` (one strike kills). The rest are PLACEHOLDERS.
+export const MELEE_RULES = {
+  kills: true,        // a strike that lands kills, whatever the health of the one struck (the player the same as anyone)
+  damage: 100000,     // what that is in the game's sums: far more than any marine's health
+  height: 1.7,        // metres up or down between striker and struck at which a strike still lands (a deck above is out of reach)
+  hand: 1.25,         // metres above the striker's feet the strike travels at (what a raised shield is tested against)
+  drawLock: 0.3,      // seconds after the melee slot is chosen before an attack may cut the draw short (the Karambit's and the
+                      // Butterfly's long draws can be cut short after this; quick melee never plays a draw at all)
+  back: 0.6,          // after a quick melee, the gun is back in hand this share of HANDLING.swap later
+  hard: 1.3,          // metres in front of the striker tested for a wall or a fitting when nobody was struck (the clang)
+  move: 1.04,         // walking and running speed with the melee weapon in hand (x normal)
+};
+// Computer-controlled marines (all PLACEHOLDERS): they strike only at an enemy within reach, and only when their gun is
+// empty, being reloaded, or the enemy is within `touch` metres; then with this `chance` each time they think (about once a
+// second), and never sooner than `cool` seconds after their last strike.
+export const MELEE_AI = { chance: 0.7, cool: 1.8, touch: 1.2 };
+export const MELEE_DEFAULT = 'navyknife';
+export const MELEE_BY = Object.fromEntries(MELEE.map((m) => [m.id, m]));
+/** the melee weapons that can be carried (ready ones); all = true lists Excalibur too */
+export function meleeFor(all = false) { return MELEE.filter((m) => all || m.ready); }
+/**
+ * Does a strike with this weapon reach? All in the striker's frame: x = metres to his right, f = metres in front of him,
+ * dy = how much higher the other stands. Pure arithmetic, so Node can check it.
+ */
+export function meleeHits(id, x, f, dy = 0) {
+  const m = MELEE_BY[id] || MELEE_BY[MELEE_DEFAULT];
+  return f > 0 && Math.hypot(x, f) <= m.reach && Math.abs(x) <= m.width && Math.abs(dy) <= MELEE_RULES.height;
+}
+/**
+ * A strike against a marine with a RAISED shield: is it stopped? In the frame of the one struck (x to his right, f in front
+ * of him): where the striker stands, (ax, af), and how much higher (ady). The strike travels level, at hand height, from
+ * the striker toward the middle of the one struck, and the slab stops it exactly where it would stop a round
+ * (shieldRound above): from the front, behind the slab. From the side or from behind it lands.
+ */
+export function meleeBlocked(shieldId, crouch, aim, ax, af, ady = 0, height = 1.85, out = _mb) {
+  if (!SHIELD[shieldId]) return false;
+  const y = Math.min(height - 0.1, Math.max(0.3, ady + MELEE_RULES.hand));
+  return shieldRound(shieldId, crouch, aim, [ax, y, af], [-ax, 0, -af], height, out) === 'stop';   // (out.x, out.y: where on the slab)
+}
+const _mb = {};
 
 // ---- which stats the Gunsmith draws as bars: [key, label, value that fills the bar, lower is better] -------------------------------
 export const BARS = [

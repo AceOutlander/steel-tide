@@ -16,6 +16,9 @@ import { LIGHT } from '../../core/arsenal.js';
 import { buildSoldier, holdRifle, reloadPose, reachArm } from '../../units/v2/human.js';
 import { buildShield, shields, shieldDamage } from '../../units/v2/shields.js';
 import { buildGun, guns, reticleClock } from '../../units/v2/guns.js';
+import { melee } from '../../units/v2/melee.js';
+import { meleeView } from './meleeview.js';
+import { save } from '../../core/save.js';
 import { kit } from '../../units/v2/humankit.js';
 
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 0.02, 8);
@@ -90,6 +93,45 @@ function shieldView(u, dt) {
   shieldDamage(shieldG, SH);
   return true;
 }
+// ---- the melee weapon in first person ------------------------------------------------------------------------------------------
+// While the marine has his melee weapon in hand, or a quick strike is running (u.meleeOn), the gun is not drawn: the right
+// hand holds the weapon and plays its keyframe tracks (js/sim/v2/meleeanim.js, through js/sim/v2/meleeview.js). The clock
+// is the marine's own (u.melee.t, stepped with the battle); between its steps the view runs on by the drawn frame's time,
+// so a fast spin is smooth at any frame rate. The tracks' small camera sway goes onto the world camera, scaled by the
+// "Camera shake" setting (none at 0) and left out when the system asks for reduced motion.
+const mv = meleeView(), MX = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let knifeOn = false, mSeq = -1, mT = 0;
+function meleeDraw(u, M, dt, player, gfx) {
+  melee.need(); if (!melee.warm) melee.warm = guns.warm;
+  const kn = mv.set(arms, M.id); kn.visible = true; arms.userData.rig2.bones[2].rotation.y = 0.2;   // (the chest squared up, the right shoulder a little forward)
+  if (rifle) rifle.visible = false; flash.visible = false; flashLight.intensity = 0; for (const c of casings) c.visible = false;
+  // the view's own clock: the marine's, carried on between its steps
+  if (M.seq !== mSeq || dt <= 0 || Math.abs(mT - M.t) > 0.05 || !M.anim) { mSeq = M.seq; mT = M.t; } else mT = Math.min(M.len, mT + dt);
+  // steps, breathing, the look trailing, a landing: the same small motions the gun has
+  const d = (a, b, r) => a + (b - a) * (1 - Math.exp(-r * dt)), run = u.state === 'run', crouch = !!u.ctl.crouch, ground = !!u.grounded;
+  if (S.unit !== u) { S.unit = u; S.yaw = player.yaw; S.pitch = player.pitch; S.landN = u.landN || 0; }
+  S.t += dt; S.sprint = d(S.sprint, run ? 1 : 0, 10); S.crouch = d(S.crouch, crouch ? 1 : 0, 10); S.move = d(S.move, ground ? clamp(u.moving || 0, 0, 1) : 0, 9); S.air = d(S.air, ground ? 0 : 1, 10);
+  S.bob += dt * (run ? 10.4 : crouch ? 8.2 : 9.7) * clamp(u.moving || 0, 0, 1);
+  if ((u.landN || 0) !== S.landN) { S.landN = u.landN; S.landV -= clamp((u.landV || 0) * 0.25, 0.3, 2.6); }
+  if (dt > 0) {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { S.landV += (-190 * S.landY - 21 * S.landV) * h; S.landY += S.landV * h; }
+    S.lagX = clamp(S.lagX + wrapPi(player.yaw - S.yaw) * 0.4, -0.075, 0.075) * Math.exp(-9 * dt); S.lagY = clamp(S.lagY + (player.pitch - S.pitch) * 0.4, -0.06, 0.06) * Math.exp(-9 * dt);
+  }
+  S.yaw = player.yaw; S.pitch = player.pitch; S.vis = 0; S.ads = 0; S.shots = u.shots || 0;
+  const s = S.sprint, t = S.t, bx = lerp(0.006, 0.024, s) * S.move, by = lerp(0.005, 0.018, s) * S.move;
+  MX.x = Math.sin(t * 0.85) * 0.0016 + Math.sin(S.bob) * bx - S.lagX * 0.1 + 0.03 * s;
+  MX.y = Math.sin(t * 1.7) * 0.0022 - Math.abs(Math.cos(S.bob)) * by * 1.6 + by * 0.8 + S.landY - S.lagY * 0.08 - 0.045 * s - 0.012 * S.crouch + 0.02 * S.air; MX.z = 0.03 * s;
+  MX.rx = Math.sin(t * 1.7 + 0.8) * 0.004 - S.lagY + S.landY * 1.2 - 0.25 * s; MX.ry = Math.sin(t * 0.85 + 1) * 0.003 - S.lagX + Math.sin(S.bob) * bx * 2; MX.rz = Math.sin(S.bob) * bx * 2.2 + 0.2 * s;
+  arms.position.set(ARMS.x, ARMS.y + Math.min(0, MX.y) * 0.4, ARMS.z);
+  const P = mv.pose(M.anim, mT, M.len, MX);
+  // the Tactical shield stays on the left arm through a quick strike
+  const SH = u.shield, shk = SH && SH.k > 0 ? sm(SH.k) : 0;
+  if (shk > 0 && shieldG) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }
+  mv.blur(fast ? 0 : P.blur, scene);
+  const k = calm || dt <= 0 ? 0 : clamp((save.settings.shake ?? 0.5) * 2, 0, 1) * 0.01745, cr = P['cam.rot'];
+  if (k > 0 && (cr[0] || cr[1] || cr[2])) { const c = gfx.camera; c.rotateY(cr[1] * k); c.rotateX(cr[0] * k); c.rotateZ(cr[2] * k); c.updateMatrixWorld(); }
+  lights(gfx, 0);
+}
 // light like the world: sun and sky brought into the camera's frame
 function lights(gfx, a2) {
   const wc = gfx.camera; _q.copy(wc.quaternion).invert();
@@ -117,8 +159,12 @@ export const fpview = {
     // another gun in hand (1 / 2, the wheel, WEAPON), or a new part on it: the gun in view goes down, is changed, and comes up
     const change = !!u && (u.w !== gunOf || u.ret !== retOf || guns.version !== verOf);
     const ok = !!u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && !change && !(shk > 0 && !SH.cfg.fire);   // (the Heavy leaves no hand for a gun: it goes down)
-    if (ok || (u && S.vis > 0) || change) build(u, gfx.qName === 'fast');
-    if (!arms) { show = false; return; }
+    // the melee weapon in hand, or a quick strike: the hands are the blade's (meleeDraw above) and the gun is out of the picture
+    const ML = u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && u.meleeOn && !(shk > 0 && !SH.cfg.fire) ? u.melee : null;
+    if (ok || (u && S.vis > 0) || change || ML) build(u, gfx.qName === 'fast');
+    if (!arms) { show = false; knifeOn = false; return; }
+    if (ML) { if (change && u) { buildGunFor(u); } knifeOn = true; show = false; meleeDraw(u, ML, dt, player, gfx); return; }
+    if (knifeOn) { knifeOn = false; if (mv.knife) mv.knife.visible = false; mv.blur(0, scene); if (rifle) rifle.visible = true; S.vis = 0; arms.userData.rig2.bones[2].rotation.y = -0.45; }
     if (change && (S.vis <= 0.02 || !rifle || S.unit !== u)) { buildGunFor(u); S.vis = 0; S.shots = u.shots || 0; }
     S.vis = ok ? Math.min(1, S.vis + dt / 0.17) : Math.max(0, S.vis - dt / 0.13);
     show = S.vis > 0.002 && !!rifle;
@@ -186,8 +232,8 @@ export const fpview = {
     lights(gfx, a2);
   },
   render(gfx) {
-    if (!arms || !(show || shieldOn)) return;
-    arms.visible = show;   // (behind the Heavy only the shield is drawn)
+    if (!arms || !(show || shieldOn || knifeOn)) return;
+    arms.visible = show || knifeOn;   // (behind the Heavy only the shield is drawn)
     const r = gfx.renderer, ac = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(scene, cam); r.autoClear = ac;
   },
 };

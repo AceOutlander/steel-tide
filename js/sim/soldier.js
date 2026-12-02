@@ -5,12 +5,13 @@ import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
-import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound } from '../core/arsenal.js';
+import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
+import { animOf } from './v2/meleeanim.js';
 import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
-import { setFigureGun, figureLamp, setFigureShield } from '../units/v2/human.js';
+import { setFigureGun, figureLamp, setFigureShield, setFigureMelee } from '../units/v2/human.js';
 import { surfaceBelow, deckUnder, blocked, blockedWorld, slide } from './surface.js';
 
 const _a = new V3(), _b = new V3(), _l = new V3(), _q = new THREE.Quaternion(), YA = new V3(0, 1, 0);
@@ -37,9 +38,11 @@ export class Soldier extends Unit {
     // the guns: a main gun and a sidearm (computer-controlled marines: their nation's default rifle and pistol with a mix of attachments)
     this.guns = null; this.slot = 0; this.w = null; this.ret = 'red'; this.swapT = 0; this.ads = 0; this.spreadNow = 0; this.noiseT = -99; this.noiseR = 0; this.flashT = -99; this.flashR = 0; this.dazzT = -99; this._dz = 0; this._lamp = false; this._held = false;
     this.shield = null; this.kx = 0; this.kz = 0;   // the shield carried (see setShield), and the shove an explosion has given (m/s, dying away)
+    this.melee = null;   // the melee weapon carried (see setMelee)
     const lo0 = loadout.crew(nation); this.setLoadout(lo0, true);
     this.lod0 = buildSoldier(nation, { role: 'marine', gun: this.w }); this.lod1 = new THREE.Group(); this.root.add(this.lod0);
     if (lo0.shield) this.setShield(lo0.shield);
+    this.setMelee(lo0.melee);
     this.model = { dims: { length: 0.6, beam: 0.6, height: 1.8, draft: 0 }, turrets: [], spinners: [], decks: [], blocks: [], posts: [], smoke: [] }; this.dims = this.model.dims;
     this.radius = 1.3; this.lodDist = 700; this.box = { x: 0.4, y0: 0, y1: 1.85, z: 0.4 };
     this.ctl = { mx: 0, mz: 0, run: false, crouch: false, jump: false, fire: false }; this.look = 0; this.lookPitch = 0;
@@ -53,14 +56,16 @@ export class Soldier extends Unit {
   // lo: { main: { id, fit }, side: { id, fit }, ret, shield } (js/core/loadout.js carry / crew). Fresh guns, full magazines.
   setLoadout(lo, quiet = false) {
     this.guns = [carried(lo.main), carried(lo.side)]; this.ret = lo.ret || 'red'; this.slot = 0; this.w = this.guns[0]; this.swapT = 0;
-    if (!quiet && this.lod0) { setFigureGun(this.lod0, this.w); if (lo.shield !== undefined) this.setShield(lo.shield); }   // (a loadout that does not speak of a shield leaves the one carried)
+    if (this.melee) { this.melee.held = false; this.melee.quick = false; this.melee.anim = ''; this.melee.hitAt = -1; }
+    if (!quiet && this.lod0) { setFigureGun(this.lod0, this.w); if (lo.shield !== undefined) this.setShield(lo.shield); if (lo.melee !== undefined) this.setMelee(lo.melee); }   // (a loadout that does not speak of a shield or a melee weapon leaves the one carried)
   }
-  // the weapon in hand, as the rest of the game reads it: 'main' | 'side', its magazine and its reload
-  get selKey() { return this.slot ? 'side' : 'main'; }
-  set selKey(k) { if (this.guns) this.switchTo(k === 'side' ? 1 : 0); }
+  // the weapon in hand, as the rest of the game reads it: 'main' | 'side' | 'melee'; the magazine and the reload are the
+  // gun's (with the melee weapon in hand, `w` stays the gun that was put away: it is the one that comes back)
+  get selKey() { return this.slot === 2 ? 'melee' : this.slot ? 'side' : 'main'; }
+  set selKey(k) { if (this.guns) this.switchTo(k === 'melee' ? 2 : k === 'side' ? 1 : 0); }
   get mag() { return this.w.mag; } set mag(v) { this.w.mag = v; }
   get reloadT() { return this.w.reloadT; } set reloadT(v) { this.w.reloadT = v; }
-  get lightOn() { return this.w.lightOn && this.w.st.light && this.alive && !this.aboard && !this.gun && !this.swim; }
+  get lightOn() { return this.w.lightOn && this.w.st.light && this.alive && !this.aboard && !this.gun && !this.swim && !this.meleeOn; }
   // how much further computer-controlled marines spot this one (a laser's beam, a flashlight that is on)
   get seenK() { return this.w.st.seen * (this.lightOn ? LIGHT.seen : 1); }
   // ---- the shield (js/core/arsenal.js SHIELDS holds every number) ----
@@ -78,7 +83,9 @@ export class Soldier extends Unit {
   toggleShield(on) {
     const S = this.shield; if (!S || !this.alive || this.aboard || this.gun || this.swim) return false;
     S.want = on === undefined ? !S.want : !!on;
-    if (S.want && S.cfg.pistolOnly && this.slot === 0) { S.back = 0; this.switchTo(1, true); }   // the Tactical: the pistol comes out with it
+    if (S.want && S.cfg.pistolOnly && this.slot !== 1) { S.back = this.slot; this.switchTo(1, true); }   // the Tactical: the pistol comes out with it (and the gun or the blade that was in hand comes back after)
+    else if (S.want && this.slot === 2) this.meleeClear();                                                 // the Heavy takes both hands: a blade in hand is put away
+    if (S.want && this.melee && this.melee.quick && !S.cfg.fire) this.meleeClear();
     return true;
   }
   // every frame: how far it is up, what it forbids, where the slab stands
@@ -87,7 +94,7 @@ export class Soldier extends Unit {
     if (this.swim) S.want = false;
     S.k = clamp(S.k + (S.want ? dt / cfg.up : -dt / cfg.down), 0, 1); S.up = S.k >= 1; S.busy = S.k > 0 && S.k < 1;
     if (S.k > 0) { c.run = false; if (!cfg.jump) c.jump = false; if (!cfg.canCrouch) c.crouch = false; }
-    if (S.k <= 0 && was > 0 && S.back === 0) { S.back = -1; this.switchTo(0); }   // put away: the main gun comes back to hand
+    if (S.k <= 0 && was > 0 && (S.back === 0 || S.back === 2)) { const b = S.back; S.back = -1; this.switchTo(b); }   // put away: the main gun (or the blade) comes back to hand
     const want = S.up && cfg.aim && this.ads > 0.5 ? 1 : 0;
     S.aim = !cfg.aim || !S.up ? 0 : this.isPlayer ? clamp(this.ads, 0, 1) : clamp(S.aim + (want ? 1 : -1) * dt / cfg.aimTime, 0, 1);
     shieldRect(cfg.id, !!c.crouch, S.aim, S.rect);
@@ -116,16 +123,111 @@ export class Soldier extends Unit {
     _l.set(this.pos.x - from.x, 0, this.pos.z - from.z); const n = _l.length() || 1, v = S.cfg.knock * clamp(k, 0, 1);
     this.kx += (_l.x / n) * v; this.kz += (_l.z / n) * v; S.hitT = world.t;
   }
+  // ---- the melee weapon (js/core/arsenal.js MELEE and MELEE_RULES hold every number) ----
+  // u.melee: { id, cfg, held (it is the weapon in hand: slot 2), quick (a quick strike from a gun is running), anim ('' =
+  //   held still, or 'equip' | 'inspect' | 'swing1' | 'swing2' | 'second' | 'quick'), t (seconds into it), len (how long it
+  //   runs), hitAt (when its strike lands; -1 = it has none), hit (it has landed), next (when another attack may start),
+  //   n (strikes landed or swung so far), seq (bumped whenever an animation starts: the views start it too), last (what
+  //   the last strike met: 'kill' | 'shield' | 'hard' | 'miss'), swing (which way the last swing went), cue (sounds played) }
+  // Every strike that reaches an enemy marine kills (MELEE_RULES.kills), the player as surely as anyone. A raised shield
+  // stops a strike that comes from its front (meleeBlocked: the same slab test as for a round); from the side or from
+  // behind the strike lands. A marine behind a raised or moving Heavy shield cannot strike at all; the Tactical's carrier can
+  // quick-strike, and asking for the melee slot puts the Tactical away first.
+  setMelee(id) {
+    const cfg = MELEE_BY[id] && MELEE_BY[id].ready ? MELEE_BY[id] : MELEE_BY[MELEE_DEFAULT], was = !!this.melee && this.melee.held;
+    this.melee = { id: cfg.id, cfg, held: false, quick: false, anim: '', t: 0, len: 0, hitAt: -1, hit: false, next: 0, n: 0, seq: (this.melee ? this.melee.seq : 0) + 1, last: '', swing: 0, cue: 0,
+      def: { key: 'melee', melee: cfg.id, name: cfg.name, cls: 'Melee', type: 'melee', dmg: MELEE_RULES.damage } };
+    if (was) { this.slot = 0; this.w = this.guns[0]; }
+    if (this.lod0) { setFigureMelee(this.lod0, { id: cfg.id }); if (was) setFigureGun(this.lod0, this.w); }
+  }
+  get meleeOn() { const M = this.melee; return !!M && (M.held || M.quick); }
+  meleePlay(anim, len, hitAt = -1, next = 0) { const M = this.melee; M.anim = anim; M.t = 0; M.len = len; M.hitAt = hitAt; M.hit = false; M.next = next; M.cue = 0; M.seq++; }
+  // may he use it now? (not swimming, aboard or on a gun mount; never behind a raised or moving Heavy shield)
+  meleeCan() { const S = this.shield; return !!this.melee && this.alive && !this.aboard && !this.gun && !this.swim && !(S && S.k > 0 && !S.cfg.fire); }
+  // put it away at once and take the gun back (swimming, boarding, the Heavy shield going up)
+  meleeClear() {
+    const M = this.melee; if (!M) return; M.anim = ''; M.t = 0; M.hitAt = -1; M.quick = false;
+    if (M.held) { M.held = false; this.slot = 0; this.w = this.guns[0]; this.swapT = HANDLING.swap; if (this.lod0) setFigureGun(this.lod0, this.w); }
+  }
+  // an attack with the melee weapon in hand: 'swing' (the primary: alternating left and right) or 'second' (a stab; a chop
+  // for the two heavy blades). It cuts an inspect short at once, and a draw once MELEE_RULES.drawLock has passed.
+  strike(kind = 'swing') {
+    const M = this.melee; if (!this.meleeCan() || !M.held) return false;
+    if (M.anim === 'equip') { if (M.t < Math.min(MELEE_RULES.drawLock, M.len)) return false; } else if (M.anim && M.anim !== 'inspect' && M.t < M.next) return false;
+    const c = M.cfg, T = kind === 'second' ? c.stab : c.swing;
+    if (kind === 'second') this.meleePlay('second', T[1], T[0], T[2]); else { M.swing ^= 1; this.meleePlay(M.swing ? 'swing1' : 'swing2', T[1], T[0], T[2]); }
+    return true;
+  }
+  // Q / MELEE: from a gun, one fast strike with the melee weapon carried and straight back to the gun (never the draw).
+  // With the melee weapon already in hand it is simply a swing.
+  quickMelee() {
+    const M = this.melee; if (!this.meleeCan()) return false;
+    if (M.held) return this.strike('swing');
+    if (M.quick) return false;
+    const T = M.cfg.quick; M.quick = true; this.w.reloadT = 0; this.meleePlay('quick', T[1], T[0], T[2]); return true;
+  }
+  // X / INSPECT: a look at the weapon in hand. Attacking, switching or sprinting ends it at once.
+  inspect() {
+    const M = this.melee; if (!this.meleeCan() || !M.held || (M.anim && M.anim !== 'inspect') || (this.ctl.run && this.moving > 0.1)) return false;
+    this.meleePlay('inspect', M.cfg.inspect); return true;
+  }
+  // every step: the animation's clock, its sounds, the strike landing at its moment, the end
+  meleeStep(dt) {
+    const M = this.melee;
+    if (this.aboard || this.gun || this.swim) { if (M.held || M.quick || M.anim) this.meleeClear(); return; }
+    if (!M.anim) return;
+    if (M.anim === 'inspect' && this.ctl.run && this.moving > 0.1) { M.anim = ''; M.t = 0; return; }
+    M.t += dt;
+    // the animation's own sounds (js/sim/v2/meleeanim.js `sounds`: [seconds, name, pitch, volume]), heard from where he stands
+    const A = animOf(M.id, M.anim), cues = A && A.sounds;
+    if (cues) { const k = A.len / M.len; while (M.cue < cues.length && M.t * k >= cues[M.cue][0]) { const q = cues[M.cue++]; audio.play(q[1], { pos: this.pos, pitch: q[2] || 1, vol: q[3] ?? 1 }); } }
+    if (M.hitAt >= 0 && !M.hit && M.t >= M.hitAt) { M.hit = true; M.n++; this.meleeLand(); }
+    if (M.t >= M.len) { const q = M.anim === 'quick'; M.anim = ''; M.t = 0; M.hitAt = -1; if (q) { M.quick = false; this.swapT = HANDLING.swap * MELEE_RULES.back; } }
+  }
+  // the strike lands: the nearest enemy marine within the weapon's reach and width dies, unless his raised shield is in the way
+  meleeLand() {
+    const M = this.melee, s = Math.sin(this.look), c = Math.cos(this.look); let best = null, bd = 1e9;
+    for (const e of world.units) {
+      if (e.kind !== 'soldier' || e === this || !e.alive || e.nation === this.nation || e.aboard) continue;
+      const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, f = -s * dx - c * dz, x = c * dx - s * dz;
+      if (!meleeHits(M.id, x, f, e.pos.y - this.pos.y)) continue;
+      const d = Math.hypot(x, f); if (d < bd) { bd = d; best = e; }
+    }
+    if (!(world.t - this.noiseT < AWARE.heard && this.noiseR > 12)) { this.noiseT = world.t; this.noiseR = 12; }   // a scuffle is heard close by (a shot just fired still carries further)
+    if (best) {
+      const e = best, es = Math.sin(e.look), ec = Math.cos(e.look), rx = this.pos.x - e.pos.x, rz = this.pos.z - e.pos.z;
+      _a.copy(e.pos); _a.y += Math.min(e.box.y1 - 0.2, MELEE_RULES.hand);
+      if (e.shield && e.shield.up && meleeBlocked(e.shield.id, !!e.ctl.crouch, e.shield.aim, ec * rx - es * rz, -es * rx - ec * rz, this.pos.y - e.pos.y, e.box.y1, _so)) {
+        e.shieldStruck(_so.x, _so.y); _a.addScaledVector(_b.set(-es, 0, -ec), e.shield.cfg.fwd); fx.spark(_a, _b); audio.play('meleeHard', { pos: _a }); M.last = 'shield'; return;
+      }
+      audio.play('meleeBody', { pos: _a }); M.last = 'kill';
+      e.damage(MELEE_RULES.damage, this, _a, M.def); if (e.alive && e.hp > 0 && !(e.invuln > world.t)) e.kill(this);   // one strike kills, whatever the difficulty does to the sum
+      return;
+    }
+    // nobody there: steel on steel if a wall, a fitting or a rock is right in front
+    _a.set(this.pos.x - s * MELEE_RULES.hard, this.pos.y + MELEE_RULES.hand, this.pos.z - c * MELEE_RULES.hard);
+    let hard = false;
+    if (this.on && this.on.alive !== undefined) { this.on.toLocal(_a, _l); hard = blocked(this.on, _l.x, _l.y - 0.2, _l.z, 0.1); } else if (!this.on) hard = blockedWorld(_a.x, _a.y - 0.2, _a.z, 0.1);
+    if (hard) { fx.spark(_a, _b.set(s, 0.3, c)); audio.play('meleeHard', { pos: _a, vol: 0.8 }); M.last = 'hard'; } else M.last = 'miss';
+  }
   switchTo(i, forShield = false) {
+    const S = this.shield, M = this.melee;
+    if (i === 2) {   // the melee slot: the gun is put away and the weapon drawn (its own draw animation; the Karambit's and the Butterfly Knife's are long)
+      if (!M || this.slot === 2 || !this.meleeCan()) return false;
+      if (S && S.k > 0) { if (S.want) { S.want = false; S.back = 2; } return false; }   // behind the Tactical: it is put away first, then the weapon comes out
+      this.w.reloadT = 0; M.quick = false; M.held = true; this.slot = 2; this.swapT = 0; this._held = true; this._lamp = false; this.meleePlay('equip', M.cfg.equip);
+      setFigureGun(this.lod0, this.guns[0]);   // (the long gun hangs on its sling while the blade is out)
+      return true;
+    }
     if (i === this.slot || !this.guns[i]) return false;
     // behind a shield: the Heavy leaves no hand for a gun; the Tactical takes the pistol only, so asking for the main gun puts it away
-    const S = this.shield;
     if (S && S.k > 0 && !forShield) { if (!S.cfg.fire) return false; if (S.cfg.pistolOnly && i === 0 && S.want) { S.want = false; S.back = 0; return false; } if (S.cfg.pistolOnly && i === 0) return false; }
     this.w.reloadT = 0; // a magazine change that was not finished starts again
+    if (M) { M.held = false; M.quick = false; M.anim = ''; M.t = 0; M.hitAt = -1; }
     this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.w); this._lamp = false;
     return true;
   }
-  toggleLight() { if (!this.w.st.light) return false; this.w.lightOn = !this.w.lightOn; return true; }
+  toggleLight() { if (!this.w.st.light || this.meleeOn) return false; this.w.lightOn = !this.w.lightOn; return true; }
   // a flashlight shining into the face of a computer-controlled marine at short range: they shoot worse for a moment
   dazzle() {
     this.eye(_a); this.aimDir(_b);
@@ -144,6 +246,7 @@ export class Soldier extends Unit {
     const o = { role: 'marine', helmet: outfit.helmet, uniform: outfit.uniform, acc: outfit.acc }, key = JSON.stringify(o); if (key === this._outfit) return; this._outfit = key; this.outfit = outfit;
     const old = this.lod0; this.lod0 = buildSoldier(this.nation, { ...o, gun: this.w }); this._lamp = false; this.root.remove(old); this.root.add(this.lod0);
     if (this.shield) setFigureShield(this.lod0, { id: this.shield.id, nation: this.nation });
+    if (this.melee) setFigureMelee(this.lod0, { id: this.melee.id });
   }
   updateLod(cam) { this.camDist = this.pos.distanceTo(cam); this.root.visible = !this.aboard && this.camDist < this.lodDist * 1.5 && !this.hideBody; }
   eye(out) { return out.set(this.pos.x, this.pos.y + (this.swim ? 0.25 : this.ctl.crouch ? 1.15 : 1.68), this.pos.z); }
@@ -176,7 +279,8 @@ export class Soldier extends Unit {
     if (!this.alive) {
       this.deadT = (this.deadT || 0) + dt;
       if (this.shield) { this.shield.want = false; this.shield.k = 0; this.shield.up = false; }
-      if (V2) { const e = this._ex; e.dead = this.deadT; e.dist = this.camDist || 0; e.fire = 9; e.reload = -1; e.land = 0; e.shield = this.shield; animateSoldier(this.lod0, 'dead', this.t, 0, 0, e); this.groundShadow(); } // falls and stays down
+      if (this.melee) { this.melee.anim = ''; this.melee.quick = false; this.melee.hitAt = -1; }
+      if (V2) { const e = this._ex; e.melee = this.melee; e.dead = this.deadT; e.dist = this.camDist || 0; e.fire = 9; e.reload = -1; e.land = 0; e.shield = this.shield; animateSoldier(this.lod0, 'dead', this.t, 0, 0, e); this.groundShadow(); } // falls and stays down
       else this.lod0.rotation.x = Math.max(-1.5, this.lod0.rotation.x - dt * 4);
       if (this.on && this.on.alive !== undefined) this.on.toWorld(this.local, this.pos); if (this.deadT > (V2 ? 14 : 6)) world.remove(this); this.sync(); return;
     }
@@ -189,6 +293,7 @@ export class Soldier extends Unit {
     const lit = this.lightOn; if (lit !== this._lamp) { this._lamp = lit; figureLamp(this.lod0, lit); }
     if (lit && (this._dz -= dt) <= 0) { this._dz = 0.2; this.dazzle(); }
     if (this.shield && (this.aboard || this.gun)) { this.shield.want = false; this.shield.k = 0; this.shield.up = false; this.shield.busy = false; }
+    if (this.melee) this.meleeStep(dt);
     if (this.aboard) { const h = this.aboard; if (!h.alive) { this.aboard = null; this.kill(h.lastHitBy || null); return; } this.pos.copy(h.pos); this.vel.copy(h.vel); this.quat.copy(h.quat); return; }
     const c = this.ctl;
     if (this.gun) {
@@ -201,7 +306,7 @@ export class Soldier extends Unit {
     }
     const S = this.shield; if (S) this.shieldStep(dt, c);
     // movement in the horizontal plane, relative to where the soldier is looking
-    const sp = (this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6) * (this.swim ? 1 : w.st.move * (S && S.k > 0 ? S.cfg.walk * (S.aim > 0.5 ? S.cfg.aimWalk : 1) : this.ads > 0.5 && !c.run ? HANDLING.adsMove : 1));
+    const sp = (this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6) * (this.swim ? 1 : (this.slot === 2 ? MELEE_RULES.move : w.st.move) * (S && S.k > 0 ? S.cfg.walk * (S.aim > 0.5 ? S.cfg.aimWalk : 1) : this.ads > 0.5 && !c.run ? HANDLING.adsMove : 1));
     const len = Math.hypot(c.mx, c.mz) || 1, mx = (c.mx / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0), mz = (c.mz / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0);
     const s = Math.sin(this.look), co = Math.cos(this.look);
     let wx = (-s * mz + co * mx) * sp, wz = (-co * mz - s * mx) * sp; // mz forward, mx right
@@ -259,7 +364,7 @@ export class Soldier extends Unit {
       if (this.airT > 0.09 && !this.swim) this.state = 'air';
       if ((this.camDist || 0) < 500) {
         const e = this._ex; e.fire = this.t - this.shotT; e.reload = w.reloadT > 0 ? 1 - w.reloadT / w.st.reload : -1; e.vy = this.vy; e.land = this.land; e.dist = this.camDist || 0;
-        e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1); e.shield = S;
+        e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1); e.shield = S; e.melee = this.melee;
         animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch, e); this.groundShadow();
       }
     } else if ((this.camDist || 0) < 500) animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch);
@@ -285,7 +390,7 @@ export class Soldier extends Unit {
   }
   shoot() {
     const w = this.w, st = w.st;
-    if (this.cd > 0 || w.reloadT > 0 || this.swapT > 0) return false;
+    if (this.cd > 0 || w.reloadT > 0 || this.swapT > 0 || this.meleeOn) return false;   // (a blade in hand, or a quick strike on its way: no round is fired)
     if (V2 && this.sprintT > 0) return false;
     const S = this.shield; if (S && S.k > 0 && (!S.cfg.fire || !S.up || (S.cfg.pistolOnly && this.slot !== 1))) return false;   // the Heavy: never; the Tactical: the pistol, once it is up
     if (!st.auto && this.isPlayer) { if (this._held) return false; this._held = true; }   // one round a press
@@ -300,6 +405,6 @@ export class Soldier extends Unit {
     if (st.reveal > 0) { this.flashT = world.t + AWARE.radarFlash; this.flashR = AWARE.flashRange * st.reveal; }
     return true;
   }
-  reload() { const w = this.w; if (w.reloadT <= 0 && w.mag < w.st.mag) { w.reloadT = w.st.reload; return true; } return false; }
+  reload() { const w = this.w; if (this.meleeOn) return false; if (w.reloadT <= 0 && w.mag < w.st.mag) { w.reloadT = w.st.reload; return true; } return false; }
   onKilled() { if (this.gun) { this.gun.manned = null; this.gun = null; } if (this.aboard) { world.remove(this); return; } /* body stays a few seconds, see update */ }
 }

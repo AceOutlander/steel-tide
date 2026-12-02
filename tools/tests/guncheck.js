@@ -130,7 +130,7 @@ export async function run() {
     input.act('reload', true); adv(0.05); input.act('reload', false); const rT = u.reloadT; adv(st1.reload + 0.2);
     ok('each gun reloads its own magazine in its own time', Math.abs(rT - st1.reload) < 0.2 && u.guns[1].mag === st1.mag && u.guns[0].mag === m0, `${r2(rT)} s; main still ${m0}`);
     input.wheel = 1; adv(0.1); const w1 = u.selKey; adv(0.5); input.wheel = -1; adv(0.1); const w2 = u.selKey; adv(0.5); input.act('weapon1', true); adv(0.05); input.act('weapon1', false); adv(0.5);
-    ok('the wheel and 1 change gun too', w1 === 'main' && w2 === 'side' && u.selKey === 'main', `${w1}, ${w2}, ${u.selKey}`);
+    ok('the wheel and 1 change gun too (the wheel goes on from the sidearm to the melee weapon, and back)', w1 === 'melee' && w2 === 'side' && u.selKey === 'main', `${w1}, ${w2}, ${u.selKey}`);
     u.reload(); adv(0.3); u.selKey = 'side'; adv(0.5); u.selKey = 'main'; adv(0.5);
     ok('changing gun breaks off a reload', u.guns[0].reloadT === 0 && u.guns[0].mag === m0);
     u.reload(); adv(st0.reload + 0.2); ok('the main gun reloads', u.guns[0].mag === st0.mag);
@@ -244,8 +244,8 @@ export async function armory() {
     click('[data-atab="loadout"]');
     const slots = qa('[data-aslot]').map((b) => b.dataset.aslot);
     ok('the Loadout has six slots: primary, pistol, melee, shield, night vision, parachute', slots.join() === 'main,side,melee,shield,nvg,chute', slots.join());
-    const grey = ['melee', 'nvg', 'chute'].map((k) => q(`[data-aslot="${k}"]`)).filter((b) => b && b.classList.contains('na') && /Not available yet/.test(b.textContent));
-    ok('slots that are not built are greyed and say "Not available yet"', grey.length === 3, grey.length);
+    const grey = ['nvg', 'chute'].map((k) => q(`[data-aslot="${k}"]`)).filter((b) => b && b.classList.contains('na') && /Not available yet/.test(b.textContent));
+    ok('slots that are not built are greyed and say "Not available yet" (the melee slot is built now)', grey.length === 2 && !q('[data-aslot="melee"]').classList.contains('na'), grey.length);
     ok('nothing in the Loadout says "Coming soon"', !/coming soon/i.test(q('.unitlist').textContent + q('#hinfo').textContent));
     for (const [slot, page] of [['main', 'Main gun'], ['side', 'Sidearm']]) {
       click('[data-atab="loadout"]'); click(`[data-aslot="${slot}"]`);

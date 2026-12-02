@@ -25,8 +25,11 @@ import { touch } from './touch.js';
 import { gunsmith, gs } from './gunsmith.js';
 import { loadout } from '../core/loadout.js';
 import { buildGun, guns } from '../units/v2/guns.js';
-import { GUN, ATT, SHIELD, shieldsFor, gunStats, noneName, CLASS_NAMES, SLOT_NAMES } from '../core/arsenal.js';
+import { GUN, ATT, SHIELD, shieldsFor, gunStats, noneName, CLASS_NAMES, SLOT_NAMES, MELEE_BY, meleeFor } from '../core/arsenal.js';
 import { buildShield, shields } from '../units/v2/shields.js';
+import { melee } from '../units/v2/melee.js';
+import { meleeView } from '../sim/v2/meleeview.js';
+import { animOf } from '../sim/v2/meleeanim.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -129,7 +132,7 @@ const SCREENS = {
       <div><h3>Submarines</h3><p><b>R / F</b> (or Space / Ctrl) rise and dive · <b>P</b> periscope (works at periscope depth, about 13 m) · <b>Q</b> active sonar ping: shows contacts but gives your position away.</p><p>Attack sub: <b>Left click</b> fires a torpedo along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or press <b>E</b>.</p>
         <h3>Planes</h3><p>On the catapult hold <b>Shift</b> to full throttle to launch. <b>W</b> nose down · <b>S</b> nose up · <b>A / D</b> bank and turn (let go and the wings level) · <b>Q / E</b> rudder for small corrections · <b>Shift / Ctrl</b> throttle, and on the fighter keep holding Shift past 100% for afterburner. The <b>mouse</b> only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going. <b>G</b> gear · <b>X</b> flares and chaff.</p><p>Hard turns bleed speed. Below stall speed the nose drops. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>C</b> cloak (time limited). The yellow ring shows where bombs will fall.</p></div>
       <div><h3>Helicopters</h3><p><b>W / S</b> collective (up and down) · <b>mouse</b> tilts (pitch and roll) · <b>A / D</b> turn · <b>Space</b> levels out · <b>X</b> flares.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p>
-        <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>You carry a main gun and a sidearm: <b>1 / 2</b> or the <b>wheel</b> changes between them. Hold the <b>right button</b> to aim through the sight (steadier than firing from the hip). <b>F</b> switches a fitted flashlight on and off. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p><b>Shields</b> are bought and chosen in the Armory (Loadout, the shield slot). <b>G</b> raises the one you carry and puts it away; it rides on your back meanwhile. The <b>Heavy Ballistic Shield</b> covers you from head to toe from the front, but behind it you cannot fire, sprint, jump or crouch, and it takes 3.5 s to raise and 3.5 s to put away. The <b>Tactical Shield</b> covers you from the waist up (crouch to get nearly all of you behind it) and you fight on with the pistol: from the hip beside its edge, or hold the <b>right button</b> to aim over its top corner, which opens your head to fire. A shield stops bullets from the front only: explosions still hurt and knock you back, and your sides and back are open. Computer-controlled marines carry shields too, so go round them.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
+        <h3>Marine</h3><p><b>WASD</b> move · <b>Shift</b> run · <b>C</b> crouch · <b>Space</b> jump · <b>R</b> reload.</p><p>You carry a main gun, a sidearm and a melee weapon: <b>1 / 2 / 3</b> or the <b>wheel</b> changes between them. Hold the <b>right button</b> to aim through the sight (steadier than firing from the hip). <b>F</b> switches a fitted flashlight on and off. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p><b>Melee:</b> every marine carries a knife, and every strike that lands kills. <b>Q</b> is a quick strike from either gun, straight back to the gun after. <b>3</b> (or the wheel) takes the melee weapon in hand: the <b>left button</b> swings, the <b>right button</b> stabs (the Machete and the Tactical Hatchet chop), and <b>X</b> inspects it. You have to be at arm's length, and a raised shield stops a strike from the front: go round it. Other melee weapons are bought and chosen in the Armory (Loadout, the melee slot), where you can watch each one in your hands before buying.</p><p><b>Shields</b> are bought and chosen in the Armory (Loadout, the shield slot). <b>G</b> raises the one you carry and puts it away; it rides on your back meanwhile. The <b>Heavy Ballistic Shield</b> covers you from head to toe from the front, but behind it you cannot fire, sprint, jump or crouch, and it takes 3.5 s to raise and 3.5 s to put away. The <b>Tactical Shield</b> covers you from the waist up (crouch to get nearly all of you behind it) and you fight on with the pistol: from the hip beside its edge, or hold the <b>right button</b> to aim over its top corner, which opens your head to fire. A shield stops bullets from the front only: explosions still hurt and knock you back, and your sides and back are open. Computer-controlled marines carry shields too, so go round them.</p><p>Walk up to a machine gun and press <b>E</b> to man it. Board a landed helicopter with <b>E</b>; as a passenger press <b>T</b> to take the controls. Overboard you swim slowly: reach a ship and press <b>E</b> to climb back.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock, where <b>E</b> boards the sub.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: drop flares (<b>X</b>), turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier (gear down, onto the strip from astern); the deck crew rearm, refuel and repair in 20 to 40 s, then taxi to the catapult. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> the four tubes reload from 12 torpedoes carried aboard; when those are gone, dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p></div>
     </div><div class="actions"><button class="btn" data-go="pay">Pay: how Credits are earned</button><button class="btn primary" data-back>Back</button></div></div></div>`),
@@ -258,7 +261,7 @@ const howtoTouch = () => `<div class="screen center"><div class="panel"><h2>How 
       <div><h3>Submarines</h3><p>Steer like a ship. Hold <b>DIVE</b> or <b>SURFACE</b> to change depth · <b>SCOPE</b> raises the periscope (works at periscope depth, about 13 m) · <b>PING</b> is the active sonar: it shows contacts but gives your position away.</p><p>Attack sub: <b>TORPEDO</b> fires along your heading; aim at a ship to give it a target. To dock, come up astern of the ship on its heading: on the surface for the battlecruiser, about 9 m down for the Super Destroyer. It docks by itself when lined up, or tap <b>DOCK</b>.</p>
         <h3>Planes</h3><p>On the catapult push the <b>throttle slider</b> (right edge) to the top to launch. The joystick flies the plane: <b>up</b> nose down · <b>down</b> nose up · <b>left / right</b> bank and turn (let go and the wings level). On the fighter, leave the slider in the <b>AB</b> zone at the top for afterburner. Dragging on the right only looks around. Guns and missiles point where the nose points (the cross marker); the small winged circle shows where the plane is actually going.</p><p><b>GEAR</b> · <b>FLARES</b> · <b>LOCK</b> takes the next guided missile: hold the target near the nose until it says LOCKED, then FIRE. Hard turns bleed speed. To land: gear down, slow to about 130 kn over the stern, and touch down on the deck.</p><p><b>Bomber:</b> <b>CLOAK</b> (time limited). The yellow ring shows where bombs will fall.</p>
         <h3>Helicopters</h3><p>The <b>collective slider</b> (right edge): above the middle climbs, below descends, the middle holds your height. The joystick tilts the helicopter and it levels out when you let go. Drag on the right to turn the nose. <b>FLARES</b> · <b>WEAPON</b>.</p><p>Land gently on helipads, decks and islands. The transport carries marines; the gunship has a chin gun and guided missiles (hold the target near the centre to lock).</p></div>
-      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>You carry a main gun and a sidearm: <b>WEAPON</b> changes between them. <b>AIM</b> brings the sight up (steadier than firing from the hip). <b>LIGHT</b> shows when a flashlight is fitted. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p><b>Shields</b> are bought and chosen in the Armory (Loadout, the shield slot). The <b>SHIELD</b> button shows when you carry one: tap it to raise the shield, tap again to put it away. The <b>Heavy Ballistic Shield</b> covers you from head to toe from the front, but behind it you cannot fire, sprint, jump or crouch, and it takes 3.5 s to raise and 3.5 s to put away. The <b>Tactical Shield</b> covers you from the waist up (<b>CROUCH</b> to get nearly all of you behind it) and you fight on with the pistol: from the hip beside its edge, or tap <b>AIM</b> to aim over its top corner, which opens your head to fire. A shield stops bullets from the front only: explosions still hurt and knock you back, and your sides and back are open. Computer-controlled marines carry shields too, so go round them.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
+      <div><h3>Marine</h3><p>Joystick to move · drag to look · <b>SPRINT</b> and <b>CROUCH</b> stay on until tapped again · <b>JUMP</b> · <b>RELOAD</b>.</p><p>You carry a main gun, a sidearm and a melee weapon: <b>WEAPON</b> changes between them. <b>AIM</b> brings the sight up (steadier than firing from the hip). <b>LIGHT</b> shows when a flashlight is fitted. Sights, grips, lasers, suppressors and reticle colours are fitted in the <b>Armory</b> (main menu), on its <b>Gunsmith</b> tab.</p><p><b>Melee:</b> every marine carries a knife, and every strike that lands kills. <b>MELEE</b> is a quick strike from either gun, straight back to the gun after. <b>WEAPON</b> also takes the melee weapon in hand, as the third weapon: then <b>FIRE</b> swings, each tap of <b>AIM</b> stabs (the Machete and the Tactical Hatchet chop), and <b>INSPECT</b> looks at it. You have to be at arm's length, and a raised shield stops a strike from the front: go round it. Other melee weapons are bought and chosen in the Armory (Loadout, the melee slot), where you can watch each one in your hands before buying.</p><p><b>Shields</b> are bought and chosen in the Armory (Loadout, the shield slot). The <b>SHIELD</b> button shows when you carry one: tap it to raise the shield, tap again to put it away. The <b>Heavy Ballistic Shield</b> covers you from head to toe from the front, but behind it you cannot fire, sprint, jump or crouch, and it takes 3.5 s to raise and 3.5 s to put away. The <b>Tactical Shield</b> covers you from the waist up (<b>CROUCH</b> to get nearly all of you behind it) and you fight on with the pistol: from the hip beside its edge, or tap <b>AIM</b> to aim over its top corner, which opens your head to fire. A shield stops bullets from the front only: explosions still hurt and knock you back, and your sides and back are open. Computer-controlled marines carry shields too, so go round them.</p><p>Walk up to a machine gun, a landed helicopter or (overboard) a ship, and tap the button that appears: <b>MAN GUN</b>, <b>BOARD</b>, <b>FLY</b>, <b>CLIMB</b>. As a passenger, <b>FLY</b> takes the controls.</p><p>On a Super Destroyer the hatch forward of the helipad leads below: corridors, the mess, bunk rooms, the armoury, the engine rooms, a stair tower up to the bridge, and the submarine dock.</p>
         <h3>Missiles</h3><p>A <b>RADAR LOCK</b> or <b>MISSILE</b> warning means act now: tap <b>FLARES</b>, turn hard across the missile, or get low.</p>
         <h3>Rearming</h3><p>Ammunition runs out. A yellow <b>REARM</b> marker shows the nearest place to get more.</p><p><b>Planes:</b> land on your carrier; the deck crew rearm, refuel and repair in 20 to 40 s, then tap <b>TAXI</b>. <b>Helicopters:</b> land on the carrier or a Super Destroyer's helipad and stay down for 15 to 30 s. <b>Attack sub:</b> dock with a Battlecruiser or Super Destroyer for about 30 s. Ships carry large magazines and cannot rearm.</p>
         <h3>Options</h3><p>Settings has touch sensitivity, gyro aiming (tilt the phone to fine-tune your aim), aim assist and vibration. A keyboard and mouse work at the same time as the touch controls.</p></div>
@@ -287,7 +290,7 @@ function xpAnimStart() {
 // ---- Hangar ----
 const hg = { tab: 'paint', sel: '', unit: 'fighter', nation: 'aethia', confirm: '', msg: '', spin: 0.6, zoom: 1, drag: false, ntext: '' }; // ntext: the unit name being typed
 // ---- Armory: the tab, the Loadout slot and the outfit kind in view (the nation, the turntable and the purchase messages are the Hangar's) ----
-const am = { tab: 'loadout', slot: 'main', kind: 'helmet', shield: undefined };   // shield: the one being looked at in the shield slot (undefined = the one carried)
+const am = { tab: 'loadout', slot: 'main', kind: 'helmet', shield: undefined, melee: undefined };   // shield, melee: the one being looked at in that slot (undefined = the one carried)
 const shop = () => cur === 'hangar' || cur === 'armory';
 // the tab in view as the shared parts read it: an item kind ('paint' ... 'accessory'), 'names', 'guns' or 'loadout'
 const tabNow = () => (cur === 'armory' ? (am.tab === 'outfits' ? am.kind : am.tab) : hg.tab);
@@ -299,7 +302,7 @@ const itemRow = (i) => { const own = cosmetics.owns(i.id), eq = cosmetics.isEqui
 const LOADOUT_SLOTS = [
   { k: 'main', name: 'Primary', gun: true },
   { k: 'side', name: 'Pistol', gun: true },
-  { k: 'melee', name: 'Melee', text: 'A close-quarters weapon for when the magazine is empty.' },
+  { k: 'melee', name: 'Melee', melee: true },
   { k: 'shield', name: 'Shield', shield: true },
   { k: 'nvg', name: 'Gear: night vision', text: 'Night-vision goggles for dark compartments and night battles.' },
   { k: 'chute', name: 'Gear: parachute', text: 'A parachute, for leaving an aircraft in the air.' },
@@ -334,6 +337,69 @@ function shieldInfo(box) {
       <p class="hmsg">${esc(hg.msg) || (own ? (on ? `In battle: ${input.mode === 'touch' ? 'the SHIELD button' : 'G'} raises it and puts it away.` : '') : 'You are looking at it. It is bought with Credits earned in battle and kept for good, for both nations.')}</p>
       <div class="hact">${act}</div>${note}`;
 }
+// The melee slot: the Navy Knife everyone has, four more bought with Credits here, and Excalibur, which is not built.
+// Picking one shows it in a pair of first-person hands (meleePreview below) playing its inspect animation, owned or not.
+function meleeList() {
+  const carried = loadout.set(hg.nation).melee, pick = am.melee ?? carried;
+  return '<h4 class="gshead">Melee slot</h4>' + meleeFor(true).map((m) => {
+    const own = loadout.ownsMelee(m.id), st = !m.ready ? NOT_YET : carried === m.id ? 'CARRIED' : own ? 'OWNED' : '<i class="lock"></i>' + fmtCredits(m.price);
+    return `<button class="hitem${pick === m.id ? ' on' : ''}${m.ready ? '' : ' na'}" data-amelee="${m.id}" style="--tier:${!m.ready ? '#9aa7b0' : own ? '#7fd08a' : '#ffcf4a'}"><b>${esc(m.name)}</b><small>${esc(m.special || 'Standard issue')}</small><span class="st">${st}</span></button>`;
+  }).join('');
+}
+function meleeInfo(box) {
+  const N = NATIONS[hg.nation], carried = loadout.set(hg.nation).melee, m = MELEE_BY[am.melee ?? carried] || MELEE_BY[carried];
+  const note = `<p class="hnote">Loadouts are saved for ${N.name}.</p>`, wallet = `<div class="stat"><span>Your Credits</span><span>${fmtCredits(econ.credits)}</span></div>`;
+  if (!m.ready) {
+    box.innerHTML = `<h2>${esc(m.name)}</h2><div class="cls" style="color:#9aa7b0">${NOT_YET}</div><p>${esc(m.desc)}</p>
+      <div class="stat"><span>Price</span><span>${fmtCredits(m.price)}</span></div>${wallet}<p>This weapon is not built yet, so it cannot be bought or carried for now.</p><p class="hmsg"></p>${note}`;
+    return;
+  }
+  const own = loadout.ownsMelee(m.id), on = carried === m.id, short = Math.max(0, m.price - econ.credits), touchOn = input.mode === 'touch';
+  const act = on ? '' : own ? '<button class="btn primary" data-mlact="carry">Carry this weapon</button>'
+    : short > 0 ? `<p class="need">Need ${fmtCredits(short)} more</p><button class="btn" data-store>${store.enabled ? 'Get Credits' : 'Get Credits (store coming soon)'}</button>`
+      : `<button class="btn primary" data-mlact="buy">${hg.confirm === 'melee:' + m.id ? `Confirm: pay ${fmtCredits(m.price)}` : `Buy for ${fmtCredits(m.price)}`}</button>`;
+  box.innerHTML = `<h2>${esc(m.name)}</h2><div class="cls" style="color:${N.color}">Melee · ${N.name}</div><p>${esc(m.desc)}</p>
+      <div class="mlplay"><button class="btn small" data-mlplay="inspect">Play again</button><button class="btn small" data-mlplay="equip">Show the draw</button></div>
+      ${m.special ? `<p class="gspm good">${esc(m.special)}</p>` : ''}<p class="gspm good">Every strike that lands kills</p><p class="gspm cost">Arm's length only; a raised shield stops it from the front</p>
+      <div class="stat"><span>Attacks</span><span>Swing · ${m.second}</span></div><div class="stat"><span>Draw · inspect</span><span>${m.equip.toFixed(1)} s · ${m.inspect.toFixed(1)} s</span></div>
+      <div class="stat"><span>Price</span><span>${m.price ? fmtCredits(m.price) : 'Standard issue'}</span></div><div class="stat"><span>Status</span><span>${on ? 'Carried' : own ? 'Owned' : 'Preview only'}</span></div>${wallet}
+      <p class="hmsg">${esc(hg.msg) || (own ? `In battle: ${touchOn ? 'MELEE is a quick strike from either gun; WEAPON takes it in hand, then FIRE swings, AIM is the ' + m.second + ' and INSPECT looks at it' : 'Q is a quick strike from either gun; 3 takes it in hand, then the left button swings, the right button is the ' + m.second + ' and X looks at it'}.` : 'You are watching it in your marine\'s hands. It is bought with Credits earned in battle and kept for good, for both nations.')}</p>
+      <div class="hact">${act}</div>${note}`;
+}
+// ---- the Armory's melee preview: a pair of first-person arms of its own, holding the weapon picked and playing its
+// animations (the same tracks and the same player as in battle: js/sim/v2/meleeanim.js, meleeview.js), drawn over the room.
+// Built the first time the melee slot is opened; nothing at game start. ----
+const mp = { scene: null, cam: null, arms: null, key: '', view: null, id: '', anim: '', t: 0, len: 0, cue: 0 };
+function meleePlay(anim) { const c = MELEE_BY[mp.id]; if (!c) return; mp.anim = anim; mp.t = 0; mp.len = anim === 'equip' ? c.equip : c.inspect; mp.cue = 0; }
+function meleePreview(id, nat) {
+  if (!mp.scene) {
+    mp.scene = new THREE.Scene(); mp.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 8); mp.view = meleeView();
+    const sun = new THREE.DirectionalLight(0xffe6c8, 2.6); sun.position.set(-0.5, 1, 0.8); mp.scene.add(sun, new THREE.HemisphereLight(0xcfd8e2, 0x2a2622, 0.9));
+  }
+  mp.scene.environment = gfx.scene.environment; mp.scene.environmentIntensity = 0.9;
+  const uni = cosmetics.outfit(nat).uniform, key = nat + '|' + uni;
+  if (key !== mp.key) {
+    if (mp.arms) { mp.view.drop(); mp.scene.remove(mp.arms); }
+    mp.arms = buildSoldier(nat, { parts: 'arms', lod: -1, uniform: uni }); mp.arms.userData.rig2.bones[2].rotation.y = 0.2; mp.arms.position.set(0, -1.68, -0.1);
+    mp.arms.traverse((o) => { o.frustumCulled = false; o.castShadow = false; }); mp.scene.add(mp.arms); mp.key = key;
+  }
+  melee.need(); if (!melee.warm) melee.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };
+  if (mp.id !== id) { mp.id = id; meleePlay('inspect'); }
+}
+function meleePreviewDraw(dt) {
+  if (!mp.arms || !mp.id) return;
+  mp.view.set(mp.arms, mp.id);
+  if (mp.anim) {
+    mp.t += dt; const A = animOf(mp.id, mp.anim), cues = A && A.sounds;
+    if (cues) { const k = A.len / mp.len; while (mp.cue < cues.length && mp.t * k >= cues[mp.cue][0]) { const q = cues[mp.cue++]; audio.play(q[1], { ui: true, pitch: q[2] || 1, vol: (q[3] ?? 1) * 0.7 }); } }
+    if (mp.t >= mp.len) { mp.anim = ''; mp.t = 0; }
+  }
+  const P = mp.view.pose(mp.anim, mp.t, mp.len, null); mp.view.blur(P.blur, mp.scene);
+  // the hands in the middle of the gap between the two panels, seen from a step further back than in battle (the whole of a twirl stays in the picture)
+  const c = mp.cam, dr = el('hdrag'), r = dr ? dr.getBoundingClientRect() : null; c.aspect = gfx.w / gfx.h; c.position.set(0.04, 0.0, 0.2); c.updateProjectionMatrix();
+  if (r && r.width) c.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (r.left + r.width / 2), 0, innerWidth, innerHeight); else if (c.view) c.clearViewOffset();
+  const R = gfx.renderer, ac = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(mp.scene, c); R.autoClear = ac;
+}
 const turnNote = () => (input.mode === 'touch' ? 'Drag to turn, pinch to zoom' : 'Drag to turn, wheel to zoom');
 const fitWords = (id, fit) => loadout.slots(id).filter((s) => fit[s]).map((s) => ATT[fit[s]].name).join(', ') || 'No attachments';
 function loadoutList() {
@@ -341,6 +407,7 @@ function loadoutList() {
   return '<p class="hnote" style="margin:0 0 .2em">What your marine carries into battle. Pick a slot to look at it.</p>' + LOADOUT_SLOTS.map((L) => {
     const on = am.slot === L.k ? ' on' : '';
     if (L.gun) { const g = s[L.k]; return `<button class="hitem${on}" data-aslot="${L.k}" style="--tier:${N.color}"><b>${esc(GUN[g.id].name)}</b><small>${L.name} · ${esc(fitWords(g.id, g.fit))}</small><span class="st">CARRIED</span></button>`; }
+    if (L.melee) { const m = MELEE_BY[s.melee]; return `<button class="hitem${on}" data-aslot="melee" style="--tier:${N.color}"><b>${esc(m.name)}</b><small>Melee · one strike kills</small><span class="st">CARRIED</span></button>${am.slot === 'melee' ? meleeList() : ''}`; }
     if (L.shield) { const sh = SHIELD[s.shield]; return `<button class="hitem${on}" data-aslot="shield" style="--tier:${sh ? N.color : '#9aa7b0'}"><b>${sh ? esc(sh.name) : 'No shield'}</b><small>Shield${sh ? ' · ' + (sh.fire ? 'pistol only behind it' : 'no firing behind it') : ' · none carried'}</small><span class="st">${sh ? 'CARRIED' : ''}</span></button>${am.slot === 'shield' ? shieldList() : ''}`; }
     return `<button class="hitem na${on}" data-aslot="${L.k}" style="--tier:#9aa7b0"><b>${L.name}</b><small>${NOT_YET}</small></button>`;
   }).join('');
@@ -357,6 +424,7 @@ function loadoutInfo() {
     return;
   }
   if (L.shield) return shieldInfo(box);
+  if (L.melee) return meleeInfo(box);
   box.innerHTML = `<h2>${L.name}</h2><div class="cls" style="color:#9aa7b0">${NOT_YET}</div><p>${L.text}</p><p>This slot is not built yet, so there is nothing to put in it for now. Nothing here can be bought.</p><p class="hmsg"></p>${note}`;
 }
 // ---- the Armory's room: a weapons locker drawn behind the bench and the marine. A few hundred boxes in ONE instanced mesh,
@@ -413,8 +481,8 @@ function armoryRoom() {
 function armoryLook(on, bench) {
   const sc = show.scene; if (!sc) return;
   if (on && !show.room) { show.room = armoryRoom(); sc.add(show.room); }
-  if (show.room) { show.room.visible = on; show.room.userData.bench.visible = on && bench; show.room.userData.lamp.intensity = on ? (bench ? 60 : show.unit === 'shield' ? 85 : 150) : 0; }
-  show.floor.visible = !on; show.ring.visible = !on || !bench;
+  if (show.room) { show.room.visible = on; show.room.userData.bench.visible = on && bench; show.room.userData.lamp.intensity = on ? (bench ? 60 : show.unit === 'shield' || show.unit === 'melee' ? 85 : 150) : 0; }
+  show.floor.visible = !on; show.ring.visible = (!on || !bench) && show.unit !== 'melee';
   if (on && !bench) { show.ring.scale.setScalar(0.62); show.dist = 5.2; show.h = 1.7; show.look = 0.95; if (show.unit === 'shield') { show.dist = 4.1; show.h = 1.45; show.look = 1.0; } }   // the marine stands nearer than a unit in the Hangar: the room is small
   sc.background.set(on ? 0x0c0b0a : 0x0b1c2b); sc.fog.color.copy(sc.background); sc.fog.near = on ? 30 : 400; sc.fog.far = on ? 90 : 1800;
   show.sun.intensity = on ? 1.1 : 3.2; show.sun.color.set(on ? 0xffdcb8 : 0xfff2e0); show.hemi.intensity = on ? 0.45 : 0.9;
@@ -430,6 +498,7 @@ function hangarPreview() {
   if (tab === 'guns') return bench(gunsmith.preview(hg.nation));
   // the Loadout: the gun in the slot as it is fitted, or the marine as dressed for a slot that holds nothing yet
   if (tab === 'loadout') { const L = LOADOUT_SLOTS.find((x) => x.k === am.slot), s = loadout.carry(hg.nation); if (L && L.gun) return bench({ id: s[L.k].id, fit: s[L.k].fit });
+    /* a melee weapon in the hands (meleePreview) */ if (L && L.melee) { const id = am.melee ?? s.melee; if (MELEE_BY[id] && MELEE_BY[id].ready) { showroomSet({ nation: hg.nation, unit: 'melee', melee: id }); meleePreview(id, hg.nation); return; } }
     /* the shield on show, turning */ if (L && L.shield && SHIELD[am.shield ?? s.shield]) { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'shield', shield: am.shield ?? s.shield }); if (was !== 'shield' && show.pivot) show.pivot.rotation.y = Math.PI + 0.15; return; }   /* (its face to the viewer first) */showroomSet({ nation: hg.nation, unit: 'marine', outfit: cosmetics.outfit(hg.nation) }); return; }
   if (tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
   const it = ITEM[hg.sel]; if (!it) return;
@@ -518,6 +587,7 @@ function showroomSet(custom = null) {
     const nation = nation_, unit = unit_; // the build below uses these names
     let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main, shield: loadout.carry(nation).shield || undefined }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
     else if (unit === 'shield') { g = new THREE.Group(); const m = buildShield(custom.shield, nation, { lod: 0 }), h = m.userData.cfg.h; g.add(m); g.userData.size = Math.max(1.5, h * 1.25); g.userData.lift = h > 1.5 ? 0.02 : 0.5; g.userData.shield = true; }   // a shield on show in the Armory: standing, turning
+    else if (unit === 'melee') { g = new THREE.Group(); g.userData.size = 1.6; g.userData.lift = 0; g.userData.melee = true; }   // (the weapon itself is drawn in a pair of hands, over the room: meleePreviewDraw)
     else if (unit === 'gun') { // a gun on the Gunsmith's bench: held at chest height, turned side on, its middle over the pivot
       g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0 }), ud = m.userData, turn = new THREE.Group();
       if (ud.beam) { ud.beam.visible = false; if (ud.beam.userData.dot) ud.beam.userData.dot.visible = false; }   // on the bench the laser unit shows; its beam and dot are not drawn
@@ -589,6 +659,7 @@ export const menus = {
   // the XP bar on the results screen (checks): finish it now, or draw it part-way (0 to 1)
   xpAnim: { skip: () => xpAnimStop(true), at: (k) => { xpAnimStop(false); xpAnimDraw(xa.from + (xa.to - xa.from) * k); }, get on() { return xa.on; } },
   // (also for checks: the screen that is open, whether the Armory's room is drawn, and whether a laser beam is drawn on the gun on show: null = no laser)
+  get meleeShown() { return { id: mp.id, anim: mp.anim, t: mp.t, len: mp.len }; },   // the Armory's melee preview (checks)
   get showing() { let beam = null; if (show.model) show.model.traverse((o) => { if (o.name === 'laser') beam = o.visible; }); return { screen: cur, unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')), room: !!(show.room && show.room.visible), beam }; },
   hide() { if (cur === 'customize') touch.customizeClose(); cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
   // (the list is copied before show(): show() adds the screen being left to it, which would make Back go forward again)
@@ -667,6 +738,18 @@ export const menus = {
     if (d.akind) { am.kind = d.akind; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.aslot) { am.slot = d.aslot; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.ashield !== undefined) { am.shield = d.ashield; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
+    if (d.amelee !== undefined) { am.melee = d.amelee; hg.confirm = ''; hg.msg = ''; mp.id = ''; return this.refresh(); }   // (picking it again plays it again)
+    if (d.mlplay) { meleePlay(d.mlplay); return; }
+    if (d.mlact) {   // the melee slot: buy (two presses) or carry
+      const id = am.melee ?? loadout.set(hg.nation).melee, say = (r, ok) => { hg.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
+      if (d.mlact === 'carry') say(loadout.setMelee(hg.nation, id), 'This is the melee weapon your marine carries now.');
+      else if (d.mlact === 'buy') {
+        if (store.signedIn) hg.msg = 'Melee weapons cannot be bought with an account yet.';
+        else if (hg.confirm !== 'melee:' + id) { hg.confirm = 'melee:' + id; hangarInfo(); return; }
+        else { hg.confirm = ''; const r = loadout.buyMelee(id); say(r, 'Bought and carried. It is yours for good.'); if (r.ok) loadout.setMelee(hg.nation, id); }
+      }
+      const keep = mp.id; this.refresh(); mp.id = keep; return;
+    }
     if (d.shact) {   // the shield slot: buy (two presses), carry, or carry none
       const id = am.shield ?? loadout.set(hg.nation).shield, say = (r, ok) => { hg.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
       if (d.shact === 'none') say(loadout.setShield(hg.nation, ''), 'No shield carried.');
@@ -721,5 +804,6 @@ export const menus = {
     if (show.unit === 'marine') animateSoldier(show.model, shop() ? 'idle' : 'aim', show.t, 0, 0);
     const m = show.model.userData.model; if (m) for (const s of m.spinners) s.node.rotation[s.axis] += s.speed * dt * (s.blades ? 0.15 : 1);
     gfx.renderer.render(show.scene, c);
+    if (show.unit === 'melee' && shop()) meleePreviewDraw(dt);   // the melee weapon in a pair of hands, over the room
   },
 };
