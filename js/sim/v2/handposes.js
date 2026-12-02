@@ -21,7 +21,7 @@ export const HAND_POSES = {
   rifleTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
   // the support hand: under a rifle's handguard (a wide, flat-bottomed tube), round the AUG's folding foregrip, round a
   // vertical grip, and laid along an angled grip
-  handguard: { idx: [46, 56, 34, 3], mid: [50, 60, 36, 0], rng: [52, 62, 36, -1], pnk: [54, 62, 36, -3], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
+  handguard: { idx: [46, 56, 34, 3], mid: [50, 60, 36, 0], rng: [52, 62, 36, -1], pnk: [54, 62, 36, -3], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 8 },
   foregrip: { idx: [70, 88, 50, 0], mid: [74, 90, 52, 0], rng: [76, 92, 52, 0], pnk: [80, 92, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
   vgrip: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
   agrip: { idx: [40, 52, 30, 2], mid: [46, 56, 32, 0], rng: [50, 58, 34, -1], pnk: [54, 60, 34, -3], th: [[-18, 14, 0], [0, 0, -10], [0, 0, -8]], cup: 7 },
