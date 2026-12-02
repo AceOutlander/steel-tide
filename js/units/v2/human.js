@@ -184,7 +184,7 @@ function addAcc(A, S, key, L, U, UI, zf = 0, arm = false) {
   const it = people.ready ? gear.get('acc.' + key) : null; if (!it) return false;
   const lod = it.lods[clamp(L, 0, it.lods.length - 1)]; if (!lod.shell) return false;
   const d = it.def, off = (U.fit && U.fit.off) || 0.012, o = UI ? (d.out && d.out[S.ukey]) || 0 : (d.outCode || 0) + off - 0.0155, dx = (d.side || 0) * o;
-  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12) - CH.ref : 0;
+  const CH = d.chest, cz = CH ? (UI ? CH[S.ukey] ?? CH.ref : arm ? zf + 0.01 - Math.abs(CH.x || 0) * 0.25 : zf + off + 0.006 - Math.abs(CH.x || 0) * 0.12) - CH.ref : 0;
   const W = d.wrap, w = W ? (UI ? W[S.ukey] : W.code) : null, T = A.s['acc.' + key]; // (the '_opt' part: straps round a limb, scaled about its axis)
   const I = d.inst, PL = !I ? [null] : (UI && I[S.ukey]) || (arm ? I.vest : I.plain.map(([x, yaw]) => [x, -(zf + off - 0.006 - Math.abs(x) * 0.12), yaw]));
   for (const pl of PL) for (const part of ['shell', 'opt']) {

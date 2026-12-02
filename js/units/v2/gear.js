@@ -93,6 +93,10 @@ export const GEAR_ITEMS = {
   // of a vest or armour, `plain` ([x, yaw]) across the chest of a uniform without one, or a Blender-built uniform's own
   // list; optPlain: its '_opt' part (a chest band behind the pouch) is drawn only where there is no vest
   'acc.magpouches': { file: 'acc_magpouches', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.09, 0.3], [0, 0], [0.09, -0.3]], drysuit: [[-0.09, -0.136, 0.3], [0, -0.148, 0], [0.09, -0.136, -0.3]], optPlain: true } },
+  // (chest.x: the item sits this far off the middle of the chest, where a code-built torso has curved back; with y0 and
+  // y1 above the item all of it moves together)
+  'acc.radio': { file: 'acc_radio', kind: 'acc', nations: ['extro'], chest: { ref: 0.172, drysuit: 0.143, heavy: 0.167, x: 0.1, y0: 1.7, y1: 1.8 } },
+  'acc.grenades': { file: 'acc_grenades', kind: 'acc', nations: ['extro'], inst: { vest: [[-0.159, -0.08, 0.9], [0.159, -0.08, -0.9]], plain: [[-0.11, 0.4], [0.11, -0.4]], drysuit: [[-0.11, -0.124, 0.4], [0.11, -0.124, -0.4]], optPlain: true } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
