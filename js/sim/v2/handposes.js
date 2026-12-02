@@ -24,7 +24,7 @@ export const HAND_POSES = {
   // the support hand: under a rifle's handguard (a wide, flat-bottomed tube), under the AUG's short fore-end (`foregrip`: its model has no folding grip), round a
   // vertical grip, and laid along an angled grip
   handguard: { idx: [58, 4, 58, 3], mid: [72, 16, 58, 0], rng: [78, 8, 62, -1], pnk: [86, 4, 20, -3], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 8 },
-  foregrip: { idx: [80, 18, 10, 0], mid: [80, 44, 10, 0], rng: [80, 56, 10, 0], pnk: [80, 48, 10, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  foregrip: { idx: [80, 18, 40, 0], mid: [80, 44, 36, 0], rng: [80, 56, 30, 0], pnk: [80, 48, 30, 0], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 11 },
   vgrip: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
   agrip: { idx: [72, 4, 18, 2], mid: [84, 14, 8, 0], rng: [86, 10, 8, -1], pnk: [80, 16, 8, -3], th: [[-18, 14, 0], [0, 0, -10], [0, 0, -8]], cup: 7 },
   // a pistol in two hands: the firing hand, its index finger along the frame until a shot; the support hand wrapped over it
