@@ -781,7 +781,7 @@ function buildFigure(S) {
     const pc = C(U.pouchCol ?? U.nat.pouch), dk = C(0x16181a), sg = hi ? 10 : 6, G = 'gear';
     if (has('tacpack') && !addAcc(A, S, 'tacpack', L, U, UI, zf, arm, zb)) { rbox(A, G, 0.27, 0.36, 0.14, TM(0, 1.29, zb + 0.07), { b: CHEST, c: pc, seg: sg, n: 4 }); rbox(A, G, 0.2, 0.15, 0.05, TM(0, 1.23, zb + 0.16), { b: CHEST, c: C(U.nat.web), seg: sg, n: 4 }); rbox(A, G, 0.25, 0.08, 0.1, TM(0, 1.49, zb + 0.055), { b: CHEST, c: C(U.nat.web), seg: sg, n: 3 }); }
     if (has('parachute')) { rbox(A, G, 0.31, 0.4, 0.11, TM(0, 1.26, zb + 0.055), { b: CHEST, c: C(0x4c4f3c), seg: sg, n: 4 }); rbox(A, G, 0.24, 0.1, 0.03, TM(0, 1.38, zb + 0.12), { b: CHEST, c: C(0x3a3d2e), seg: sg, n: 4 }); rbox(A, G, 0.035, 0.03, 0.02, TM(0.105, 1.34, -zf - 0.012), { b: CHEST, c: C(0xb32d24), seg: 6, n: 4 }); }
-    if (has('oxygen') || has('dualoxygen')) {
+    if ((has('oxygen') && !addAcc(A, S, 'oxygen', L, U, UI, zf, arm, zb)) || (has('dualoxygen') && !addAcc(A, S, 'dualoxygen', L, U, UI, zf, arm, zb))) {
       const dual = has('dualoxygen'), r = dual ? 0.056 : 0.07, tc = C(dual ? 0xc9b21e : 0x9aa0a6);
       for (const x of dual ? [-0.064, 0.064] : [0]) tube(A, G, [{ y: 1.07, rx: r * 0.75 }, { y: 1.1, rx: r }, { y: 1.43, rx: r }, { y: 1.47, rx: r * 0.6 }, { y: 1.5, rx: 0.018 }, { y: 1.525, rx: 0.024 }], { seg: sg, c: tc, b: CHEST, m: TM(x, 0, zb + r) });
       const hose = new THREE.TorusGeometry(0.15, 0.008, 5, 12, PI); addGeo(A, G, hose, TM(0.085, 1.41, 0.01, 0, PI / 2, 0), CHEST, dk); rbox(A, G, 0.05, 0.05, 0.03, TM(0.085, 1.4, -zf - 0.01), { b: CHEST, c: dk, seg: 6, n: 4 });
