@@ -104,10 +104,16 @@ export const GEAR_ITEMS = {
   // the breathing sets: backplate, cylinders and harness, placed as the pack is
   'acc.oxygen': { file: 'acc_oxygen', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
   'acc.dualoxygen': { file: 'acc_dualoxygen', kind: 'acc', nations: ['extro'], chest: { ref: 0.168, drysuit: 0.148, heavy: 0.166, x: 0.105, y0: 1.4, y1: 1.53, back: 0.178, backs: { fatigues: 0.154, drysuit: 0.117, heavy: 0.177 }, by0: 1.475, by1: 1.54 } },
-  // both knee pads in one file, each on its lower leg; not moved per uniform (the Pad Set still draws the code-built ones)
+  // both knee pads in one file, each on its lower leg; not moved per uniform
   'acc.kneepads': { file: 'acc_kneepads', kind: 'acc', nations: ['extro'] },
+  // both shoulder guards in one file, each on its upper arm; spread: `out` moves each side away from the middle
+  // (the Heavy suit has its own shoulder guards: human.js draws none over it). The Pad Set is these two files (ACC_SETS).
+  'acc.shoulderpads': { file: 'acc_shoulderpads', kind: 'acc', nations: ['extro'], spread: true, out: { drysuit: 0.008 } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
+// An accessory that is drawn with other accessories' files (it has none of its own): human.js fetches and draws these.
+export const ACC_SETS = { padset: ['kneepads', 'shoulderpads'] };
+export const accFiles = (acc) => acc.flatMap((k) => ACC_SETS[k] || [k]);
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
 const ROOT = new URL('../../../', import.meta.url).href;

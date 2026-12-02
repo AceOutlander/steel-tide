@@ -199,3 +199,25 @@ def m_metal(name, lo=(0.12, 0.125, 0.13), hi=(0.24, 0.245, 0.25), rough=(0.3, 0.
         dirt = n.math('SUBTRACT', 1.0, n.ao(0.006, False, 8)); col = n.mix(n.math('MULTIPLY', dirt, 0.6), col, (0.03, 0.028, 0.025))
         return dict(color=col, rough=n.ramp(v, rough[0], rough[1], 0.3, 0.7), metal=1.0, normal=n.bump(n.noise(900, 2, 0.5), 0.12, 0.0004))
     return kit.material(name, b)
+
+# ------------------------------------------------------------------ measuring a uniform file (for items shaped to the body)
+def spread_move(d):
+    """The game's move for a two-sided item (gear.js `spread`): each side `d` metres away from the middle."""
+    def f(co): co[:, 0] += np.sign(co[:, 0]) * d; return co
+    return f
+
+def body_tree(f='fatigues'):
+    """Every near-level face of a uniform file as a BVH tree (Blender space); use ray() on it."""
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(COS, f + '.glb'))
+    new = [o for o in bpy.data.objects if o not in before]; vs = []; polys = []
+    for o in new:
+        if o.type == 'MESH' and o.name.endswith('_lod0'):
+            n = len(vs); mw = o.matrix_world; vs += [mw @ v.co for v in o.data.vertices]; polys += [tuple(n + i for i in p.vertices) for p in o.data.polygons]
+    tree = BVHTree.FromPolygons(vs, polys)
+    for o in new: kit.remove(o) if o.type == 'MESH' else bpy.data.objects.remove(o, do_unlink=True)
+    return tree
+
+def ray(tree, o, d, far=2.0):
+    """How far (m) from the game-space point o along d the uniform's surface is (None: a miss)."""
+    a = Vector(kit.B(tuple(o))); b = Vector(kit.B((o[0] + d[0], o[1] + d[1], o[2] + d[2]))); loc, nrm, idx, dist = tree.ray_cast(a, (b - a).normalized(), far)
+    return None if loc is None else dist

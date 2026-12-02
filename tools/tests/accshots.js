@@ -8,7 +8,7 @@
 //       bind pose (distance in metres, null: a miss): the body's surface under an accessory, vest included
 import * as THREE from 'three';
 import { buildSoldier, animateSoldier } from '../../js/units/v2/human.js';
-import { gear } from '../../js/units/v2/gear.js';
+import { gear, accFiles } from '../../js/units/v2/gear.js';
 
 const S = () => window.__steelTide, DIR = 'mega-phase2', wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function post(canvas, name, dir = DIR, q = 0.9) { const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', q)); await fetch(`/__save?dir=${dir}&name=${name}.jpg`, { method: 'POST', body: blob }); return name; }
@@ -17,7 +17,7 @@ export const COMBOS = [['aethia', 'fatigues', 'combat'], ['extro', 'fatigues', '
 
 export async function figure(nation, uniform, helmet, acc = [], o = {}) {
   const f = buildSoldier(nation, { uniform, helmet, acc, rifle: !!o.rifle, shadow: false }), rig = f.userData.rig2;
-  await Promise.all([gear.load(rig.S.helmet), gear.load('uniform.' + rig.S.ukey), ...rig.S.acc.map((k) => gear.load('acc.' + k))]); await wait(30);
+  await Promise.all([gear.load(rig.S.helmet), gear.load('uniform.' + rig.S.ukey), ...accFiles(rig.S.acc).map((k) => gear.load('acc.' + k))]); await wait(30);
   return f;
 }
 

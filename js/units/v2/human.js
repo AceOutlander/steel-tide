@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { gfx } from '../../gfx/renderer.js';
 import { people, ridges } from './people.js';
-import { gear, GEAR_ITEMS } from './gear.js';
+import { gear, GEAR_ITEMS, accFiles } from './gear.js';
 import { buildGun, defaultGunOpt, guns } from './guns.js';
 import { buildShield, shields, shieldDamage } from './shields.js';
 import { shieldRect } from '../../core/arsenal.js';
@@ -197,7 +197,7 @@ function addAcc(A, S, key, L, U, UI, zf = 0, arm = false, zb = 0) {
     for (let i = 0; i < P.n; i++) {
       let x = P.pos[i * 3], z = P.pos[i * 3 + 2], nx = P.nrm[i * 3], nz = P.nrm[i * 3 + 2];
       if (pl) { const x0 = x, n0 = nx; x = x0 * ca + z * sa + pl[0]; z = -x0 * sa + z * ca + pl[1]; nx = n0 * ca + nz * sa; nz = -n0 * sa + nz * ca; }
-      else if (!strap) x += dx; else if (w) { x = W.c[0] + (x - W.c[0]) * w[0]; z = W.c[1] + (z - W.c[1]) * w[1]; }
+      else if (!strap) x += d.spread ? Math.sign(x) * o : dx; else if (w) { x = W.c[0] + (x - W.c[0]) * w[0]; z = W.c[1] + (z - W.c[1]) * w[1]; }
       if (cz || bz) { const back = !!CH.back && z > 0, y0 = back ? CH.by0 : CH.y0, t = clamp((P.pos[i * 3 + 1] - y0) / ((back ? CH.by1 : CH.y1) - y0), 0, 1); z += (back ? bz : -cz) * (1 - t * t * (3 - 2 * t)); }
       T.p.push(x, P.pos[i * 3 + 1], z); T.n.push(nx, P.nrm[i * 3 + 1], nz); T.uv.push(P.uv[i * 2], P.uv[i * 2 + 1]);
       T.c.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); T.t.push(0); T.si.push(P.si[i * 2], P.si[i * 2 + 1], 0, 0); T.sw.push(1 - P.sw[i], P.sw[i], 0, 0);
@@ -798,8 +798,8 @@ function buildFigure(S) {
       addGeo(A, G, new THREE.CylinderGeometry(0.036, 0.036, 0.05, 10), TM(-0.05, 1.622, -0.108, PI / 2, 0, 0.5), HEAD, C(0x33373a));
     }
     if (has('binoculars') && !addAcc(A, S, 'binoculars', L, U, UI, zf, arm)) { for (const s of [-1, 1]) addGeo(A, G, new THREE.CylinderGeometry(0.02, 0.016, 0.11, 8), TM(s * 0.027, 1.32, -zf - 0.03), CHEST, dk); rbox(A, G, 0.03, 0.04, 0.02, TM(0, 1.33, -zf - 0.03), { b: CHEST, c: dk, seg: 6, n: 4 }); const st = new THREE.TorusGeometry(0.1, 0.004, 4, 14); addGeo(A, G, st, TM(0, 1.44, -0.03, 1.2, 0, 0, [0.9, 1.25, 1]), CHEST, dk); }
-    if ((has('kneepads') && !addAcc(A, S, 'kneepads', L, U, UI)) || has('padset')) for (const s of [-1, 1]) shell(A, G, [s * 0.094, 0.507, -0.058], [0.068, 0.086, 0.046], { rows: 5, seg: sg, th0: -1.75, th1: 1.75, p0: 0.25, p1: PI - 0.25, b: legBase(s) + 1, c: dk, center: [s * 0.094, 0.507, 0] });
-    if ((has('shoulderpads') || has('padset')) && !UD.armour) for (const s of [-1, 1]) { shell(A, G, [s * 0.212, 1.47, 0], [0.068, 0.048, 0.078], { rows: 5, seg: 8, b: armBase(s), c: dk }); shell(A, G, [s * 0.234, 1.385, 0], [0.032, 0.07, 0.06], { rows: 4, seg: 8, b: armBase(s), c: C(0x202326) }); }
+    if ((has('kneepads') || has('padset')) && !addAcc(A, S, 'kneepads', L, U, UI)) for (const s of [-1, 1]) shell(A, G, [s * 0.094, 0.507, -0.058], [0.068, 0.086, 0.046], { rows: 5, seg: sg, th0: -1.75, th1: 1.75, p0: 0.25, p1: PI - 0.25, b: legBase(s) + 1, c: dk, center: [s * 0.094, 0.507, 0] });
+    if ((has('shoulderpads') || has('padset')) && !UD.armour && !addAcc(A, S, 'shoulderpads', L, U, UI)) for (const s of [-1, 1]) { shell(A, G, [s * 0.212, 1.47, 0], [0.068, 0.048, 0.078], { rows: 5, seg: 8, b: armBase(s), c: dk }); shell(A, G, [s * 0.234, 1.385, 0], [0.032, 0.07, 0.06], { rows: 4, seg: 8, b: armBase(s), c: C(0x202326) }); }
     if (has('dogtags')) { const ch = new THREE.TorusGeometry(0.085, 0.002, 3, 14); addGeo(A, G, ch, TM(0, 1.46, -0.035, 1.15, 0, 0, [0.9, 1.3, 1]), CHEST, C(0xaeb3b8)); for (const dx of [-0.006, 0.008]) rbox(A, G, 0.018, 0.03, 0.003, TM(dx, 1.385, -zf - 0.004 - dx * 0.3, 0, 0, dx * 20), { b: CHEST, c: C(0xaeb3b8), seg: 4, n: 4 }); }
     if (has('chemlights')) { const CL = [0x55ff7a, 0xff9a2e, 0x4aa8ff]; for (let k = 0; k < 3; k++) addGeo(A, G, new THREE.CylinderGeometry(0.006, 0.006, 0.085, 6), TM(-0.125 + k * 0.017, 1.4, -zf * 0.93 + 0.004), CHEST, C(CL[k], 1.6)); const cb = IT && IT.def.anchors && IT.def.anchors.crownBack, m0c = mark(A); // on a Blender-built helmet: its own spot, lying on the shell
       rbox(A, G, 0.03, 0.022, 0.04, cb ? new THREE.Matrix4().compose(new THREE.Vector3(...cb.p).addScaledVector(new THREE.Vector3(...cb.n), 0.011), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...cb.n).normalize()), _s1) : TM(0, 1.812, 0.06), { b: HEAD, c: dk, seg: 6, n: 4 }); if (cb) fixed(A, m0c); }
@@ -879,7 +879,7 @@ export function buildRifle(lod = 0) {
 /* ============================================================ the figure */
 const GEO = new Map();
 function figureGeo(S) {
-  const key = [S.nation, S.ukey + (uniformFor(S) ? '*' : '') + (S.U.vest || '-'),S.helmet + (itemFor(S) ? '*' : ''),S.jersey || '', S.vest ? 1 : 0, S.prop || '', S.lod, S.parts || '', S.tintable ? 1 : 0, S.acc.map((k) => k + (gear.has('acc.' + k) ? '*' : '')).join('+'), people.ready ? 's' + S.skin : ''].join('|');
+  const key = [S.nation, S.ukey + (uniformFor(S) ? '*' : '') + (S.U.vest || '-'),S.helmet + (itemFor(S) ? '*' : ''),S.jersey || '', S.vest ? 1 : 0, S.prop || '', S.lod, S.parts || '', S.tintable ? 1 : 0, S.acc.join('+') + accFiles(S.acc).map((k) => (gear.has('acc.' + k) ? '*' : '-')).join(''), people.ready ? 's' + S.skin : ''].join('|');
   let g = GEO.get(key); if (!g) { g = finish(buildFigure(S), true); GEO.set(key, g); }
   return g;
 }
@@ -912,10 +912,10 @@ gear.onLoad((key) => {
   for (const ref of WAITING) {
     const root = ref.deref(); if (!root) { WAITING.delete(ref); continue; }
     const rig = root.userData.rig2; if (!rig) { WAITING.delete(ref); continue; }
-    const uk = 'uniform.' + rig.S.ukey, mine = key.startsWith('acc.') && rig.S.parts !== 'arms' && rig.S.acc.includes(key.slice(4)); if (rig.S.helmet !== key && uk !== key && !mine) continue;
+    const uk = 'uniform.' + rig.S.ukey, mine = key.startsWith('acc.') && rig.S.parts !== 'arms' && accFiles(rig.S.acc).includes(key.slice(4)); if (rig.S.helmet !== key && uk !== key && !mine) continue;
     refit(root);
     const helmetDone = rig.S.parts === 'arms' || !GEAR_KEYS.has(rig.S.helmet) || gear.has(rig.S.helmet), uniformDone = !GEAR_KEYS.has(uk) || gear.has(uk);
-    const accDone = rig.S.parts === 'arms' || rig.S.acc.every((k) => !GEAR_KEYS.has('acc.' + k) || gear.has('acc.' + k));
+    const accDone = rig.S.parts === 'arms' || accFiles(rig.S.acc).every((k) => !GEAR_KEYS.has('acc.' + k) || gear.has('acc.' + k));
     if (helmetDone && uniformDone && accDone) WAITING.delete(ref);
   }
 });
@@ -955,7 +955,7 @@ export function buildSoldier(nation, opts = {}) {
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
   SEED++; rig.S = base;
   const pendHelmet = !arms && !gear.has(helmet) && GEAR_KEYS.has(helmet), pendUniform = !gear.has('uniform.' + ukey) && GEAR_KEYS.has('uniform.' + ukey);
-  const pendAcc = arms ? [] : base.acc.filter((k) => GEAR_KEYS.has('acc.' + k) && !gear.has('acc.' + k)); // (a Blender-built accessory is fetched the first time someone wears it)
+  const pendAcc = arms ? [] : accFiles(base.acc).filter((k) => GEAR_KEYS.has('acc.' + k) && !gear.has('acc.' + k)); // (a Blender-built accessory is fetched the first time someone wears it)
   if (people.ready && (pendHelmet || pendUniform || pendAcc.length)) { WAITING.add(new WeakRef(root)); if (pendHelmet) gear.load(helmet); if (pendUniform) gear.load('uniform.' + ukey); for (const k of pendAcc) gear.load('acc.' + k); } // (first-person arms wait for their uniform too; an item still queued behind others is fetched now)
   root.userData.rig2 = rig; root.userData.attach = attach; root.userData.rifle = rifle; root.userData.shadow = shadow; root.userData.uniform = opts.uniform || ukey; root.userData.helmet = opts.helmet || helmet; root.userData.acc = base.acc;
   root.userData.tris = tris; root.userData.size = 2.6;
