@@ -87,6 +87,8 @@ export const GEAR_ITEMS = {
   // front of the body's axis where the item sits); over another Blender-built uniform it moves to that uniform's own
   // number, over a code-built one to the cloth or the vest (human.js addAcc). The move fades out between the heights
   // y0 and y1, so a strap that goes on round the neck stays on the neck.
+  // the drop-leg holster on the right thigh: its '_opt' part is the two thigh straps (wrap), the rest moves out (out)
+  'acc.sidearm': { file: 'acc_sidearm', kind: 'acc', nations: ['extro'], side: 1, out: { drysuit: 0.004, heavy: 0.005 }, outCode: -0.006, wrap: { c: [0.1, -0.03], drysuit: [1.0, 1.04], heavy: [1.04, 1.1], code: [0.94, 0.95] } },
   'acc.binoculars': { file: 'acc_binoculars', kind: 'acc', nations: ['extro'], chest: { ref: 0.202, drysuit: 0.15, heavy: 0.17, y0: 1.41, y1: 1.52 } },
 };
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmR', 'larmR', 'handR', 'finR', 'fin2R', 'thumbR', 'uarmL', 'larmL', 'handL', 'finL', 'fin2L', 'thumbL', 'ulegR', 'llegR', 'footR', 'ulegL', 'llegL', 'footL'];
