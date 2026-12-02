@@ -202,7 +202,7 @@ const SCREENS = {
     const tabs = [['loadout', 'Loadout'], ['guns', 'Gunsmith'], ['outfits', 'Outfits']], kinds = [['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']];
     const list = am.tab === 'outfits' ? ITEMS.filter((i) => i.kind === am.kind && ready(i.id)) : [];
     return `<div class="screen armory"><div class="topbar"><h1>Armory</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
-      <div class="unitsel"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-atab="${t[0]}" class="${am.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+      <div class="unitsel${am.tab === 'guns' ? ' gsm' : ''}"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-atab="${t[0]}" class="${am.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
         ${am.tab === 'loadout' ? loadoutList() : am.tab === 'guns' ? gunsmith.list(hg.nation) : `<div class="seg htabs" style="margin:.2em 0 .5em">${kinds.map((t) => `<button data-akind="${t[0]}" class="${am.kind === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         ${am.kind === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}${list.map(itemRow).join('')}`}
@@ -630,6 +630,9 @@ export const menus = {
     root.addEventListener('wheel', (e) => { if (shop() && e.target.id === 'hdrag') hg.zoom = clamp(hg.zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.6); }, { passive: true });
     root.addEventListener('change', (e) => { if (e.target.dataset.hunit !== undefined) { hg.unit = e.target.value; this.refresh(); } });
     root.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); if (b && b !== this._hov) { this._hov = b; audio.play('hover'); } else if (!b) this._hov = null; }); root.addEventListener('input', (e) => this.inputEv(e));
+    // the Gunsmith's sight cards: the one under the mouse is shown on the bench's gun (a finger taps instead: gunsmith.click)
+    const sightHover = (e, leave) => { if (cur !== 'armory' || am.tab !== 'guns' || e.pointerType !== 'mouse') return; const c = leave ? null : e.target.closest('[data-gscard]'); if (leave && e.relatedTarget && root.contains(e.relatedTarget)) return; if (gunsmith.hover(c ? c.dataset : null)) hangarPreview(); };
+    root.addEventListener('pointerover', (e) => sightHover(e, false)); root.addEventListener('pointerout', (e) => sightHover(e, true));
     el('notice').addEventListener('click', (e) => { if (e.target.dataset.act && this._noticeFn) this._noticeFn(); el('notice').hidden = true; });
     nation = save.data.last.nation; unit = save.data.last.unit;
   },
@@ -660,7 +663,7 @@ export const menus = {
   xpAnim: { skip: () => xpAnimStop(true), at: (k) => { xpAnimStop(false); xpAnimDraw(xa.from + (xa.to - xa.from) * k); }, get on() { return xa.on; } },
   // (also for checks: the screen that is open, whether the Armory's room is drawn, and whether a laser beam is drawn on the gun on show: null = no laser)
   get meleeShown() { return { id: mp.id, anim: mp.anim, t: mp.t, len: mp.len }; },   // the Armory's melee preview (checks)
-  get showing() { let beam = null; if (show.model) show.model.traverse((o) => { if (o.name === 'laser') beam = o.visible; }); return { screen: cur, unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')), room: !!(show.room && show.room.visible), beam }; },
+  get showing() { let beam = null; if (show.model) show.model.traverse((o) => { if (o.name === 'laser') beam = o.visible; }); return { screen: cur, unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')), room: !!(show.room && show.room.visible), beam, gun: show.unit === 'gun' && show.custom && show.custom.gun ? { id: show.custom.gun.id, fit: { ...show.custom.gun.fit } } : null }; },
   hide() { if (cur === 'customize') touch.customizeClose(); cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
   // (the list is copied before show(): show() adds the screen being left to it, which would make Back go forward again)
   back() { if (cur === 'pause') { app.resume(); return; } const prev = stack.pop(); if (prev) { const s = stack.slice(); this.show(prev, opts); stack = s; } else if (cur === 'nation' || cur === 'units') this.show(cur === 'units' ? 'nation' : 'title'); else this.show(app.state === 'paused' ? 'pause' : 'title'); },

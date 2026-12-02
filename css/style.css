@@ -216,6 +216,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gspm { margin: .2em 0; font-size: .86em; line-height: 1.35; } .gspm.good::before { content: "+ "; color: var(--good); font-weight: 700; } .gspm.cost::before { content: "\2212  "; color: var(--bad); font-weight: 700; }
 .gsret { display: block; width: 9em; height: 9em; margin: .5em auto; border-radius: .5em; border: 1px solid var(--line); }
 .gssw { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.15em; margin-right: .5em; border: 1px solid rgba(0, 0, 0, .6); }
+/* The Gunsmith's sight picker: cards in two columns (one where two do not fit). A card: name top left, lock state under it, a selection circle bottom left, the sight's icon on the right. */
+.sghead { margin-top: .8em; color: #e8edf1; letter-spacing: .18em; }
+html:not(.mobile) .screen.armory .unitsel.gsm { grid-template-columns: 27em 1fr 26em; }   /* the Gunsmith's list is a little wider on a desktop: two columns of sight cards */
+.sggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.8em, 1fr)); gap: .4em; margin-top: .4em; }
+.hitem.sgcard { grid-template-columns: minmax(0, 1fr) 4em; grid-template-rows: auto auto 1fr; gap: .1em .4em; margin-top: 0; min-height: 5.5em; padding: .5em .5em .5em .6em; border-left-width: 1px; align-items: start; }
+.hitem.sgcard b { grid-column: 1; grid-row: 1; font-size: .88em; letter-spacing: .05em; text-transform: uppercase; }
+.hitem.sgcard .st { grid-column: 1; grid-row: 2; align-self: start; font-size: .7em; white-space: normal; line-height: 1.35; } .hitem.sgcard .st em { display: block; font-style: normal; color: #d7dde2; }
+.hitem.sgcard.fit .st { color: #7fd08a; } .hitem.sgcard.iron { grid-column: 1 / -1; min-height: 4.2em; }
+.sgsel { grid-column: 1; grid-row: 3; align-self: end; width: 1em; height: 1em; box-sizing: border-box; border-radius: 50%; border: .14em solid #cfd6dc; }
+.sgcard.fit .sgsel { border-color: #7fd08a; background: radial-gradient(circle, #7fd08a 0 42%, transparent 48%); }
+.sgi { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 .06em .12em rgba(0, 0, 0, .55)); }
+.sgcard.locked .sgi { opacity: .72; } .sgcard:hover .sgi, .sgcard.on .sgi, .sgcard.tapped .sgi { opacity: 1; }
+.gspm.sgwhat { color: #d7dde2; } html.mobile .hitem.sgcard { grid-template-columns: minmax(0, 1fr) 5em; }
 /* ---- Armory (the marines' screen: Loadout, Gunsmith, Outfits). The Hangar's parts in dark locker steel under a warm work light; the room itself is drawn in 3D (armoryRoom in js/ui/menus.js) ---- */
 .screen.armory { --panel: rgba(17, 18, 19, .84); --line: rgba(226, 180, 120, .26); --dim: #b9b2a6; }
 .screen.armory .unitlist, .screen.armory .unitinfo { background: linear-gradient(180deg, rgba(40, 42, 44, .9), rgba(17, 18, 19, .9) 7em), repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 5.5em); border-top: .22em solid #c8873a; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), 0 .6em 1.6em rgba(0, 0, 0, .45); }

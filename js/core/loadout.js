@@ -9,10 +9,31 @@
 //                 ml: [melee ids bought] }    (and no `ml` and no `melee` in a loadout: the Navy Knife, which everyone has)
 import { save } from './save.js';
 import { econ } from './economy.js';
-import { GUN, ATT, RET, SHIELD, SHIELD_AI, MELEE_BY, MELEE_DEFAULT, gunsFor, defaultGun, cleanFit, unlockFor, ATTACHMENTS_PER_GUN, DEFAULT_RETICLE, LONG_M, NATION_KEYS, SLOT_ORDER } from './arsenal.js';
+//
+// SIGHTS (since the sight types and variants): `att` holds '<gun>:<type id>' for a sight TYPE unlocked on a gun
+// ('m4a1:holo', 'usp45:reddot': it brings the type's first variant that fits the gun) and '<gun>:<variant id>' for a
+// cosmetic variant ('m4a1:holo_b'). A fit's `sight` is a variant id ('holo_a') or a magnifying sight's id.
+// An OLDER save knows three sights by other names: `migrate` below carries them over, every time a save is loaded:
+//   '1x holographic'  att 'm4a1:holo'    fit sight 'holo'    ->  the Holo type and Holo A      ('m4a1:holo', 'm4a1:holo_a';  'holo_a')
+//   '1x reflex'       att 'usp45:reflex' fit sight 'reflex'  ->  the Reflex type and Reflex A  ('usp45:reflex', 'usp45:reflex_a'; 'reflex_a')
+//   '1x cobra'        att 'usp45:cobra'  fit sight 'cobra'   ->  the Red Dot type and Red Dot B ('usp45:reddot', 'usp45:reddot_b'; 'reddot_b')
+// Challenge counters are per gun (kills, aimed kills ...), never per sight, and each type keeps the challenge of the sight
+// it was made from, so progress carries over as it is.
+import { GUN, ATT, RET, SHIELD, SHIELD_AI, MELEE_BY, MELEE_DEFAULT, SIGHT_TYPE, OLD_SIGHTS, gunsFor, defaultGun, cleanFit, unlockFor, typeUnlock, sightBase, ATTACHMENTS_PER_GUN, DEFAULT_RETICLE, LONG_M, NATION_KEYS, SLOT_ORDER } from './arsenal.js';
 
 const blank = () => ({ own: [], att: [], ret: [], sh: [], ml: [], ch: {}, load: {} });
 const attKey = (gunId, attId) => (ATTACHMENTS_PER_GUN ? gunId + ':' + attId : attId);
+/** an older save's three sights become their types and variants (see the head of this file). Safe to run on any save, any number of times. */
+export function migrate(b) {
+  const att = new Set();
+  for (const k of b.att) {
+    const i = k.lastIndexOf(':'), gun = k.slice(0, i + 1), id = k.slice(i + 1), now = OLD_SIGHTS[id];
+    if (now) { att.add(gun + ATT[now].type); att.add(gun + now); } else att.add(k);   // (an unknown key is kept: it harms nothing)
+  }
+  b.att = [...att];
+  for (const n in b.load) { const fits = b.load[n] && b.load[n].fit; if (fits && typeof fits === 'object') for (const g in fits) { const f = fits[g]; if (f && typeof f === 'object' && OLD_SIGHTS[f.sight]) f.sight = OLD_SIGHTS[f.sight]; } }
+  return b;
+}
 const streak = {}; // kills with each gun in this life (not saved: a life does not outlast the page)
 
 export const loadout = {
@@ -23,6 +44,7 @@ export const loadout = {
       const b = blank(); d = d && typeof d === 'object' ? d : {};
       for (const k of ['own', 'att', 'ret', 'sh', 'ml']) b[k] = Array.isArray(d[k]) ? d[k].filter((x) => typeof x === 'string') : [];
       b.ch = d.ch && typeof d.ch === 'object' ? d.ch : {}; b.load = d.load && typeof d.load === 'object' ? d.load : {};
+      migrate(b);   // an older save's sights (holo, reflex, cobra) become Holo A, Reflex A, Red Dot B
       Object.defineProperty(b, '_ok', { value: save.data, enumerable: false }); // (checked once per loaded save; never written to it)
       e.guns = d = b;
     }
@@ -64,12 +86,22 @@ export const loadout = {
 
   // ---- what is owned ------------------------------------------------------------------------------------------------------------
   ownsGun(id) { const g = GUN[id]; if (!g || !g.ready) return false; return g.price === 0 || this.data.own.includes(id) || (!!g.unlock && this.progress(g.unlock.challenge, id).done); },
+  /** is a sight TYPE ('reddot' | 'holo' | 'reflex') unlocked on this gun: bought, or its challenge done */
+  ownsType(gunId, typeId) {
+    if (!GUN[gunId] || !SIGHT_TYPE[typeId]) return false;
+    return this.data.att.includes(attKey(gunId, typeId)) || this.progress(typeUnlock(gunId, typeId).challenge, gunId).done;
+  },
   ownsAtt(gunId, attId) {
     const g = GUN[gunId], a = ATT[attId]; if (!g || !a) return false;
     if (!a.unlock) return true; // comes with the gun
+    if (a.type) {   // a sight variant: its type must be unlocked on the gun; then the type's own variant is there, a cosmetic one is bought or earned
+      if (!this.ownsType(gunId, a.type)) return false;
+      if (!a.look || sightBase(gunId, a.type) === attId) return true;
+    }
     return this.data.att.includes(attKey(gunId, attId)) || this.progress(unlockFor(gunId, attId).challenge, gunId).done;
   },
-  ownsRet(id) { const r = RET[id]; if (!r) return false; if (r.money) return !!r.enabled && this.data.ret.includes(id); return r.price === 0 || this.data.ret.includes(id); },
+  // (an exclusive colour is never for sale: it is owned once its id is in the list, which only its event writes)
+  ownsRet(id) { const r = RET[id]; if (!r) return false; if (r.money) return !!r.enabled && this.data.ret.includes(id); if (r.exclusive) return this.data.ret.includes(id); return r.price === 0 || this.data.ret.includes(id); },
 
   // ---- buying with Credits: { ok } or { ok: false, need } (need = Credits short), as cosmetics.buy -------------------------------
   pay(price, list, key) {
@@ -82,9 +114,15 @@ export const loadout = {
   buyAtt(gunId, attId) {
     const g = GUN[gunId], a = ATT[attId]; if (!g || !a || !g.ready || !(g.slots[a.slot] || []).includes(attId) || !this.ownsGun(gunId)) return { ok: false };
     if (this.ownsAtt(gunId, attId)) return { ok: true };
+    if (a.type) {
+      // a sight variant. The type is not unlocked on this gun yet: its own variant buys the TYPE (the type's price); a
+      // cosmetic variant has to wait for the type. The type is there: the cosmetic variant is its own price.
+      if (!this.ownsType(gunId, a.type)) return sightBase(gunId, a.type) === attId ? this.pay(typeUnlock(gunId, a.type).credits, this.data.att, attKey(gunId, a.type)) : { ok: false, needs: a.type, why: `Unlock the ${SIGHT_TYPE[a.type].name} sight on this gun first.` };
+      return this.pay(a.look.credits, this.data.att, attKey(gunId, attId));
+    }
     return this.pay(a.unlock.credits, this.data.att, attKey(gunId, attId));
   },
-  buyRet(id) { const r = RET[id]; if (!r) return { ok: false }; if (r.money) return { ok: false, soon: true }; /* real money: switched off */ if (this.ownsRet(id)) return { ok: true }; return this.pay(r.price, this.data.ret, id); },
+  buyRet(id) { const r = RET[id]; if (!r) return { ok: false }; if (r.money) return { ok: false, soon: true }; /* real money: switched off */ if (this.ownsRet(id)) return { ok: true }; if (r.exclusive) return { ok: false, exclusive: true }; /* not for sale */ return this.pay(r.price, this.data.ret, id); },
   // ---- shields: bought with Credits, one carried per nation (or none) ----
   ownsShield(id) { const s = SHIELD[id]; return !!s && s.ready && this.data.sh.includes(id); },
   buyShield(id) { const s = SHIELD[id]; if (!s || !s.ready) return { ok: false }; if (this.ownsShield(id)) return { ok: true }; return this.pay(s.price, this.data.sh, id); },
@@ -122,7 +160,7 @@ export const loadout = {
     if (!attId && g.noEmpty && g.noEmpty.includes(slot)) return { ok: false, why: 'This slot cannot be left empty.' };
     const s = this.set(nation), f = this.fit(nation, gunId); f[slot] = attId || ''; s.fit[gunId] = f; save.write(); return { ok: true };
   },
-  setRet(nation, id) { if (!this.ownsRet(id)) return { ok: false, why: RET[id] && RET[id].money ? 'Coming soon.' : 'Not owned yet.' }; this.set(nation).ret = id; save.write(); return { ok: true }; },
+  setRet(nation, id) { if (!this.ownsRet(id)) return { ok: false, why: RET[id] && RET[id].money ? 'Coming soon.' : RET[id] && RET[id].exclusive ? 'An exclusive: it cannot be bought.' : 'Not owned yet.' }; this.set(nation).ret = id; save.write(); return { ok: true }; },
   /** what the player's marine of this nation carries into battle: { main: { id, fit }, side: { id, fit }, ret, shield ('' = none), melee } */
   carry(nation) { const s = this.set(nation); return { main: { id: s.main, fit: this.fit(nation, s.main) }, side: { id: s.side, fit: this.fit(nation, s.side) }, ret: s.ret, shield: s.shield || '', melee: s.melee }; },
   /** a computer-controlled marine's guns: the nation's default rifle and pistol with a plausible mix of attachments */
@@ -130,8 +168,8 @@ export const loadout = {
     const roll = (table) => { let r = rnd(); for (const [id, p] of table) { if ((r -= p) < 0) return id; } return ''; };
     const m = defaultGun(nation, 'main').id, s = defaultGun(nation, 'side').id;
     return {
-      main: { id: m, fit: cleanFit(m, { sight: roll([['', 0.45], ['holo', 0.3], ['acog', 0.15], ['scope3', 0.1]]), under: roll([['', 0.4], ['vgrip', 0.2], ['agrip', 0.15], ['laser', 0.1], ['light', 0.15]]), muzzle: roll([['', 0.55], ['fhider', 0.2], ['supp', 0.1], ['brake', 0.15]]) }) },
-      side: { id: s, fit: cleanFit(s, { sight: roll([['', 0.75], ['reflex', 0.15], ['cobra', 0.1]]), under: roll([['', 0.7], ['light', 0.2], ['laser', 0.1]]), muzzle: roll([['', 0.85], ['supp', 0.1], ['brake', 0.05]]) }) },
+      main: { id: m, fit: cleanFit(m, { sight: roll([['', 0.45], ['holo_a', 0.3], ['acog', 0.15], ['scope3', 0.1]]), under: roll([['', 0.4], ['vgrip', 0.2], ['agrip', 0.15], ['laser', 0.1], ['light', 0.15]]), muzzle: roll([['', 0.55], ['fhider', 0.2], ['supp', 0.1], ['brake', 0.15]]) }) },
+      side: { id: s, fit: cleanFit(s, { sight: roll([['', 0.75], ['reflex_a', 0.15], ['reddot_b', 0.1]]), under: roll([['', 0.7], ['light', 0.2], ['laser', 0.1]]), muzzle: roll([['', 0.85], ['supp', 0.1], ['brake', 0.05]]) }) },
       ret: DEFAULT_RETICLE,
       shield: rnd() < SHIELD_AI.share ? (rnd() < SHIELD_AI.heavy ? 'heavy' : 'tactical') : '',   // some carry a shield (js/core/arsenal.js SHIELD_AI)
       melee: MELEE_DEFAULT,   // every computer-controlled marine carries the service knife

@@ -92,8 +92,8 @@ export const dev = {
   // lock with a throwaway code: dev.lockHash(dev.codeHash('<any throwaway text>')), then dev.unlock('<the same text>').
   unlock(code) { const r = devlock.submit(code); if (r === 'ok') openPanel(); return r; },
   // Marine guns, for looking and for checks. Behind the passcode lock: it hands the player's marine parts that may not be
-  // owned (for this battle only; the save is not touched). dev.gun({ sight: 'holo', under: 'laser', muzzle: 'supp' },
-  // { sight: 'reflex' }, 'ocean') fits the main gun and the sidearm and sets the reticle colour; dev.aim(true) brings the
+  // owned (for this battle only; the save is not touched). dev.gun({ sight: 'holo_a', under: 'laser', muzzle: 'supp' },
+  // { sight: 'reflex_a' }, 'ocean') fits the main gun and the sidearm and sets the reticle colour; dev.aim(true) brings the
   // sight up and runs the game on until it is there.
   gun(main = {}, side = {}, ret = 'red') {
     if (!devlock.open) return false; const S = window.__steelTide, u = S.player.unit; if (!u || u.kind !== 'soldier') return false;

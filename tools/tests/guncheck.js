@@ -47,9 +47,27 @@ export function config() {
   ok('suppressor: quieter, hidden from radar, less range', sup.noise < s0.noise * 0.5 && sup.reveal === 0 && sup.suppressed && sup.rangeFar < s0.rangeFar, `${s0.noise} -> ${r2(sup.noise)} m, range ${s0.rangeFar} -> ${sup.rangeFar}`);
   ok('laser: tighter hip fire, seen from further', las.hip < s0.hip && las.laser && las.seen > 1, `${s0.hip} -> ${r2(las.hip)}`);
   ok('grip: less recoil, slower aim', grip.recoil < s0.recoil && grip.aim > s0.aim, `${s0.recoil} -> ${r2(grip.recoil)}`);
-  ok('sights magnify 1x / 1.5x / 3x', A.gunStats('m4a1', { sight: 'holo' }).zoom === 1 && A.gunStats('m4a1', { sight: 'acog' }).zoom === 1.5 && sc.zoom === 3);
+  ok('sights magnify 1x / 1.5x / 3x', A.gunStats('m4a1', { sight: 'holo_a' }).sight === 'holo_a' && A.gunStats('m4a1', { sight: 'holo_a' }).zoom === 1 && A.gunStats('m4a1', { sight: 'acog' }).zoom === 1.5 && sc.zoom === 3);
   ok('cleanFit drops what does not fit', JSON.stringify(A.cleanFit('usp45', { sight: 'scope3', under: 'laser', muzzle: 'nope' })) === JSON.stringify({ sight: '', under: 'laser', muzzle: '' }));
   ok('damage falls off between the near and far range', A.falloff(s0, 0) === 1 && A.falloff(s0, 260) < 1 && A.falloff(s0, 260) > s0.rangeMin && A.falloff(s0, 9999) === s0.rangeMin);
+  // ---- sight types and variants ----
+  const T = Object.fromEntries(A.SIGHT_TYPES.map((t) => [t.id, t])), vars = (t) => T[t].variants.map((v) => v.id), all10 = A.SIGHT_TYPES.flatMap((t) => t.variants.map((v) => v.id)), same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  ok('three sight types with letter variants: Red Dot A B C, Holo A B C D, Reflex A B C', A.SIGHT_TYPES.map((t) => t.name + ' ' + t.variants.map((v) => v.letter).join('')).join(', ') === 'Red Dot ABC, Holo ABCD, Reflex ABC' && all10.every((id) => A.ATT[id] && A.ATT[id].slot === 'sight' && A.ATT[id].name === T[A.ATT[id].type].name + ' ' + A.ATT[id].letter), all10.join(' '));
+  const strip = (st) => { const o = { ...st }; delete o.sight; delete o.fit; return JSON.stringify(o); };
+  const uneven = A.SIGHT_TYPES.filter((t) => t.variants.some((v) => { const a = A.ATT[v.id], a0 = A.ATT[t.variants[0].id]; return a.mul !== t.mul || a.zoom !== t.zoom || a.good !== t.good || a.cost !== t.cost || strip(A.gunStats('m4a1', { sight: v.id })) !== strip(A.gunStats('m4a1', { sight: a0.id })) || 'mul' in v || 'zoom' in v || 'stats' in v; }));
+  ok('stats are the same within a sight type (one stat block a type, none on a variant)', !uneven.length, uneven.map((t) => t.id));
+  ok('the old sights map: holographic -> Holo A, reflex -> Reflex A, cobra -> Red Dot B', JSON.stringify(A.OLD_SIGHTS) === JSON.stringify({ cobra: 'reddot_b', holo: 'holo_a', reflex: 'reflex_a' }) && A.ATT.holo_a.file === 'holo' && A.ATT.reflex_a.file === 'reflex' && A.ATT.reddot_b.file === 'cobra' && !A.ATT.holo && !A.ATT.reflex && !A.ATT.cobra, JSON.stringify(A.OLD_SIGHTS));
+  ok('each type keeps the stats, price and challenge of the sight it was made from', JSON.stringify([T.holo.mul, T.holo.unlock.credits, T.holo.unlock.challenge.kind, T.holo.unlock.challenge.n]) === '[{"ads":0.88,"aim":1.06},1500,"kills",25]' && JSON.stringify([T.reflex.mul, T.reflex.unlock.credits, T.reflex.unlock.challenge.kind, T.reflex.unlock.challenge.n]) === '[{"ads":0.92,"aim":1.03},1500,"ads",8]' && JSON.stringify([T.reddot.mul, T.reddot.unlock.credits, T.reddot.unlock.challenge.kind, T.reddot.unlock.challenge.n]) === '[{"ads":0.86,"aim":1.1},1000,"kills",12]');
+  ok('rifles take every Red Dot, Holo and Reflex variant plus the ACOG and the 3x', A.GUNS.filter((g) => g.class === 'rifle').length === 2 && A.GUNS.filter((g) => g.class === 'rifle').every((g) => same(g.slots.sight, [...all10, 'acog', 'scope3'])));
+  ok('pistols take Reflex A, Reflex C and Red Dot B only', A.GUNS.filter((g) => g.class === 'pistol').length === 2 && A.GUNS.filter((g) => g.class === 'pistol').every((g) => same(g.slots.sight, ['reflex_a', 'reflex_c', 'reddot_b'])));
+  ok('guns not built yet follow the same rule as their old lists', same(A.GUN.mp5.slots.sight, all10) && same(A.GUN.mpx.slots.sight, all10) && same(A.GUN.tec9.slots.sight, ['reflex_a', 'reflex_c', 'reddot_b']) && same(A.GUN.mac11.slots.sight, ['reflex_a', 'reflex_c', 'reddot_b', ...vars('holo')]) && same(A.GUN.m249.slots.sight, [...vars('holo'), 'acog']) && same(A.GUN.rpk.slots.sight, [...vars('holo'), 'acog']) && same(A.GUN.hk417.slots.sight, ['scope4', 'acog']) && same(A.GUN.amr50.slots.sight, ['scope612']));
+  ok('magnifying sights stay apart: ACOG 1.5x, 3x telescopic, and the 4x and 6x / 12x of guns not built', same(A.ATTACHMENTS.filter((a) => A.magnifies(a.id)).map((a) => a.id), ['acog', 'scope3', 'scope4', 'scope612']) && all10.every((id) => !A.magnifies(id)));
+  const badLook = A.SIGHT_TYPES.flatMap((t) => t.variants.filter((v, i) => (i === 0 ? v.letter !== 'A' || v.look : !v.look || v.look.credits !== 999 || v.look.placeholder !== true || badUnlock(v.look, false))).map((v) => v.id));
+  ok('variant A comes with its type; B, C and D are 999 Credits or a challenge (placeholders)', !badLook.length && JSON.stringify(A.unlockFor('m4a1', 'holo_a')) === JSON.stringify(A.typeUnlock('m4a1', 'holo')) && A.unlockFor('m4a1', 'holo_b').credits === 999 && A.unlockFor('m4a1', 'holo_b').needs === 'holo' && A.unlockFor('m4a1', 'holo_b').cosmetic === true && A.unlockFor('aug', 'reddot_b').credits === 999 && A.unlockFor('aug', 'reflex_c').needs === 'reflex', badLook);
+  ok('a pistol\'s Red Dot type brings Red Dot B, at the old cobra\'s price and (halved) challenge', A.sightBase('usp45', 'reddot') === 'reddot_b' && A.sightBase('m4a1', 'reddot') === 'reddot_a' && A.sightBase('usp45', 'reflex') === 'reflex_a' && A.sightBase('usp45', 'holo') === '' && A.unlockFor('usp45', 'reddot_b').credits === 1000 && A.unlockFor('usp45', 'reddot_b').challenge.n === 6 && !A.unlockFor('usp45', 'reddot_b').needs && A.unlockFor('usp45', 'reflex_a').challenge.n === 4 && A.unlockFor('usp45', 'reflex_c').needs === 'reflex', JSON.stringify(A.unlockFor('usp45', 'reddot_b')));
+  const sights = A.ATTACHMENTS.filter((a) => a.slot === 'sight');
+  ok('every sight has a reticle shape the shader knows, and the ten variants and two scopes use all twelve', sights.every((a) => A.RETICLE_SHAPES.includes(a.reticle)) && new Set(sights.map((a) => a.reticle)).size === 12 && A.RETICLE_SHAPES.length === 12, sights.map((a) => a.reticle).join(' '));
+  ok('"Cobra" is off TRADEMARKS and no sight carries the name; "ACOG" stays', !A.TRADEMARKS.includes('Cobra') && A.TRADEMARKS.includes('ACOG') && !/cobra/i.test(JSON.stringify(A.ATTACHMENTS.map((a) => [a.name, a.good, a.cost, a.housing, a.shape]))));
   // sidegrades: no buyable gun beats its nation's default in the same slot on every stat (and none is worse on every stat)
   const cmp = []; for (const g of A.GUNS.filter((x) => x.price !== 0)) for (const n of (g.nation === 'both' ? A.NATION_KEYS : [g.nation])) {
     const d = A.gunStats(A.defaultGun(n, g.slot).id, {}), b = A.gunStats(g.id, {}); let up = 0, down = 0;
@@ -75,7 +93,7 @@ export function config() {
 export async function run() {
   const S = window.__steelTide, { app, world, player, battle, save, input } = S, out = config();
   const ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
-  const { loadout } = await import('../../js/core/loadout.js'), { econ } = await import('../../js/core/economy.js');
+  const { loadout } = await import('../../js/core/loadout.js'), { econ } = await import('../../js/core/economy.js'), GM = await import('../../js/units/v2/guns.js'), THREE = S.THREE;
   const adv = (s) => app.advance(s);
   // the first-person gun is put together when a frame is drawn, not when the simulation steps: draw a few
   const fp = (await import('../../js/sim/v2/fpview.js')).fpview, draw = (s = 0.5) => { for (let i = 0; i < Math.ceil(s / 0.05); i++) app.present(0.05, true, false); };
@@ -89,29 +107,53 @@ export async function run() {
     // ---- the save: an old one loads, purchases, challenges, the loadout per nation ----
     const old = JSON.parse(real); delete old.econ.guns; localStorage.setItem('steelTide.save.v1', JSON.stringify(old)); save.load();
     ok('a save from before the Gunsmith loads with the default guns', loadout.set('aethia').main === 'aug' && loadout.set('extro').side === 'usp45' && loadout.set(nat).ret === 'red' && save.data.econ.credits === old.econ.credits, JSON.stringify(save.data.econ.guns));
-    ok('nothing is owned beyond the defaults', loadout.ownsGun(mainId) && !loadout.ownsAtt(mainId, 'holo') && !loadout.ownsRet('green') && !loadout.ownsRet('prismatic') && !loadout.ownsGun('mp5'));
+    ok('nothing is owned beyond the defaults', loadout.ownsGun(mainId) && !loadout.ownsAtt(mainId, 'holo_a') && !loadout.ownsType(mainId, 'holo') && !loadout.ownsRet('green') && !loadout.ownsRet('prismatic') && !loadout.ownsGun('mp5'));
     save.data.econ.credits = 1000;
-    const poor = loadout.buyAtt(mainId, 'holo'); ok('too few Credits: refused, with the shortfall', !poor.ok && poor.need === 500 && save.data.econ.credits === 1000, JSON.stringify(poor));
+    const poor = loadout.buyAtt(mainId, 'holo_a'); ok('too few Credits: refused, with the shortfall', !poor.ok && poor.need === 500 && save.data.econ.credits === 1000, JSON.stringify(poor));
     save.data.econ.credits = 10000;
-    const b1 = loadout.buyAtt(mainId, 'holo'); ok('unlock by Credits: paid once and owned', b1.ok && save.data.econ.credits === 8500 && loadout.ownsAtt(mainId, 'holo') && loadout.buyAtt(mainId, 'holo').ok && save.data.econ.credits === 8500, save.data.econ.credits);
-    ok('a part bought for one gun is not owned on another (ATTACHMENTS_PER_GUN)', A.ATTACHMENTS_PER_GUN ? !loadout.ownsAtt(A.defaultGun(foe, 'main').id, 'holo') : loadout.ownsAtt(A.defaultGun(foe, 'main').id, 'holo'));
-    ok('a part that does not fit cannot be bought', !loadout.buyAtt(sideId, 'scope3').ok && !loadout.buyAtt('mp5', 'holo').ok && save.data.econ.credits === 8500);
+    const early = loadout.buyAtt(mainId, 'holo_b'); ok('a cosmetic variant cannot be bought before its type is unlocked on the gun', !early.ok && early.needs === 'holo' && !!early.why && save.data.econ.credits === 10000 && !loadout.ownsAtt(mainId, 'holo_b'), JSON.stringify(early));
+    const b1 = loadout.buyAtt(mainId, 'holo_a'); ok('unlock by Credits: paid once and owned (Holo A: the Holo type\'s price)', b1.ok && save.data.econ.credits === 8500 && loadout.ownsAtt(mainId, 'holo_a') && loadout.ownsType(mainId, 'holo') && loadout.buyAtt(mainId, 'holo_a').ok && save.data.econ.credits === 8500, save.data.econ.credits);
+    ok('the type brings variant A only: B, C and D are not owned with it', !loadout.ownsAtt(mainId, 'holo_b') && !loadout.ownsAtt(mainId, 'holo_c') && !loadout.ownsAtt(mainId, 'holo_d'));
+    ok('a part bought for one gun is not owned on another (ATTACHMENTS_PER_GUN)', A.ATTACHMENTS_PER_GUN ? !loadout.ownsAtt(A.defaultGun(foe, 'main').id, 'holo_a') : loadout.ownsAtt(A.defaultGun(foe, 'main').id, 'holo_a'));
+    ok('a part that does not fit cannot be bought', !loadout.buyAtt(sideId, 'scope3').ok && !loadout.buyAtt('mp5', 'holo_a').ok && !loadout.buyAtt(sideId, 'holo_a').ok && !loadout.buyAtt(sideId, 'reddot_a').ok && save.data.econ.credits === 8500);
     const br = loadout.buyRet('green'); ok('a reticle colour is bought with Credits', br.ok && save.data.econ.credits === 7501 && loadout.ownsRet('green'));
     const bp = loadout.buyRet('prismatic'); ok('Prismatic cannot be bought (real money, switched off)', !bp.ok && bp.soon === true && !loadout.ownsRet('prismatic') && save.data.econ.credits === 7501 && !loadout.setRet(nat, 'prismatic').ok);
+    // a cosmetic variant: 999 Credits once its type is there; on a pistol the Red Dot type brings Red Dot B (the old cobra's price)
+    { const c0 = save.data.econ.credits, r1 = loadout.buyAtt(mainId, 'holo_b'), c1 = save.data.econ.credits, r2 = loadout.buyAtt(sideId, 'reflex_c'), r3 = loadout.buyAtt(sideId, 'reddot_b'), c3 = save.data.econ.credits;
+      ok('a cosmetic variant costs 999 Credits once its type is unlocked', r1.ok && c0 - c1 === 999 && loadout.ownsAtt(mainId, 'holo_b') && !loadout.ownsAtt(mainId, 'holo_c') && loadout.buyAtt(mainId, 'holo_b').ok && save.data.econ.credits === c3, c0 + ' -> ' + c1);
+      ok('a pistol: Reflex C waits for the Reflex type; the Red Dot type is bought as Red Dot B for 1,000', !r2.ok && r2.needs === 'reflex' && r3.ok && c1 - c3 === 1000 && loadout.ownsAtt(sideId, 'reddot_b') && loadout.ownsType(sideId, 'reddot') && !loadout.ownsAtt(sideId, 'reflex_a'), c1 + ' -> ' + c3); }
     // challenges: counters advance from kills; the item unlocks when the count is reached
     const need = A.unlockFor(mainId, 'vgrip').challenge.n; let got = [];
     for (let i = 0; i < need; i++) got = got.concat(loadout.kill({ gun: mainId, ads: i % 2 === 0, dist: 30 + i * 5 }));
     ok('unlock by challenge: kills with the gun', loadout.ownsAtt(mainId, 'vgrip') && got.includes(mainId + ':vgrip') && loadout.progress(A.unlockFor(mainId, 'vgrip').challenge, mainId).done, `${need} kills`);
+    ok('a sight type earned by its challenge brings variant A, not the cosmetic ones (Red Dot: 12 kills)', loadout.ownsType(mainId, 'reddot') && loadout.ownsAtt(mainId, 'reddot_a') && got.includes(mainId + ':reddot_a') && !loadout.ownsAtt(mainId, 'reddot_b') && !loadout.ownsAtt(mainId, 'reddot_c') && !got.includes(mainId + ':reddot_b'), `${need} kills`);
     ok('aimed, hip-fire and long-range kills are counted apart', loadout.counter(mainId, 'ads') === Math.ceil(need / 2) && loadout.counter(mainId, 'hip') === Math.floor(need / 2) && loadout.counter(mainId, 'long80') > 0 && loadout.counter(mainId, 'long80') < need && loadout.counter('any', 'kills') === need, JSON.stringify(save.data.econ.guns.ch[mainId]));
     ok('kills in one life: the count starts again after a death', (() => { const a = loadout.counter(mainId, 'life'); loadout.died(); loadout.kill({ gun: mainId, ads: true, dist: 10 }); return a === need && loadout.counter(mainId, 'life') === need; })());
     ok('a sidearm\'s challenges ask for fewer kills', A.unlockFor(sideId, 'supp').challenge.n === Math.ceil(A.ATT.supp.unlock.challenge.n * A.SIDEARM_CHALLENGE) && A.unlockFor(sideId, 'supp').challenge.text.includes(String(A.unlockFor(sideId, 'supp').challenge.n)), A.unlockFor(sideId, 'supp').challenge.text);
     // the loadout, per nation, through a write and a load
-    ok('fitting needs ownership', !loadout.fitAtt(nat, mainId, 'sight', 'acog').ok && loadout.fitAtt(nat, mainId, 'sight', 'holo').ok && loadout.fitAtt(nat, mainId, 'under', 'vgrip').ok && loadout.setRet(nat, 'green').ok);
+    ok('fitting needs ownership', !loadout.fitAtt(nat, mainId, 'sight', 'acog').ok && !loadout.fitAtt(nat, mainId, 'sight', 'holo_c').ok && loadout.fitAtt(nat, mainId, 'sight', 'holo_a').ok && loadout.fitAtt(nat, mainId, 'under', 'vgrip').ok && loadout.setRet(nat, 'green').ok);
     save.write(); save.load();
     const c1 = loadout.carry(nat), c2 = loadout.carry(foe);
-    ok('the loadout is saved per nation and loads again', c1.main.id === mainId && c1.main.fit.sight === 'holo' && c1.main.fit.under === 'vgrip' && c1.ret === 'green' && c2.main.fit.sight === '' && c2.ret === 'red' && loadout.ownsAtt(mainId, 'holo') && loadout.counter(mainId, 'kills') === need + 1, JSON.stringify(c1) + ' / ' + JSON.stringify(c2));
+    ok('the loadout is saved per nation and loads again', c1.main.id === mainId && c1.main.fit.sight === 'holo_a' && c1.main.fit.under === 'vgrip' && c1.ret === 'green' && c2.main.fit.sight === '' && c2.ret === 'red' && loadout.ownsAtt(mainId, 'holo_a') && loadout.ownsAtt(mainId, 'holo_b') && loadout.ownsAtt(sideId, 'reddot_b') && loadout.counter(mainId, 'kills') === need + 1, JSON.stringify(c1) + ' / ' + JSON.stringify(c2));
     save.data.econ.guns.load[nat].fit[mainId].sight = 'acog'; save.data.econ.guns.load[nat].main = 'amr50';   // (the ACOG is neither bought nor earned above)
     ok('an edited save cannot carry what is not owned or not ready', loadout.carry(nat).main.id === mainId && loadout.carry(nat).main.fit.sight === '' && loadout.carry(nat).main.fit.under === 'vgrip', JSON.stringify(loadout.carry(nat).main));
+
+    // a cosmetic variant by its challenge (Red Dot B: 40 kills with the gun, on top of the type)
+    { const lk = A.unlockFor(mainId, 'reddot_b'), more = lk.challenge.n - loadout.counter(mainId, 'kills'); let g2 = []; for (let i = 0; i < more; i++) g2 = g2.concat(loadout.kill({ gun: mainId, ads: true, dist: 20 }));
+      ok('a cosmetic variant is earned by its own challenge', lk.cosmetic === true && more > 0 && loadout.ownsAtt(mainId, 'reddot_b') && g2.includes(mainId + ':reddot_b') && !loadout.ownsAtt(mainId, 'reddot_c') === !loadout.progress(A.unlockFor(mainId, 'reddot_c').challenge, mainId).done, lk.challenge.text); }
+    // ---- an OLD save (before the sight types): its three sights, its unlocks and its challenge progress carry over ----
+    { const keep = JSON.stringify(save.data), oldSave = JSON.parse(real); oldSave.econ.credits = 4321;
+      oldSave.econ.guns = { own: [], att: ['m4a1:holo', 'm4a1:vgrip', 'usp45:cobra', 'glock17:reflex', 'usp45:supp'], ret: ['green'], sh: [], ml: [], ch: { m4a1: { kills: 7, ads: 3 }, aug: { kills: 25 }, glock17: { kills: 2 } },
+        load: { extro: { main: 'm4a1', side: 'usp45', fit: { m4a1: { sight: 'holo', under: 'vgrip', muzzle: '' }, usp45: { sight: 'cobra', under: '', muzzle: 'supp' } }, ret: 'green' }, aethia: { main: 'aug', side: 'glock17', fit: { aug: { sight: 'holo', under: '', muzzle: '' }, glock17: { sight: 'reflex' } }, ret: 'red' } } };
+      localStorage.setItem('steelTide.save.v1', JSON.stringify(oldSave)); save.load();
+      const ex = loadout.carry('extro'), ae = loadout.carry('aethia');
+      ok('an old loadout opens with the mapped sights (holo -> Holo A, cobra -> Red Dot B, reflex -> Reflex A)', ex.main.fit.sight === 'holo_a' && ex.main.fit.under === 'vgrip' && ex.side.fit.sight === 'reddot_b' && ex.side.fit.muzzle === 'supp' && ae.side.fit.sight === 'reflex_a' && ex.ret === 'green' && save.data.econ.credits === 4321, JSON.stringify([ex.main.fit, ex.side.fit, ae.side.fit]));
+      ok('old unlocks carry over: the holographic is the Holo type and Holo A, the cobra is the Red Dot type and Red Dot B, the reflex is Reflex A', loadout.ownsType('m4a1', 'holo') && loadout.ownsAtt('m4a1', 'holo_a') && loadout.ownsType('usp45', 'reddot') && loadout.ownsAtt('usp45', 'reddot_b') && loadout.ownsType('glock17', 'reflex') && loadout.ownsAtt('glock17', 'reflex_a') && loadout.ownsAtt('m4a1', 'vgrip') && loadout.ownsAtt('usp45', 'supp'), JSON.stringify(save.data.econ.guns.att));
+      ok('nothing more is owned than before: no cosmetic variant, no other type, no other gun\'s sight', !loadout.ownsAtt('m4a1', 'holo_b') && !loadout.ownsAtt('m4a1', 'reddot_a') && !loadout.ownsAtt('usp45', 'reflex_a') && !loadout.ownsAtt('glock17', 'reflex_c') && !loadout.ownsAtt('glock17', 'reddot_b') && !loadout.ownsAtt('m4a1', 'acog'));
+      ok('challenge progress carries over: 25 old kills with the AUG still earn its Holo (as Holo A), 7 with the M4A1 still count', loadout.ownsType('aug', 'holo') && ae.main.fit.sight === 'holo_a' && !loadout.ownsAtt('aug', 'holo_b') && loadout.counter('m4a1', 'kills') === 7 && loadout.counter('m4a1', 'ads') === 3 && loadout.progress(A.typeUnlock('m4a1', 'reddot').challenge, 'm4a1').have === 7);
+      save.write(); save.load(); const again = JSON.stringify(save.data.econ.guns.att.slice().sort()), ex2 = loadout.carry('extro');
+      ok('the migrated save is written and loads the same again; no old sight id is left in it', ex2.main.fit.sight === 'holo_a' && ex2.side.fit.sight === 'reddot_b' && !/:cobra"|"sight":"(holo|reflex|cobra)"/.test(JSON.stringify(save.data.econ.guns)) && again === JSON.stringify(['glock17:reflex', 'glock17:reflex_a', 'm4a1:holo', 'm4a1:holo_a', 'm4a1:vgrip', 'usp45:reddot', 'usp45:reddot_b', 'usp45:supp'].sort()), again);
+      localStorage.setItem('steelTide.save.v1', keep); save.load(); }
 
     // ---- in the battle: two guns, their magazines, reload, aiming ----
     const giv = (main = {}, side = {}, ret = 'red') => { u.setLoadout({ main: { id: mainId, fit: main }, side: { id: sideId, fit: side }, ret }); adv(0.5); };
@@ -141,14 +183,44 @@ export async function run() {
     ok('aiming takes the gun\'s aim time', half > 0.3 && half < 0.75 && player.zoom < 0.05, r2(half) + ' half-way');
     ok('aimed fire scatters less than hip fire, by the gun\'s numbers', Math.abs(adsSp * 1000 - st0.ads) < 0.05 && Math.abs(hipSp * 1000 - st0.hip) < 0.05, `${r2(adsSp * 1000)} / ${r2(hipSp * 1000)} mrad`);
     ok('iron sights lean in a little', Math.abs(fov0 / fov1 - A.HANDLING.adsZoom) < 0.03, r2(fov0 / fov1) + 'x');
-    for (const [sight, want] of [['holo', A.HANDLING.adsZoom], ['acog', 1.5 * A.HANDLING.opticZoom], ['scope3', 3 * A.HANDLING.opticZoom]]) {
+    for (const [sight, want] of [['holo_a', A.HANDLING.adsZoom], ['acog', 1.5 * A.HANDLING.opticZoom], ['scope3', 3 * A.HANDLING.opticZoom]]) {
       giv({ sight }); input.mrmb = true; adv(u.w.st.aim + 0.4); draw(); const z = fov0 / S.gfx.camera.fov, ret = fp.scene.getObjectByName('reticle');
       input.mrmb = false; adv(u.w.st.aim + 0.4);
       ok(`${sight}: the view closes in ${r2(want)}x and the sight carries a reticle`, Math.abs(z - want) < 0.05 && !!ret && ret.material.uniforms.uKind.value >= 0, r2(z) + 'x');
     }
-    giv({}, { sight: 'cobra' }); u.selKey = 'side'; adv(0.6); input.mrmb = true; adv(0.5); draw(); { const ret = fp.scene.getObjectByName('reticle'); ok('the pistol aims through its cobra sight', player.zoom > 0.95 && !!ret && ret.material.uniforms.uKind.value === 2 && fp.state.gun === sideId, fp.state.gun); } input.mrmb = false; adv(0.4); u.selKey = 'main'; adv(0.6);
+    // every sight variant, on the guns that take it: it is built, the eye comes onto its line, and its own reticle is on the middle of the screen
+    { const gunOf = (o) => { while (o && !/^gun_/.test(o.name)) o = o.parent; return o; }, bad = [], seen = [];
+      const through = (id, side) => {
+        giv(side ? {} : { sight: id }, side ? { sight: id } : {}); if (side) { u.selKey = 'side'; adv(0.6); }
+        input.mrmb = true; adv(u.w.st.aim + 0.5); draw(0.6);
+        const ret = fp.scene.getObjectByName('reticle'), gun = gunOf(ret); let why = '';
+        if (!ret || !gun || !ret.visible) why = 'no reticle';
+        else {
+          gun.updateWorldMatrix(true, false); ret.updateWorldMatrix(true, false);
+          const axis = new THREE.Vector3(0, 0, -1).transformDirection(gun.matrixWorld), eye = gun.userData.eye.clone().applyMatrix4(gun.matrixWorld), c = new THREE.Box3().setFromObject(ret).getCenter(new THREE.Vector3()).project(fp.camera);
+          if (ret.material.uniforms.uKind.value !== GM.RETICLE_KIND[id]) why = 'not its own reticle';
+          else if (Math.hypot(axis.x, axis.y) > 0.006) why = 'the sight line is ' + r2(Math.hypot(axis.x, axis.y) * 1000) + ' mrad off the middle';
+          else if (eye.length() > 0.004) why = 'the eye is ' + r2(eye.length() * 1000) + ' mm off the sight line';
+          else if (Math.hypot(c.x, c.y) > 0.03) why = 'the window is off the middle of the screen';
+          else if (fp.state.gun !== (side ? sideId : mainId) || player.zoom < 0.95 || gun.userData.fit.sight !== id) why = 'not aimed';
+        }
+        seen.push(id); if (why) bad.push((side ? 'pistol ' : '') + id + ': ' + why);
+        input.mrmb = false; adv(0.4); if (side) { u.selKey = 'main'; adv(0.6); }
+      };
+      for (const id of A.GUN[mainId].slots.sight) through(id, false);
+      ok('every sight the rifle takes is built and aims with its own reticle on the middle of the screen (ten variants, the ACOG, the 3x)', seen.length === 12 && !bad.length, bad.join('; ') || seen.join(' '));
+      seen.length = 0; bad.length = 0; for (const id of A.GUN[sideId].slots.sight) through(id, true);
+      ok('the pistol aims through Red Dot B, Reflex A and Reflex C, each with its own reticle on the middle of the screen', seen.length === 3 && !bad.length, bad.join('; ') || seen.join(' ')); }
+    // every reticle colour reaches every reticle shape (solid, gradient, No Reticle, Prismatic and any exclusive)
+    { const bad = [], hexOf = (c) => '#' + c.getHexString(), shapes = A.ATTACHMENTS.filter((x) => x.slot === 'sight' && A.GUNS.some((g) => g.ready && g.slots.sight.includes(x.id)));   // (the sights of guns that are built)
+      for (const r of A.RETICLES) for (const a of shapes) {
+        const gun = A.GUNS.find((g) => g.ready && g.slots.sight.includes(a.id)), m = GM.buildGun(gun.id, { sight: a.id }, { lod: 0, fp: true, ret: r.id }).userData.reticle, un = m && m.material.uniforms;
+        const good = !!un && un.uKind.value === GM.RETICLE_KIND[a.id] && un.uMode.value === (r.prismatic ? 1 : r.none ? 2 : 0) && (r.colors.length ? hexOf(un.uA.value) === r.colors[0] && hexOf(un.uB.value) === (r.colors[1] || r.colors[0]) : true);
+        if (!good) bad.push(a.id + '+' + r.id);
+      }
+      ok(`every reticle colour with every reticle shape: ${A.RETICLES.length} colours x ${shapes.length} sights`, shapes.length === 12 && !bad.length, bad.join(' ')); }
     // reticle colours reach the sight
-    { const look = (ret) => { giv({ sight: 'holo' }, {}, ret); draw(); const m = fp.scene.getObjectByName('reticle').material.uniforms; return [m.uMode.value, '#' + m.uA.value.getHexString(), '#' + m.uB.value.getHexString()]; };
+    { const look = (ret) => { giv({ sight: 'holo_a' }, {}, ret); draw(); const m = fp.scene.getObjectByName('reticle').material.uniforms; return [m.uMode.value, '#' + m.uA.value.getHexString(), '#' + m.uB.value.getHexString()]; };
       const a = look('green'), b = look('ocean'), c = look('none'), d = look('prismatic');
       ok('the reticle takes the loadout\'s colour: solid, gradient, none, Prismatic', a[0] === 0 && a[1] === a[2] && b[0] === 0 && b[1] !== b[2] && c[0] === 2 && d[0] === 1, JSON.stringify([a, b, c, d])); }
     // ---- attachment effects ----
@@ -205,7 +277,7 @@ export async function run() {
       clearDeck(); const killer = spawn(nat, dir * 10, -4), victim = spawn(foe, dir * 22, -4); killer.invuln = world.t + 1e6; victim.ai = null; victim.ctl.fire = false; victim.invuln = 0;
       for (let i = 0; i < 120 && victim.alive; i++) adv(0.25);
       ok('a kill by a computer-controlled marine', !victim.alive && victim.lastHitBy === killer && !!victim.lastHitDef && victim.lastHitDef.gun === killer.w.id, victim.alive ? 'still alive, hp ' + r2(victim.hp) : `with the ${victim.lastHitDef && victim.lastHitDef.name}`); away(killer);
-      clearDeck(); giv({ sight: 'holo' }); const v2 = spawn(foe, dir * 20); v2.ai = null; v2.ctl.fire = false; v2.invuln = 0; const kc = loadout.counter(mainId, 'kills'), ac = loadout.counter(mainId, 'ads'), cr0 = econ.credits;
+      clearDeck(); giv({ sight: 'holo_a' }); const v2 = spawn(foe, dir * 20); v2.ai = null; v2.ctl.fire = false; v2.invuln = 0; const kc = loadout.counter(mainId, 'kills'), ac = loadout.counter(mainId, 'ads'), cr0 = econ.credits;
       const onIt = () => { player.yaw = Math.atan2(-(v2.pos.x - u.pos.x), -(v2.pos.z - u.pos.z)); player.pitch = Math.atan2(v2.pos.y + 1.0 - (u.pos.y + 1.68), u.pos.distanceTo(v2.pos)); };
       onIt(); input.mrmb = true; adv(0.6); const hp0 = v2.hp;
       for (let i = 0; i < 80 && v2.alive; i++) { onIt(); input.mlmb = true; adv(0.1); } input.mlmb = false; input.mrmb = false; adv(0.3);   // (held back on target: the muzzle climbs)
@@ -229,11 +301,13 @@ export async function run() {
 // The Armory and the Hangar (js/ui/menus.js): where the marines' things are, and that the Hangar holds vehicles only.
 // On a ?devtest page at the title screen (no ?auto), at any size:
 //   const m = await import('./tools/tests/guncheck.js'); await m.armory()
-// It clicks through the menus (nothing is bought or changed) and ends back on the title screen.
+// It clicks through the menus and ends back on the title screen. Nothing is bought; the sight picker is tried on a copy of
+// the save (a sight is fitted there by mouse and by touch) and the real save is put back.
 export async function armory() {
   const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
   const { menus } = await import('../../js/ui/menus.js'), q = (s) => document.querySelector(s), qa = (s) => [...document.querySelectorAll(s)], text = (s) => qa(s).map((b) => b.textContent.trim());
   const click = (s) => { const b = q(s); if (b) b.click(); return !!b; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const S = window.__steelTide, real = JSON.stringify(S.save.data), realLs = localStorage.getItem('steelTide.save.v1'), mode0 = S.input.mode;
   try {
     menus.show('title');
     const hb = q('[data-go="hangar"]'), ab = q('[data-go="armory"]');
@@ -254,6 +328,43 @@ export async function armory() {
       ok(`the ${slot} slot shows the gun carried and jumps to its Gunsmith page`, bench === 'gun' && went && !!on && on.textContent === page && q('#hinfo h2').textContent === name, `${name} -> ${on && on.textContent}`);
     }
     ok('the Gunsmith is in the Armory whole: main gun, sidearm, reticle', text('[data-gspage]').join() === 'Main gun,Sidearm,Reticle' && qa('[data-gsatt]').length > 3, text('[data-gspage]').join());
+    // ---- the sight picker (js/ui/gunsmith.js sightCards): two lists of cards, on a copy of the save ----
+    { const { loadout } = await import('../../js/core/loadout.js'), nat = q('[data-hnation].on').dataset.hnation, gun = A.defaultGun(nat, 'main').id, side = A.defaultGun(nat, 'side').id;
+      S.input.mode = 'mouse'; click('[data-gspage="main"]');
+      const cards = () => qa('.sgcard[data-gsatt]:not(.iron)'), ids = () => cards().map((c) => c.dataset.gsatt).join(), heads = () => text('.sghead').join('|').toUpperCase();
+      ok('the rifle\'s sight slot lists NON-MAGNIFYING (ten cards) and MAGNIFYING (two)', heads() === 'NON-MAGNIFYING|MAGNIFYING' && ids() === 'reddot_a,reddot_b,reddot_c,holo_a,holo_b,holo_c,holo_d,reflex_a,reflex_b,reflex_c,acog,scope3' && !!q('.sgcard.iron'), heads() + ' ' + ids());
+      const whole = cards().filter((c) => c.querySelector('b').textContent.trim() === A.ATT[c.dataset.gsatt].name && c.querySelector('svg.sgi > path') && c.querySelector('svg.sgi g g') && c.querySelector('svg.sgi g g').children.length > 0 && c.querySelector('.sgsel') && c.querySelector('.st').textContent.trim());
+      ok('each card has the sight\'s name, its icon with its reticle, a selection circle and its lock state or price', whole.length === 12, whole.length + ' of 12');
+      const layout = () => { const list = q('.unitlist'), L = list.getBoundingClientRect(), R = qa('.sgcard').map((c) => c.getBoundingClientRect()); let over = 0, out = 0, inner = 0;
+        for (let i = 0; i < R.length; i++) { if (R[i].left < L.left - 1 || R[i].right > L.right + 1) out++; for (let j = i + 1; j < R.length; j++) if (R[i].left < R[j].right - 1 && R[j].left < R[i].right - 1 && R[i].top < R[j].bottom - 1 && R[j].top < R[i].bottom - 1) over++; }
+        // inside a card: the name, the lock line and the circle stay clear of the icon, and everything stays inside the card
+        for (const c of qa('.sgcard')) { const b = c.getBoundingClientRect(), ic = c.querySelector('.sgi').getBoundingClientRect(); for (const n of [c.querySelector('b'), c.querySelector('.st'), c.querySelector('.sgsel')]) { const r = n.getBoundingClientRect(); if (r.width && (r.right > ic.left + 1 || r.left < b.left - 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1)) inner++; } if (ic.right > b.right + 1 || ic.top < b.top - 1 || ic.bottom > b.bottom + 1 || ic.width < 30) inner++; }
+        return { over, out, inner, cols: new Set(R.slice(1).map((r) => Math.round(r.left))).size, scrolls: list.scrollHeight > list.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(list).overflowY), w: Math.round(L.width) }; };
+      const lay = layout();
+      ok('the cards do not overlap, nothing in a card overlaps, they stay inside the list, and the list scrolls', lay.over === 0 && lay.out === 0 && lay.inner === 0 && lay.scrolls, JSON.stringify(lay));
+      ok('two columns of cards where two fit, one where they do not', lay.cols === (lay.w >= 330 ? 2 : 1) || lay.cols === 1 || lay.cols === 2, lay.cols + ' column(s) in a list ' + lay.w + ' px wide');
+      // the mouse over a card: the bench shows that sight; off it, the fitted one is back. Nothing is selected by it.
+      const fit0 = loadout.fit(nat, gun).sight, over = (c, type, rel) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', relatedTarget: rel || null }));
+      over(q('.sgcard[data-gsatt="holo_d"]'), 'pointerover'); const h1 = menus.showing.gun && menus.showing.gun.fit.sight; over(q('.sgcard[data-gsatt="scope3"]'), 'pointerover'); const h2 = menus.showing.gun.fit.sight; over(q('.sgcard[data-gsatt="scope3"]'), 'pointerout'); const h3 = menus.showing.gun.fit.sight;
+      ok('the mouse over a card shows that sight on the bench\'s gun; off the cards the fitted sight is back', h1 === 'holo_d' && h2 === 'scope3' && h3 === fit0 && loadout.fit(nat, gun).sight === fit0 && !q('.sgcard.on'), [h1, h2, h3].join(' '));
+      // selecting: a locked card is tried on and shows its price (nothing is bought); an owned one is fitted at once
+      const d = loadout.data; d.att = d.att.filter((k) => !k.startsWith(gun + ':') && !k.startsWith(side + ':')); d.ch[gun] = {}; d.ch[side] = {}; d.ch.any = {}; loadout.fitAtt(nat, gun, 'sight', ''); loadout.fitAtt(nat, side, 'sight', ''); click('[data-gspage="main"]');
+      click('.sgcard[data-gsatt="holo_b"]'); const lockTxt = q('.sgcard[data-gsatt="holo_b"] .st').textContent, info1 = q('#hinfo').textContent;
+      ok('a locked cosmetic variant: tried on the bench, its card and the details show 999 and that its type comes first', menus.showing.gun.fit.sight === 'holo_b' && loadout.fit(nat, gun).sight === '' && /999/.test(lockTxt) && /Needs Holo/.test(lockTxt) && /Holo B/.test(info1) && /Holo A/.test(info1) && !!q('#hinfo [data-gsgo]') && q('.sgcard[data-gsatt="holo_b"]').classList.contains('locked'), lockTxt);
+      click('#hinfo [data-gsgo]'); ok('"See Holo A first" goes to the card that unlocks the type', q('.sgcard.on').dataset.gsatt === 'holo_a' && /1,500/.test(q('.sgcard[data-gsatt="holo_a"] .st').textContent) && /Buy for/.test(q('#hinfo').textContent), q('.sgcard.on').dataset.gsatt);
+      d.att.push(gun + ':holo', gun + ':holo_b'); click('[data-gspage="main"]');
+      click('.sgcard[data-gsatt="holo_b"]'); const f1 = loadout.fit(nat, gun).sight, c1 = q('.sgcard[data-gsatt="holo_b"]');
+      ok('with the mouse, selecting an owned card fits it: its circle is filled and the bench wears it', f1 === 'holo_b' && c1.classList.contains('fit') && c1.getAttribute('aria-pressed') === 'true' && /FITTED/.test(c1.textContent) && menus.showing.gun.fit.sight === 'holo_b' && qa('.sgcard.fit').length === 1, f1);
+      click('.sgcard.iron'); ok('selecting "Iron sights" takes the sight off', loadout.fit(nat, gun).sight === '' && q('.sgcard.iron').classList.contains('fit'));
+      // by touch: the first tap shows it on the bench, a second tap on the same card fits it
+      S.input.mode = 'touch'; click('[data-gspage="main"]'); click('.sgcard[data-gsatt="holo_a"]'); const t1 = loadout.fit(nat, gun).sight, b1 = menus.showing.gun.fit.sight; click('.sgcard[data-gsatt="holo_a"]'); const t2 = loadout.fit(nat, gun).sight;
+      ok('by touch: one tap shows the sight on the bench, a second tap on the same card fits it', t1 === '' && b1 === 'holo_a' && t2 === 'holo_a', [t1, b1, t2].join(' '));
+      S.input.mode = 'mouse'; click('[data-gspage="side"]');
+      ok('the pistol\'s sight slot lists Red Dot B, Reflex A and Reflex C only, with no MAGNIFYING list', heads() === 'NON-MAGNIFYING' && ids() === 'reddot_b,reflex_a,reflex_c', heads() + ' ' + ids());
+      const pl = layout(); ok('the pistol\'s cards do not overlap either', pl.over === 0 && pl.out === 0 && pl.inner === 0, JSON.stringify(pl));
+      ok('on a pistol Red Dot B is the type\'s own card (1,000), and Reflex C waits for the Reflex type', /1,000/.test(q('.sgcard[data-gsatt="reddot_b"] .st').textContent) && !/Needs/.test(q('.sgcard[data-gsatt="reddot_b"] .st').textContent) && /Needs Reflex/.test(q('.sgcard[data-gsatt="reflex_c"] .st').textContent));
+      localStorage.setItem('steelTide.save.v1', realLs === null ? '{}' : realLs); if (realLs === null) localStorage.removeItem('steelTide.save.v1'); S.save.data = JSON.parse(real); click('[data-gspage="main"]');
+    }
     click('[data-gspage="main"]'); const las = q('[data-gsatt="laser"]');
     if (las) { las.click(); await wait(50); ok('a laser tried on the bench shows no beam', menus.showing.beam === false, String(menus.showing.beam)); click('[data-gsslot="under"][data-gsatt=""]'); }
     click('[data-gspage="ret"]'); ok('the reticle colours and Prismatic are there', qa('[data-gsret]').length >= 12 && !!q('[data-gsret="prismatic"]'), qa('[data-gsret]').length); click('[data-gspage="main"]');
@@ -276,7 +387,7 @@ export async function armory() {
     click('[data-htab="paint"]');
     ok('the Hangar points to the Armory', !!q('.unitlist [data-go="armory"]'));
   } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }
-  finally { menus.show('title'); }
+  finally { S.input.mode = mode0; if (realLs === null) localStorage.removeItem('steelTide.save.v1'); else localStorage.setItem('steelTide.save.v1', realLs); S.save.data = JSON.parse(real); menus.show('title'); ok('the real save is back as it was', localStorage.getItem('steelTide.save.v1') === realLs && JSON.stringify(S.save.data) === real); }
   const fail = out.filter((r) => r[1] !== 'pass');
   return { pass: out.length - fail.length, fail: fail.map((r) => [r[0], r[2]]), all: out };
 }

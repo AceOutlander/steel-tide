@@ -13,7 +13,7 @@
 // stand-in below. No brand names or logos on anything.
 import * as THREE from 'three';
 import { kit } from './humankit.js';
-import { GUN, ATT, RET, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
+import { GUN, ATT, ATTACHMENTS, RET, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
 import { assetTier } from '../../gfx/perf.js';
 
 const PI = Math.PI, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
@@ -36,6 +36,21 @@ class Parts {
   cylX(r, len, x, y, z, c, seg = 8) { this.geo(new THREE.CylinderGeometry(r, r, len, seg), x, y, z, c, 0, 0, PI / 2); }
   cylY(r, len, x, y, z, c, seg = 10, r2 = r) { this.geo(new THREE.CylinderGeometry(r, r2, len, seg), x, y, z, c); }
   ring(r, tube, x, y, z, c) { this.geo(new THREE.TorusGeometry(r, tube, 6, 14), x, y, z, c); }
+  // a hollow tube along Z that the eye can look through: its outside and both end faces in colour c, its bore blacked
+  // (ri, ro: inner and outer radius)
+  tube(ri, ro, len, x, y, z, c, seg = 16, bore = K.blk) {
+    const out = [[], []], inn = [[], []], h = len / 2, at = (r, a, zz) => [r * Math.cos(a), r * Math.sin(a), zz];
+    const quad = (T, a, b, cc, d, nf) => { for (const v of [a, b, cc, a, cc, d]) { T[0].push(v[0], v[1], v[2]); const k = nf(v); T[1].push(k[0], k[1], k[2]); } };
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * 2 * PI, a1 = ((i + 1) / seg) * 2 * PI;
+      quad(out, at(ro, a0, -h), at(ro, a1, -h), at(ro, a1, h), at(ro, a0, h), (v) => [v[0] / ro, v[1] / ro, 0]);       // outside
+      quad(inn, at(ri, a0, -h), at(ri, a0, h), at(ri, a1, h), at(ri, a1, -h), (v) => [-v[0] / ri, -v[1] / ri, 0]);     // bore
+      quad(out, at(ri, a0, -h), at(ri, a1, -h), at(ro, a1, -h), at(ro, a0, -h), () => [0, 0, -1]);                     // the end toward the muzzle
+      quad(out, at(ri, a0, h), at(ro, a0, h), at(ro, a1, h), at(ri, a1, h), () => [0, 0, 1]);                          // the end toward the eye
+    }
+    for (const [T, col] of [[out, c], [inn, bore]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T[0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(T[1], 3)); this.geo(g, x, y, z, col); }
+  }
+  disc(r, x, y, z) { this.lens(r, x, y, z, true); this.lens(r, x, y, z, false); }   // a round window's glass, seen from both sides
   lens(r, x, y, z, front) { this.geo(new THREE.CircleGeometry(r, 16), x, y, z, 0xffffff, 0, front ? PI : 0, 0, 'glass'); }
   pane(w, h, x, y, z) { this.geo(new THREE.PlaneGeometry(w, h), x, y, z, 0xffffff, 0, 0, 0, 'glass'); this.geo(new THREE.PlaneGeometry(w, h), x, y, z, 0xffffff, 0, PI, 0, 'glass'); }
   get empty() { return !this.s.body[0].length && !this.s.glass[0].length; }
@@ -166,10 +181,81 @@ const MODELS = {
 
 // ---- the attachments (stand-ins), built at their attach point (P.at) pointing down the barrel ---------------------------------------
 // A sight returns { cy: the height of its optical centre, eb: how far behind the attach point the eye sits,
-//   ret: { kind, w, h | r, z, mask } }: the plane that carries the reticle. A muzzle device returns { adv } (metres the muzzle
-//   moves forward), a laser or light { emit: [x, y, z] }.
+//   ret: { w, h | r, z, mask } }: the plane that carries the reticle (which reticle it draws is the sight's own: RETICLE_KIND).
+//   A muzzle device returns { adv } (metres the muzzle moves forward), a laser or light { emit: [x, y, z] }.
+// The ten non-magnifying sights: Holo A, Reflex A and Red Dot B have model files (holo, reflex, cobra: their stand-ins
+// here are only drawn until the file is in, or if it fails); the other seven are STAND-INS until their Blender models are
+// made, shaped after the housings described in js/core/arsenal.js SIGHT_TYPES, each with a tinted window to look through.
+// Nothing may stand between the eye and the window: what is behind a window stays under the line from the eye to its lower edge.
 const ATTB = {
-  holo(P) { // boxy body, protective hood, rectangular window, side buttons, a two-screw rail clamp
+  reddot_a(P) { // a round tube on a low mount, a battery box on its right side, a cap on top
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.012, 0.056, 0, 0.006, 0, mt); for (const z of [-0.016, 0.016]) P.cylX(0.006, 0.008, -0.019, 0.006, z, K.steel, 6);   // clamp, its two bolts
+    P.box(0.02, 0.012, 0.04, 0, 0.016, 0, dk);                                                                                       // the saddle the tube sits in
+    P.tube(0.0145, 0.0185, 0.074, 0, 0.038, 0, dk, 18); P.tube(0.0165, 0.0205, 0.01, 0, 0.038, -0.034, mt, 18); P.tube(0.0165, 0.0205, 0.008, 0, 0.038, 0.034, mt, 18);   // the tube, its front and rear rings
+    P.box(0.014, 0.026, 0.034, 0.0245, 0.036, 0.002, dk); P.cylX(0.008, 0.004, 0.0335, 0.036, 0.002, K.steel, 10);                   // the battery box on the right, its cap
+    P.cylY(0.007, 0.008, 0, 0.0605, 0.004, mt, 8);                                                                                   // the cap on top
+    P.disc(0.0145, 0, 0.038, -0.03);
+    return { cy: 0.038, eb: 0.14, ret: { r: 0.0143, z: -0.024, mask: false } };
+  },
+  reddot_c(P) { // a longer tube in two rings, turrets on top and on the right, a big illumination dial low on the left
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.012, 0.07, 0, 0.006, 0, mt); P.cylX(0.006, 0.008, 0.019, 0.006, 0, K.steel, 6);
+    for (const z of [-0.022, 0.022]) { P.box(0.016, 0.016, 0.012, 0, 0.019, z, mt); P.tube(0.016, 0.0195, 0.012, 0, 0.042, z, mt, 18); }     // the two rings on their feet
+    P.tube(0.0135, 0.016, 0.094, 0, 0.042, 0, dk, 18); P.tube(0.0155, 0.0195, 0.014, 0, 0.042, -0.046, dk, 18); P.tube(0.015, 0.0185, 0.012, 0, 0.042, 0.045, dk, 18);   // tube, objective bell, eyepiece ring
+    P.cylY(0.0085, 0.014, 0, 0.065, 0, mt, 10); P.cylX(0.0085, 0.014, 0.0225, 0.042, 0, mt, 10);                                     // the two turrets
+    P.cylX(0.0125, 0.012, -0.0245, 0.034, 0.014, K.poly, 14); P.cylX(0.0138, 0.004, -0.0245, 0.034, 0.014, mt, 14); P.box(0.002, 0.012, 0.002, -0.031, 0.034, 0.014, K.red);   // the dial, its knurled rim, its pointer
+    P.disc(0.0135, 0, 0.042, -0.04);
+    return { cy: 0.042, eb: 0.15, ret: { r: 0.0133, z: -0.032, mask: false } };
+  },
+  holo_b(P) { // a squat hooded housing; on its rear face, under the window, a minus and a plus button
+    const dk = K.dark, mt = K.metal;
+    P.box(0.034, 0.012, 0.07, 0, 0.006, 0, mt); for (const z of [-0.02, 0.02]) P.cylX(0.007, 0.008, -0.021, 0.006, z, K.steel, 6);
+    P.box(0.046, 0.024, 0.076, 0, 0.024, 0.002, dk);                                                                                 // body
+    for (const s of [-1, 1]) { P.box(0.013, 0.01, 0.004, s * 0.011, 0.025, 0.0405, K.poly); P.box(0.007, 0.0016, 0.0012, s * 0.011, 0.025, 0.0428, K.steel); }   // the two buttons, a bar on each
+    P.box(0.0016, 0.007, 0.0012, 0.011, 0.025, 0.0428, K.steel);                                                                     // the upright of the plus
+    for (const s of [-1, 1]) { P.box(0.005, 0.046, 0.03, s * 0.0245, 0.0595, -0.016, dk); P.box(0.008, 0.008, 0.03, s * 0.0215, 0.079, -0.016, dk, 0, 0, s * -0.785); }   // window posts, chamfered top corners
+    P.box(0.054, 0.005, 0.03, 0, 0.083, -0.016, dk);
+    P.pane(0.044, 0.04, 0, 0.0605, -0.022);
+    return { cy: 0.0605, eb: 0.15, ret: { w: 0.046, h: 0.042, z: -0.016, mask: false } };
+  },
+  holo_c(P) { // a wide, low armoured housing: slanted wings at the sides with an angular button on each
+    const dk = K.dark, mt = K.metal;
+    P.box(0.04, 0.012, 0.08, 0, 0.006, 0, mt); for (const z of [-0.024, 0.024]) P.cylX(0.007, 0.008, -0.024, 0.006, z, K.steel, 6);
+    P.box(0.058, 0.022, 0.084, 0, 0.023, 0.002, dk);
+    for (const s of [-1, 1]) { P.box(0.008, 0.034, 0.064, s * 0.0335, 0.03, 0, dk, 0, 0, s * 0.3); P.box(0.004, 0.012, 0.016, s * 0.038, 0.026, 0.02, K.poly, 0, 0, s * 0.3); }   // wings, buttons
+    for (const s of [-1, 1]) { P.box(0.0055, 0.04, 0.034, s * 0.0315, 0.054, -0.018, dk); P.box(0.01, 0.01, 0.034, s * 0.0275, 0.0705, -0.018, dk, 0, 0, s * -0.785); }
+    P.box(0.066, 0.0055, 0.034, 0, 0.0735, -0.018, dk);
+    P.pane(0.0575, 0.034, 0, 0.054, -0.024);
+    return { cy: 0.054, eb: 0.15, ret: { w: 0.059, h: 0.035, z: -0.018, mask: false } };
+  },
+  holo_d(P) { // a tall hooded window standing on a riser
+    const dk = K.dark, mt = K.metal;
+    P.box(0.032, 0.012, 0.07, 0, 0.006, 0, mt); for (const z of [-0.02, 0.02]) P.cylX(0.007, 0.008, -0.02, 0.006, z, K.steel, 6);
+    P.box(0.026, 0.022, 0.06, 0, 0.023, 0, mt); P.box(0.04, 0.02, 0.07, 0, 0.044, 0.002, dk);                                        // riser, body
+    P.cylX(0.008, 0.044, 0, 0.044, 0.04, dk, 10);                                                                                    // battery housing across the back
+    for (const s of [-1, 1]) P.box(0.004, 0.05, 0.05, s * 0.022, 0.078, -0.012, dk); P.box(0.048, 0.004, 0.05, 0, 0.105, -0.012, dk);   // the hood
+    P.pane(0.04, 0.046, 0, 0.078, -0.028);
+    return { cy: 0.078, eb: 0.15, ret: { w: 0.04, h: 0.048, z: -0.02, mask: false } };
+  },
+  reflex_b(P) { // a round window in a ring, a box on its left, a small post at the back of the rail
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.01, 0.05, 0, 0.005, 0, mt); P.box(0.03, 0.01, 0.022, 0, 0.014, -0.012, dk);
+    P.tube(0.0155, 0.0185, 0.012, 0, 0.0365, -0.014, dk, 20);
+    P.box(0.014, 0.02, 0.026, -0.0235, 0.021, -0.006, dk); P.cylX(0.005, 0.004, -0.0315, 0.022, -0.006, K.steel, 8);                 // the side box, its screw
+    P.box(0.006, 0.011, 0.006, 0, 0.0155, 0.02, mt);                                                                                 // the rear rail post (low: under the line of sight)
+    P.disc(0.0155, 0, 0.0365, -0.014);
+    return { cy: 0.0365, eb: 0.14, ret: { r: 0.0153, z: -0.0095, mask: false } };
+  },
+  reflex_c(P) { // a small boxy frame around a square window, a battery lying along its right side
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.009, 0.046, 0, 0.0045, 0, mt); P.box(0.03, 0.007, 0.03, 0, 0.0125, 0.004, dk);
+    for (const s of [-1, 1]) P.box(0.0035, 0.028, 0.012, s * 0.0152, 0.027, -0.016, dk); P.box(0.034, 0.0035, 0.012, 0, 0.0412, -0.016, dk);
+    P.cyl(0.0062, 0.0062, 0.026, 0.0225, 0.0115, 0.002, K.steel, 10); P.cyl(0.007, 0.007, 0.004, 0.0225, 0.0115, 0.016, dk, 10);       // the battery, its cap
+    P.pane(0.027, 0.0235, 0, 0.0275, -0.016);
+    return { cy: 0.0275, eb: 0.14, ret: { w: 0.0275, h: 0.024, z: -0.0125, mask: false } };
+  },
+  holo_a(P) { // boxy body, protective hood, rectangular window, side buttons, a two-screw rail clamp
     const dk = K.dark, mt = K.metal;
     P.box(0.034, 0.012, 0.078, 0, 0.006, 0, mt); for (const z of [-0.022, 0.022]) P.cylX(0.007, 0.008, -0.021, 0.006, z, K.steel, 6);
     P.box(0.042, 0.026, 0.09, 0, 0.025, 0.004, dk); P.cylX(0.0095, 0.048, 0, 0.027, 0.052, dk, 10);        // body, battery housing across the back
@@ -177,7 +263,7 @@ const ATTB = {
     for (const s of [-1, 1]) P.box(0.003, 0.046, 0.004, s * 0.0215, 0.061, -0.024, mt); P.box(0.046, 0.003, 0.004, 0, 0.083, -0.024, mt); // window frame
     for (const z of [0.012, 0.028]) P.box(0.004, 0.008, 0.01, -0.0225, 0.026, z, K.poly);                  // buttons
     P.pane(0.04, 0.042, 0, 0.061, -0.03);
-    return { cy: 0.061, eb: 0.15, ret: { kind: 0, w: 0.042, h: 0.044, z: -0.022, mask: false } };
+    return { cy: 0.061, eb: 0.15, ret: { w: 0.042, h: 0.044, z: -0.022, mask: false } };
   },
   acog(P) {
     const dk = K.dark, mt = K.metal;
@@ -185,7 +271,7 @@ const ATTB = {
     P.box(0.038, 0.042, 0.07, 0, 0.042, -0.005, dk); P.cyl(0.0185, 0.017, 0.04, 0, 0.042, 0.05, dk, 14); P.cyl(0.023, 0.019, 0.055, 0, 0.042, -0.066, dk, 14);
     P.box(0.009, 0.006, 0.06, 0, 0.066, -0.01, K.red); P.cylY(0.008, 0.012, 0, 0.069, 0.022, mt, 8);        // the light-gathering strip on top, adjuster
     P.lens(0.021, 0, 0.042, -0.0936, true);
-    return { cy: 0.042, eb: 0.125, ret: { kind: 3, r: 0.0158, z: 0.0705, mask: true } };
+    return { cy: 0.042, eb: 0.125, ret: { r: 0.0158, z: 0.0705, mask: true } };
   },
   scope3(P) {
     const dk = K.dark, mt = K.metal;
@@ -194,21 +280,21 @@ const ATTB = {
     P.cyl(0.024, 0.0127, 0.03, 0, 0.04, -0.125, dk, 14); P.cyl(0.024, 0.024, 0.05, 0, 0.04, -0.165, dk, 14);
     P.cylY(0.009, 0.018, 0, 0.06, -0.008, mt, 10); P.cylX(0.009, 0.018, 0.02, 0.04, -0.008, mt, 10);       // the two adjusting turrets
     P.lens(0.022, 0, 0.04, -0.1905, true);
-    return { cy: 0.04, eb: 0.2, ret: { kind: 4, r: 0.0172, z: 0.1405, mask: true } };
+    return { cy: 0.04, eb: 0.2, ret: { r: 0.0172, z: 0.1405, mask: true } };
   },
-  cobra(P) { // an open sight: a squat body with one tall rectangular window frame
+  reddot_b(P) { // (its file is the open sight with one tall window) a squat body with one tall rectangular window frame
     const dk = K.dark, mt = K.metal;
     P.box(0.03, 0.01, 0.055, 0, 0.005, 0, mt); P.box(0.036, 0.022, 0.064, 0, 0.021, 0.004, dk); P.cylX(0.008, 0.01, 0.021, 0.02, 0.02, K.steel, 6);
     for (const s of [-1, 1]) P.box(0.0035, 0.04, 0.008, s * 0.0205, 0.052, -0.022, dk); P.box(0.0445, 0.0035, 0.008, 0, 0.0735, -0.022, dk);
     P.pane(0.0375, 0.038, 0, 0.052, -0.022);
-    return { cy: 0.052, eb: 0.15, ret: { kind: 2, w: 0.0375, h: 0.038, z: -0.0205, mask: false } };
+    return { cy: 0.052, eb: 0.15, ret: { w: 0.0375, h: 0.038, z: -0.0205, mask: false } };
   },
-  reflex(P) { // a small dot sight: a low base and a rounded lens hood
+  reflex_a(P) { // a small open sight: a low base and a rounded lens hood
     const dk = K.dark, mt = K.metal;
     P.box(0.028, 0.009, 0.046, 0, 0.0045, 0, mt); P.box(0.028, 0.012, 0.02, 0, 0.015, 0.012, dk);
     for (const s of [-1, 1]) P.box(0.003, 0.028, 0.006, s * 0.0135, 0.023, -0.016, dk); P.box(0.03, 0.003, 0.006, 0, 0.0385, -0.016, dk);
     P.pane(0.024, 0.027, 0, 0.0235, -0.016);
-    return { cy: 0.0235, eb: 0.14, ret: { kind: 1, w: 0.024, h: 0.027, z: -0.0145, mask: false } };
+    return { cy: 0.0235, eb: 0.14, ret: { w: 0.024, h: 0.027, z: -0.0145, mask: false } };
   },
   vgrip(P) { P.box(0.026, 0.012, 0.042, 0, -0.006, 0, K.metal); P.cylY(0.0135, 0.09, 0, -0.057, 0, K.poly, 10, 0.0155); P.cylY(0.0165, 0.008, 0, -0.105, 0, K.dark, 10); return { grip: [0, -0.06, 0] }; },
   agrip(P) { P.box(0.026, 0.012, 0.1, 0, -0.006, 0, K.metal); P.box(0.028, 0.03, 0.075, 0, -0.024, 0.022, K.poly, 0.42); P.box(0.028, 0.014, 0.05, 0, -0.016, -0.03, K.poly, -0.1); return { grip: [0, -0.02, 0.01] }; },
@@ -273,8 +359,10 @@ function reticleMaterial(kind, retId, mask) {
   });
   RMAT.set(key, m); return m;
 }
-/** the reticle kind a sight draws (also used by the Gunsmith's flat preview): 0 circle-and-dot, 1 dot, 2 chevron, 3 chevron + ladder, 4 cross-hair + dot */
-export const RETICLE_KIND = { holo: 0, reflex: 1, cobra: 2, acog: 3, scope3: 4, scope4: 4, scope612: 4 };
+/** the reticle kind each sight draws, by attachment id (the shader's uKind). Until the reticle shader is rebuilt the twelve
+ *  shapes of js/core/arsenal.js RETICLE_SHAPES are drawn with the five old ones: 0 circle-and-dot, 1 dot, 2 chevron, 3 chevron + ladder, 4 cross-hair + dot */
+const OLD_KIND = { dot: 1, finedot: 1, ringchevron: 2, ringticks: 0, arcschevron: 2, dashline: 1, ringcross: 0, triangle: 2, chevronbars: 2, triangledot: 1, acog: 3, scope: 4 };
+export const RETICLE_KIND = Object.fromEntries(ATTACHMENTS.filter((a) => a.reticle).map((a) => [a.id, OLD_KIND[a.reticle]]));
 
 // ---- files (run 3b and later) ----------------------------------------------------------------------------------------------------------
 // assets/weapons/index.json: { "guns": ["m4a1"], "att": ["holo"] }. Nothing is asked for that the list does not name, so a
@@ -405,8 +493,10 @@ function cradle(c, turn) {
   return { w: new THREE.Vector3(c[0], c[1], c[2]).addScaledVector(k.n, -0.044).addScaledVector(k.f, -0.076), q: k.q };
 }
 const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
-// pistol-sized files of the parts the rifles also take: assets/weapons/att/p_<id>.glb (the cobra and reflex sights have one size)
-const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || a;
+// pistol-sized files of the parts the rifles also take: assets/weapons/att/p_<id>.glb (the sights have one size).
+// A sight variant is drawn from the file its arsenal entry names (Holo A: holo, Reflex A: reflex, Red Dot B: cobra); a
+// variant that names none asks for a file of its own id, which index.json does not list yet: its stand-in is drawn.
+const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || (ATT[a] && ATT[a].file) || a;
 const QE = (x, y, z, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
 // A pistol in two hands: both palms on the sides of the grip, the hands lying along the barrel and tipped down by the
 // grip's rake (the firing hand high under the tang, the other wrapped over its fingers), thumbs forward along the frame.
@@ -453,7 +543,7 @@ function geometry(id, fit, lod) {
     else r = {};
     if (slot === 'sight' && r.cy !== undefined) {
       info.eye.set(0, p.y + r.cy * apk, D.pistol ? info.eye.z : p.z + r.eb * apk); info.zoom = ATT[a].zoom || 1;
-      if (r.ret) info.ret = { ...r.ret, x: 0, y: p.y + r.cy * apk, z: p.z + r.ret.z * apk, k: apk };
+      if (r.ret) info.ret = { ...r.ret, kind: RETICLE_KIND[a] ?? 0, x: 0, y: p.y + r.cy * apk, z: p.z + r.ret.z * apk, k: apk };
     }
     if (r.adv) info.muzzle.set(p.x, p.y, p.z - r.adv * apk);
     if (r.emit) { info.emit = new THREE.Vector3(p.x + r.emit[0] * apk, p.y + r.emit[1] * apk, p.z + r.emit[2] * apk); info.lamp = (r.lamp || 0) * apk; info.light = !!ATT[a].light; info.laser = !!ATT[a].laser; }

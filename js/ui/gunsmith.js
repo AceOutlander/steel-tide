@@ -8,13 +8,15 @@ import { NATIONS } from '../core/config.js';
 import { econ, fmtCredits } from '../core/economy.js';
 import { store } from '../core/store.js';
 import { input } from '../core/input.js';
-import { GUN, ATT, RET, RETICLES, BARS, BETTER, CLASS_NAMES, SLOT_NAMES, gunStats, unlockFor, noneName } from '../core/arsenal.js';
+import { GUN, ATT, RET, RETICLES, BARS, BETTER, CLASS_NAMES, SLOT_NAMES, SIGHT_TYPE, gunStats, unlockFor, typeUnlock, sightBase, magnifies, noneName } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
 import { RETICLE_KIND } from '../units/v2/guns.js';
+import { sightIcon, ironIcon } from './sighticons.js';
 
 // page: 'main' | 'side' | 'ret'. gun: the gun on the bench. pick: the part being tried on ({ slot, id }; id '' = the slot left empty).
+// hover: the sight card under the mouse ({ slot, id }): it is shown on the bench while the pointer is on it, nothing else changes.
 // rpick: the reticle colour being looked at. confirm: the purchase waiting for its second press.
-export const gs = { page: 'main', gun: '', pick: null, rpick: '', confirm: '', msg: '' };
+export const gs = { page: 'main', gun: '', pick: null, hover: null, rpick: '', confirm: '', msg: '' };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FMT = { dmg: (v) => v.toFixed(0), rof: (v) => v.toFixed(1) + '/s', rangeFar: (v) => Math.round(v) + ' m', hip: (v) => v.toFixed(1), ads: (v) => v.toFixed(1), recoil: (v) => v.toFixed(2) + '°', aim: (v) => v.toFixed(2) + ' s', move: (v) => Math.round(v * 100) + '%', noise: (v) => Math.round(v) + ' m' };
@@ -27,13 +29,35 @@ function sync(nation) {
 const fitted = (nation) => loadout.fit(nation, gs.gun);
 // the bench gun with the picked part tried on
 function tried(nation) { const f = { ...fitted(nation) }; if (gs.pick && gs.page !== 'ret' && GUN[gs.gun].slots[gs.pick.slot]) f[gs.pick.slot] = gs.pick.id; return f; }
+// ... and, while the mouse is on a sight card, with that sight instead (the bench only: the bars and the card stay with the pick)
+function shown(nation) { const f = tried(nation), h = gs.hover; if (h && gs.page !== 'ret' && GUN[gs.gun].slots[h.slot] && (!h.id || GUN[gs.gun].slots[h.slot].includes(h.id))) f[h.slot] = h.id; return f; }
 // "1,500⚓ or 7/25": what a locked part costs and how far its challenge has come
 function lockText(gunId, attId) { const u = unlockFor(gunId, attId), p = u.challenge ? loadout.progress(u.challenge, gunId) : null; return `${LOCK}${fmtCredits(u.credits)}${p ? ` · ${p.have}/${p.n}` : ''}`; }
+// The sight slot: two lists of cards, NON-MAGNIFYING and MAGNIFYING. A card: the sight's name (top left), its lock state and
+// price / challenge, a selection circle (bottom left: filled on the sight that is fitted) and its icon, a white silhouette with
+// its reticle in the player's reticle colour (js/ui/sighticons.js). The mouse over a card shows that sight on the bench; a
+// click selects it (fits it when it is owned). By touch the first tap shows it on the bench, a second tap on the same card selects.
+function sightCards(nation, g, f) {
+  const ret = loadout.set(nation).ret, on = (id) => !!gs.pick && gs.pick.slot === 'sight' && gs.pick.id === id;
+  const card = (id) => {
+    const a = ATT[id], own = loadout.ownsAtt(g.id, id), fit = f.sight === id, u = own ? null : unlockFor(g.id, id), wait = u && u.needs && !loadout.ownsType(g.id, u.needs);
+    const st = fit ? 'FITTED' : own ? 'OWNED' : lockText(g.id, id) + (wait ? `<em>Needs ${esc(SIGHT_TYPE[u.needs].name)}</em>` : '');
+    return `<button class="hitem sgcard${on(id) ? ' on' : ''}${fit ? ' fit' : ''}${own ? '' : ' locked'}" data-gscard data-gsslot="sight" data-gsatt="${id}" style="--tier:${own ? '#7fd08a' : '#ffcf4a'}" aria-pressed="${fit}"><b>${esc(a.name)}</b><span class="st">${st}</span><i class="sgsel"></i>${sightIcon(id, ret)}</button>`;
+  };
+  const non = g.slots.sight.filter((id) => !magnifies(id)), mag = g.slots.sight.filter((id) => magnifies(id));
+  let h = `<h4 class="gshead">${SLOT_NAMES.sight}</h4>`;
+  if (!(g.noEmpty && g.noEmpty.includes('sight'))) h += `<div class="sggrid"><button class="hitem sgcard iron${on('') ? ' on' : ''}${f.sight ? '' : ' fit'}" data-gscard data-gsslot="sight" data-gsatt="" style="--tier:#9aa7b0" aria-pressed="${!f.sight}"><b>${esc(noneName(g.id, 'sight'))}</b><span class="st">${f.sight ? 'STANDARD' : 'FITTED'}</span><i class="sgsel"></i>${ironIcon()}</button></div>`;
+  if (non.length) h += `<h4 class="gshead sghead">Non-magnifying</h4><div class="sggrid">${non.map(card).join('')}</div>`;
+  if (mag.length) h += `<h4 class="gshead sghead">Magnifying</h4><div class="sggrid">${mag.map(card).join('')}</div>`;
+  return h;
+}
 
 export const gunsmith = {
   /** the gun (and attachments) the showroom should draw */
-  preview(nation) { sync(nation); return { id: gs.gun, fit: tried(nation) }; },
-  reset() { gs.pick = null; gs.confirm = ''; gs.msg = ''; },
+  preview(nation) { sync(nation); return { id: gs.gun, fit: shown(nation) }; },
+  reset() { gs.pick = null; gs.hover = null; gs.confirm = ''; gs.msg = ''; },
+  /** the mouse is on a sight card (its dataset), or on none (null). -> true when the bench has to change */
+  hover(d) { const h = d && d.gsslot && d.gsatt !== undefined ? { slot: d.gsslot, id: d.gsatt } : null; if ((gs.hover ? gs.hover.slot + ':' + gs.hover.id : '') === (h ? h.slot + ':' + h.id : '')) return false; gs.hover = h; return true; },
 
   // ---- the left column: gun, slots, attachments (or the reticle colours) ----
   list(nation) {
@@ -54,6 +78,7 @@ export const gunsmith = {
     h += list.map((g) => { const own = loadout.ownsGun(g.id), st = s[gs.page] === g.id ? 'CARRIED' : own ? 'OWNED' : LOCK + fmtCredits(g.unlock.credits); return `<button class="hitem${g.id === gs.gun && !gs.pick ? ' on' : ''}" data-gsgun="${g.id}" style="--tier:${NATIONS[nation].color}"><b>${esc(g.name)}</b><small>${CLASS_NAMES[g.class]}</small><span class="st">${st}</span></button>`; }).join('');
     for (const slot of loadout.slots(gs.gun)) {
       const g = GUN[gs.gun], on = (id) => !!gs.pick && gs.pick.slot === slot && gs.pick.id === id;
+      if (slot === 'sight') { h += sightCards(nation, g, f); continue; }
       h += `<h4 class="gshead">${SLOT_NAMES[slot]}</h4>`;
       if (!(g.noEmpty && g.noEmpty.includes(slot))) h += `<button class="hitem${on('') ? ' on' : ''}" data-gsslot="${slot}" data-gsatt="" style="--tier:#9aa7b0"><b>${esc(noneName(gs.gun, slot))}</b><small>Standard</small><span class="st">${f[slot] ? '' : 'FITTED'}</span></button>`;
       h += g.slots[slot].map((id) => { const a = ATT[id], own = loadout.ownsAtt(gs.gun, id), st = f[slot] === id ? 'FITTED' : own ? 'OWNED' : lockText(gs.gun, id); return `<button class="hitem${on(id) ? ' on' : ''}" data-gsslot="${slot}" data-gsatt="${id}" style="--tier:${own ? '#7fd08a' : '#ffcf4a'}"><b>${esc(a.name)}</b><small>${esc(a.good.split(':')[0])}</small><span class="st">${st}</span></button>`; }).join('');
@@ -89,10 +114,13 @@ export const gunsmith = {
       if (!a) { card = `<h3>${esc(noneName(g.id, p.slot))}</h3><p class="gspm">${SLOT_NAMES[p.slot]} left as it comes.</p>`; act = on ? '' : `<button class="btn primary" data-gsact="fit">Take the ${esc(ATT[f[p.slot]].name)} off</button>`; }
       else {
         const own = loadout.ownsAtt(g.id, a.id), u = unlockFor(g.id, a.id), pr = u && u.challenge ? loadout.progress(u.challenge, g.id) : null, short = u ? Math.max(0, u.credits - econ.credits) : 0;
-        card = `<h3>${esc(a.name)}</h3><p class="gspm good">${esc(a.good)}</p>${a.cost ? `<p class="gspm cost">${esc(a.cost)}</p>` : ''}`;
-        if (!own) card += `<div class="stat"><span>Buy</span><span>${fmtCredits(u.credits)}</span></div><div class="stat"><span>Or earn</span><span>${esc(u.challenge.text)}</span></div><div class="gsprog"><u style="width:${((pr.have / pr.n) * 100).toFixed(0)}%"></u></div><p class="hnote" style="margin:0">Challenge: ${pr.have} / ${pr.n}. Either one unlocks it.</p>`;
+        const T = a.type ? SIGHT_TYPE[a.type] : null, wait = !!u && !!u.needs && !loadout.ownsType(g.id, u.needs), base = T ? sightBase(g.id, T.id) : '', low = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+        card = `<h3>${esc(a.name)}</h3>${T ? `<p class="gspm sgwhat">${esc(a.housing)}. Reticle: ${esc(low(a.shape))}.</p><p class="hnote" style="margin:.1em 0 .3em">A ${esc(T.name)} sight: every ${esc(T.name)} variant has the same stats. Only the housing and the reticle differ.</p>` : a.shape ? `<p class="gspm sgwhat">Reticle: ${esc(low(a.shape))}.</p>` : ''}<p class="gspm good">${esc(a.good)}</p>${a.cost ? `<p class="gspm cost">${esc(a.cost)}</p>` : ''}`;
+        if (wait) { const tu = typeUnlock(g.id, T.id), tp = loadout.progress(tu.challenge, g.id); card += `<div class="stat"><span>First</span><span>${esc(ATT[base].name)}: ${fmtCredits(tu.credits)} or ${tp.have}/${tp.n}</span></div>`; }
+        if (!own) card += `<div class="stat"><span>Buy</span><span>${fmtCredits(u.credits)}</span></div><div class="stat"><span>Or earn</span><span>${esc(u.challenge.text)}</span></div><div class="gsprog"><u style="width:${((pr.have / pr.n) * 100).toFixed(0)}%"></u></div><p class="hnote" style="margin:0">Challenge: ${pr.have} / ${pr.n}. Either one unlocks it.${u.cosmetic ? (wait ? ` The ${esc(T.name)} sight has to be unlocked on this gun first.` : ' It is a look only.') : T ? ` It unlocks the ${esc(T.name)} sight on this gun.` : ''}</p>`;
         act = on ? (g.noEmpty && g.noEmpty.includes(p.slot) ? '' : '<button class="btn" data-gsact="unfit">Take it off</button>')
           : own ? '<button class="btn primary" data-gsact="fit">Fit it</button>'
+            : wait ? `<button class="btn primary" data-gsgo data-gsslot="sight" data-gsatt="${base}">See ${esc(ATT[base].name)} first</button>`
             : short > 0 ? getCredits(short) : `<button class="btn primary" data-gsact="buyatt">${gs.confirm === 'att:' + g.id + ':' + a.id ? `Confirm: pay ${fmtCredits(u.credits)}` : `Buy for ${fmtCredits(u.credits)}`}</button>`;
       }
     } else {
@@ -109,7 +137,17 @@ export const gunsmith = {
   click(d, nation) {
     if (d.gspage) { gs.page = d.gspage; gs.gun = ''; this.reset(); gs.rpick = ''; return true; }
     if (d.gsgun) { gs.gun = d.gsgun; this.reset(); return true; }
-    if (d.gsatt !== undefined && d.gsslot) { gs.pick = { slot: d.gsslot, id: d.gsatt }; gs.confirm = ''; gs.msg = ''; return true; }
+    if (d.gsatt !== undefined && d.gsslot) {
+      const again = !!gs.pick && gs.pick.slot === d.gsslot && gs.pick.id === d.gsatt;
+      gs.pick = { slot: d.gsslot, id: d.gsatt }; gs.confirm = ''; gs.msg = '';
+      // a sight card: selecting fits it (when it is owned). The mouse has already shown it on the bench, so a click selects;
+      // by touch the first tap shows it on the bench and a second tap on the same card selects.
+      if (d.gscard !== undefined && (input.mode !== 'touch' || again)) {
+        sync(nation); const g = GUN[gs.gun];
+        if (g && g.slots.sight && (d.gsatt ? loadout.ownsAtt(g.id, d.gsatt) : !(g.noEmpty && g.noEmpty.includes('sight'))) && fitted(nation).sight !== d.gsatt) { const r = loadout.fitAtt(nation, g.id, 'sight', d.gsatt); gs.msg = r.ok ? (d.gsatt ? 'Fitted.' : 'Taken off.') : r.why || ''; }
+      }
+      return true;
+    }
     if (d.gsret) { gs.rpick = d.gsret; gs.confirm = ''; gs.msg = ''; return true; }
     if (!d.gsact) return false;
     sync(nation);
