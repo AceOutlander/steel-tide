@@ -254,7 +254,7 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   older rolls are unchanged), and 10 in 100 its machine pistol in place of the pistol (rolled after that).
   **The machine pistols** (the second buyable pair: TEC-9 for Extro, MAC-11 for Aethia; 8,000 Credits or 40 kills
   with the nation's pistol, placeholders; class `mpistol`) are SIDEARMS: `slot: 'side'`, carried in place of the
-  pistol, drawn with 2, automatic, held like a pistol in two hands (`MODELS.<id>.pistol`, the pistols' hand poses,
+  pistol, drawn with 2, automatic, held like a pistol in two hands (`MODELS.<id>.pistol`; the firing hand fitted to each grip, `tec9Grip` / `mac11Grip` in handposes.js `PISTOL_BY`, the support hand the pistol's;
   the file's origin over the front strap of the grip). Sights by the pistols' rule (Red Dot B, Reflex A, Reflex C,
   pistol-sized files); the MAC-11 also takes the four Holo variants (full-size files on its top rail). TEC-9: laser
   or flashlight, NO barrel slot, no stock. MAC-11: laser or flashlight, suppressor or muzzle brake, and a stock slot

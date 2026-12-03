@@ -42,6 +42,14 @@ export const HAND_POSES = {
   pistolGrip: { idx: [8, 10, 6, 4], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   pistolTrigger: { idx: [34, 66, 28, 2], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   pistolSupport: { idx: [60, 76, 44, 0], mid: [63, 78, 46, 0], rng: [66, 80, 46, 0], pnk: [68, 80, 46, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 9 },
+  // the machine pistols, held as pistols. The firing hand's middle and ring fingers were closed onto each gun's own grip
+  // (tools/tests/handshots.js fit('tec9R'), fit('mac11R'), with the index finger and thumb left as the pistol's): the TEC-9's
+  // small oval grip, the MAC-11's deep box. The little finger keeps a hand-set curl, as the pistol's does (fit() leaves it
+  // too open on every pistol grip). The support hand is the pistol's (it wraps the firing hand, not the gun).
+  tec9Grip: { idx: [8, 10, 6, 4], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  tec9Trigger: { idx: [34, 66, 28, 2], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  mac11Grip: { idx: [8, 10, 6, 4], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  mac11Trigger: { idx: [34, 66, 28, 2], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   // the left hand on other things: a magazine being changed, a shield's handle
   magazine: { idx: [48, 60, 34, 2], mid: [52, 62, 36, 0], rng: [56, 64, 36, 0], pnk: [60, 64, 36, -2], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
   shieldHeavy: { idx: [74, 92, 54, 0], mid: [78, 94, 56, 0], rng: [80, 94, 56, 0], pnk: [84, 94, 56, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
@@ -70,12 +78,14 @@ export function handPose(name) {
   a[25] = P.cup * D2R; return (CACHE[name] = a);
 }
 const PISTOLS = { R: 'pistolGrip', fire: 'pistolTrigger', L: 'pistolSupport' };
+// a sidearm whose own grip the firing hand was fitted to (the machine pistols)
+const PISTOL_BY = { tec9: { R: 'tec9Grip', fire: 'tec9Trigger', L: 'pistolSupport' }, mac11: { R: 'mac11Grip', fire: 'mac11Trigger', L: 'pistolSupport' } };
 const SUPPORT = { m4a1: 'handguard', aug: 'foregrip', mp5: 'mp5Guard', mpx: 'mpxGuard' };
 // a gun whose own grip the firing hand was fitted to: [the hold, the same with the finger on the trigger]
 const FIRING = { mp5: ['mp5Grip', 'mp5Trigger'], mpx: ['mpxGrip', 'mpxTrigger'] };
 /** the poses a gun asks for: { R (firing hand), fire (the same with the finger on the trigger), L (support hand) } */
 export function gunHands(id, pistol, under) {
-  if (pistol) return PISTOLS;
+  if (pistol) return PISTOL_BY[id] || PISTOLS;
   const F = FIRING[id] || ['rifleGrip', 'rifleTrigger'];
   return { R: F[0], fire: F[1], L: under === 'vgrip' ? 'vgrip' : under === 'agrip' ? 'agrip' : SUPPORT[id] || 'handguard' };
 }
