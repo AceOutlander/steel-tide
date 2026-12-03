@@ -1,5 +1,18 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.0 (two machine pistols)
+
+- **TEC-9 (Extro) and MAC-11 (Aethia):** two machine pistols as full models, carried as the sidearm and buyable in
+  the Gunsmith with Credits or earned by a challenge. Fast and wild: a lot of rounds at very short range, poor past
+  it. A different choice from the pistol, not a stronger one.
+- **TEC-9:** a red dot or a reflex sight, a laser or a flashlight. No barrel options.
+- **MAC-11:** red dot, reflex or holographic sights, laser or flashlight, a muzzle brake or its own big two-stage
+  suppressor, and a **Wire Stock** (less recoil, slower to aim; it is held in to the shoulder when fitted).
+- A few computer-controlled marines of each nation now carry their nation's machine pistol as their sidearm.
+- **Known rough edges:** they use the pistols' sounds for now; the support hand wraps the grip as with a pistol;
+  with the Wire Stock the MAC-11 still sits at a pistol's distance in first person; prices and challenges are
+  placeholders.
+
 ## Beta 0.18.0 (two submachine guns)
 
 - **MP5 (Extro) and MPX (Aethia):** two submachine guns as full models, buyable in the Gunsmith with Credits or
