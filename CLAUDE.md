@@ -278,6 +278,15 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   Which gun takes what: rifles all ten plus the ACOG and the 3x; pistols Reflex A, Reflex C and Red Dot B only.
   Magnifying sights (ACOG 1.5x, 3x, and the 4x and 6x / 12x of guns not built) are plain entries with `zoom` above 1.
   The old sights map by `was`: holographic -> Holo A, reflex -> Reflex A, cobra -> Red Dot B (`OLD_SIGHTS`).
+- **Buying with an account:** signed in, the Credits are the server's, so the server sells: the Gunsmith and the
+  Armory ask `loadout.quote(...)` what a purchase would be (`gun.mp5`, `att.m4a1:holo`, `ret.green`, `shield.heavy`,
+  `melee.karambit` and its price) and `store.buyArmory(id)` posts it to `/armory/buy`; the server checks the balance,
+  takes the Credits and answers with the account's `owned` list, which REPLACES the bought lists here
+  (`loadout.adoptServer`: an account starts fresh, a guest's purchases stay with the guest's save). The server's price
+  list is generated from `js/core/arsenal.js`: **after adding a gun, an attachment, a shield or a melee weapon, or
+  changing a price, run `node tools/gen-armory.mjs` in `C:\dev\steel-tide-server` and deploy it**, or signed-in
+  players are told the server does not sell the new thing yet. Every refusal has words (`loadout.why`,
+  `store.whyNot`): never a bare "could not".
 - **Owned and carried:** `js/core/loadout.js`, kept in `save.data.econ.guns` (bought guns, attachments as
   `gun:attachment`, reticle colours, challenge counters, the loadout per nation). An old save has no block and gets the
   defaults. Credits go through `econ.spend`. Challenge counters advance in `Unit.kill` (`js/sim/unit.js`) from the

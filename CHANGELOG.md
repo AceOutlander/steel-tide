@@ -1,5 +1,16 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.1 (buying in the Armory)
+
+- **Fixed: "Could not do that." in the Gunsmith.** It came from pressing Buy on an attachment of a gun you had not
+  bought yet. The button now says "Buy the gun first" and leads back to the gun.
+- **Signed-in players can buy guns, attachments, reticle colours, shields and melee weapons with Credits.** The
+  server checks the balance and takes the Credits. (Before, an account was told these could not be bought yet.)
+- **Every refusal says why:** not enough Credits (and how many more), signed out (sign in again), the server cannot
+  be reached, or the server is busy.
+- **With an account, what you have bought is what the server says you own,** as with Credits and cosmetics: an
+  account starts fresh, and weapons bought as a guest stay with the guest's save in that browser.
+
 ## Beta 0.19.0 (two machine pistols)
 
 - **TEC-9 (Extro) and MAC-11 (Aethia):** two machine pistols as full models, carried as the sidearm and buyable in

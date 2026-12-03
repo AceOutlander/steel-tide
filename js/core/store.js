@@ -12,6 +12,13 @@ import { devlock } from './devlock.js';
 import { rankOf } from './ranks.js';
 import { reports, REPORTS } from './report.js';
 import { checkName } from './namefilter.js';
+import { loadout } from './loadout.js';
+
+// The server's `owned` list holds the cosmetics and, since weapons can be bought with an account, the arsenal's items
+// ('gun.mp5', 'att.m4a1:holo', 'ret.green', 'shield.heavy', 'melee.karambit'). The cosmetics' list in the save keeps only
+// its own; the arsenal's go into the loadout's lists (js/core/loadout.js adoptServer).
+const ARMORY_ID = /^(gun|att|ret|shield|melee)\./;
+const takeOwned = (owned) => { loadout.adoptServer(owned); return owned.filter((k) => !ARMORY_ID.test(k)); };
 
 const SESSION_KEY = 'steelTide.session.v1', TESTER_KEY = 'steelTide.tester', SAVE_KEY = 'steelTide.save.v1', GUEST_BACKUP = 'steelTide.guestBackup.v1';
 // Signing in without the site account (the tester path, or a developer's test backend) replaces the wallet in this
@@ -73,7 +80,7 @@ export const store = {
   // take the server's word for the wallet, and for rank XP once the server keeps it (me.xp). Rank rewards are then the
   // server's to pay, so the local "paid up to" mark just follows the rank.
   adopt(me) {
-    if (!me) return; this.meet(); this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = me.owned.slice(); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email;
+    if (!me) return; this.meet(); this.me = me; const e = save.data.econ; e.credits = me.credits + this.pending(); e.owned = takeOwned(me.owned); for (const n of ['aethia', 'extro']) if (me.equip && me.equip[n]) e.equip[n] = me.equip[n]; e.account = me.email;
     if (Number.isFinite(me.xp)) { e.xp = Math.max(0, Math.floor(me.xp)) + this.pendingXp(); e.rankPaid = rankOf(e.xp); }
     // the callsign and the custom unit names, once the server keeps them (me.callsign, me.names): the server's word, as for Credits
     if (typeof me.callsign === 'string' && checkName(me.callsign).ok) save.data.profile = { ...(save.data.profile || {}), callsign: me.callsign, picked: true, asked: true };
@@ -96,7 +103,26 @@ export const store = {
     for (const b of save.data.econ.queue || []) { if (b.synced || !b.played) continue; const r = await this.call('/battle', b); if (r.error === 'offline') return; b.synced = true; b.rejected = !r.ok; }
     save.write();
   },
-  async buyCosmetic(id) { const r = await this.call('/cosmetics/buy', { id }); if (r.ok) { const e = save.data.econ; e.owned = r.owned; e.credits = r.credits + this.pending(); if (this.me) { this.me.credits = r.credits; this.me.owned = r.owned; } save.write(); this.onChange && this.onChange(); } return r; },
+  async buyCosmetic(id) { const r = await this.call('/cosmetics/buy', { id }); if (r.ok) { const e = save.data.econ; e.owned = takeOwned(r.owned); e.credits = r.credits + this.pending(); if (this.me) { this.me.credits = r.credits; this.me.owned = r.owned; } save.write(); this.onChange && this.onChange(); } return r; },
+  // Guns, attachments, reticle colours, shields and melee weapons with an account: the server holds the price list (made
+  // from js/core/arsenal.js: tools/gen-armory.mjs in the server's folder), checks the balance and takes the Credits.
+  // `id` is what loadout.quote gives ('gun.mp5', 'att.m4a1:holo' ...). One purchase at a time.
+  async buyArmory(id) {
+    if (this.buying) return { ok: false, error: 'busy', message: 'Still buying the last one. Wait a moment.' };
+    this.buying = true; let r; try { r = await this.call('/armory/buy', { id }); } finally { this.buying = false; }
+    if (r.ok) { const e = save.data.econ; e.owned = takeOwned(r.owned); e.credits = r.credits + this.pending(); if (this.me) { this.me.credits = r.credits; this.me.owned = r.owned; } save.write(); this.onChange && this.onChange(); }
+    return r;
+  },
+  /** why the server did not sell, in words a player can act on (r: what `call` gave back) */
+  whyNot(r) {
+    if (!r || r.ok) return '';
+    if (r.error === 'offline') return 'The server cannot be reached. Check your connection and try again.';
+    if (r.status === 401 || r.error === 'signed_out') return 'You have been signed out. Sign in again, then buy it.';
+    if (r.error === 'short') return r.message || 'Not enough Credits.';
+    if (r.error === 'no_item') return 'The server does not sell this yet. Reload the game and try again.';
+    if (r.status === 429 || r.status >= 500) return 'Server busy, try again in a moment.';
+    return r.message || 'The server did not accept that. Reload the game and try again.';
+  },
   // Names with an account: the server runs the same filter (js/core/namefilter.js), keeps callsigns unique and takes the
   // Credits for a unit name itself; the game then takes its answer ({ ok, me } or { ok: false, message }).
   async setCallsign(name) { const r = await this.call('/callsign', { name }); if (r.ok && r.me) this.adopt(r.me); return r; },

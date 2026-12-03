@@ -522,6 +522,22 @@ function nameInfo() {
     <p class="hmsg" id="un-msg">${esc(hg.msg)}</p>
     <div class="hact">${act}</div><p class="hnote">Names are saved for ${NATIONS[hg.nation].name}: your ${NATIONS[otherNation(hg.nation)].name} ${d.label} can carry a different one. A name is a look only.</p>`;
 }
+// Buying a melee weapon or a shield in the Armory. A reason it cannot be bought is said at once; the first press asks,
+// the second pays. With an account the server checks the balance and takes the Credits (store.buyArmory), and `redraw`
+// runs when it has answered. Returns true when the page has been dealt with here (the caller then leaves it alone).
+function armoryBuy(key, fn, then, redraw) {
+  const done = 'Bought and carried. It is yours for good.';
+  if (hg.busy) return true;
+  const q = loadout.quote(fn); if (!q.ok) { hg.confirm = ''; hg.msg = loadout.why(q); return false; }
+  if (q.owned) { hg.confirm = ''; then(); hg.msg = done; return false; }
+  if (econ.credits < q.price) { hg.confirm = ''; hg.msg = loadout.why({ need: q.price - econ.credits }); return false; }
+  if (hg.confirm !== key) { hg.confirm = key; hangarInfo(); return true; }
+  hg.confirm = '';
+  if (!store.signedIn) { const r = fn(); hg.msg = r.ok ? done : loadout.why(r); if (r.ok) then(); return false; }
+  hg.busy = true; hg.msg = 'Buying…'; hangarInfo();
+  store.buyArmory(q.id).then((r) => { hg.busy = false; hg.msg = r.ok ? done : store.whyNot(r); if (r.ok) then(); redraw(); });
+  return true;
+}
 function hangarInfo() {
   const tab = tabNow();
   if (tab === 'guns') { const box = el('hinfo'); if (box) box.innerHTML = gunsmith.info(hg.nation); return; }   // (the reticle's picture is drawn with the next frame: renderShowroom)
@@ -723,7 +739,7 @@ export const menus = {
     if (d.unlock !== undefined) { // the Super Destroyer: first press asks, second press buys (through the account when signed in)
       const id = 'unit.' + unit; if (!ul.confirm) { ul.confirm = true; ul.msg = ''; unitInfo(); return; } ul.confirm = false;
       const done = (ok, msg) => { ul.msg = ok ? 'Unlocked for both nations.' : msg || 'Could not unlock it.'; if (cur === 'units') this.refresh(); };
-      if (store.signedIn) { ul.msg = 'Unlocking…'; unitInfo(); store.buyCosmetic(id).then((r) => done(r.ok, r.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : r.message)); return; }
+      if (store.signedIn) { ul.msg = 'Unlocking…'; unitInfo(); store.buyCosmetic(id).then((r) => done(r.ok, store.whyNot(r))); return; }
       done(cosmetics.buy(id).ok); return;
     }
     if (d.deploy !== undefined) { if (!cosmetics.unlocked(unit)) return; app.play(nation, unit, { dock: startDock && UNITS[unit].kind === 'sub', sd: startSD && unit === 'marine' }); return; }
@@ -733,9 +749,13 @@ export const menus = {
     if (d.signout !== undefined) { store.signOut().then(() => { st.msg = 'Signed out. Playing as a guest.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     if (d.delacct !== undefined) { if (!st.del) { st.del = true; st.msg = 'This removes your account, Credits and cosmetics from the server for good.'; return this.refresh(); } st.del = false; store.deleteAccount().then((r) => { st.msg = r.ok ? 'Account deleted.' : r.message || 'Could not delete the account.'; st.fresh = false; if (cur === 'account') this.refresh(); }); return; }
     // ---- the Gunsmith (js/ui/gunsmith.js): its own clicks; the lists keep their place when the page is redrawn ----
-    if (cur === 'armory' && am.tab === 'guns' && gunsmith.click(d, hg.nation)) {
-      const a = root.querySelector('.unitlist'), b = el('hinfo'), ya = a ? a.scrollTop : 0, yb = b ? b.scrollTop : 0; this.refresh();
-      const a2 = root.querySelector('.unitlist'), b2 = el('hinfo'); if (a2) a2.scrollTop = ya; if (b2) b2.scrollTop = d.gsact ? yb : 0; return;
+    if (cur === 'armory' && am.tab === 'guns') {
+      const redraw = (keep) => {
+        const a = root.querySelector('.unitlist'), b = el('hinfo'), ya = a ? a.scrollTop : 0, yb = b ? b.scrollTop : 0; this.refresh();
+        const a2 = root.querySelector('.unitlist'), b2 = el('hinfo'); if (a2) a2.scrollTop = ya; if (b2) b2.scrollTop = keep ? yb : 0;
+      };
+      gunsmith.redraw = () => { if (cur === 'armory' && am.tab === 'guns') redraw(true); };   // (a purchase the server has just answered)
+      if (gunsmith.click(d, hg.nation)) { redraw(!!d.gsact); return; }
     }
     if (d.htab) { hg.tab = d.htab; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
     // ---- the Armory: its tabs, the outfit kinds, the Loadout's slots, and the jump from a carried gun to the Gunsmith ----
@@ -746,23 +766,19 @@ export const menus = {
     if (d.amelee !== undefined) { am.melee = d.amelee; hg.confirm = ''; hg.msg = ''; mp.id = ''; return this.refresh(); }   // (picking it again plays it again)
     if (d.mlplay) { meleePlay(d.mlplay); return; }
     if (d.mlact) {   // the melee slot: buy (two presses) or carry
-      const id = am.melee ?? loadout.set(hg.nation).melee, say = (r, ok) => { hg.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
+      const id = am.melee ?? loadout.set(hg.nation).melee, say = (r, ok) => { hg.msg = r.ok ? ok : loadout.why(r); };
       if (d.mlact === 'carry') say(loadout.setMelee(hg.nation, id), 'This is the melee weapon your marine carries now.');
       else if (d.mlact === 'buy') {
-        if (store.signedIn) hg.msg = 'Melee weapons cannot be bought with an account yet.';
-        else if (hg.confirm !== 'melee:' + id) { hg.confirm = 'melee:' + id; hangarInfo(); return; }
-        else { hg.confirm = ''; const r = loadout.buyMelee(id); say(r, 'Bought and carried. It is yours for good.'); if (r.ok) loadout.setMelee(hg.nation, id); }
+        if (armoryBuy('melee:' + id, () => loadout.buyMelee(id), () => loadout.setMelee(hg.nation, id), () => { if (cur === 'armory') { const keep = mp.id; this.refresh(); mp.id = keep; } })) return;
       }
       const keep = mp.id; this.refresh(); mp.id = keep; return;
     }
     if (d.shact) {   // the shield slot: buy (two presses), carry, or carry none
-      const id = am.shield ?? loadout.set(hg.nation).shield, say = (r, ok) => { hg.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
+      const id = am.shield ?? loadout.set(hg.nation).shield, say = (r, ok) => { hg.msg = r.ok ? ok : loadout.why(r); };
       if (d.shact === 'none') say(loadout.setShield(hg.nation, ''), 'No shield carried.');
       else if (d.shact === 'carry') say(loadout.setShield(hg.nation, id), 'This is the shield your marine carries now.');
       else if (d.shact === 'buy') {
-        if (store.signedIn) hg.msg = 'Shields cannot be bought with an account yet.';
-        else if (hg.confirm !== 'shield:' + id) { hg.confirm = 'shield:' + id; hangarInfo(); return; }
-        else { hg.confirm = ''; const r = loadout.buyShield(id); say(r, 'Bought and carried. It is yours for good.'); if (r.ok) loadout.setShield(hg.nation, id); }
+        if (armoryBuy('shield:' + id, () => loadout.buyShield(id), () => loadout.setShield(hg.nation, id), () => { if (cur === 'armory') this.refresh(); })) return;
       }
       return this.refresh();
     }
@@ -770,8 +786,8 @@ export const menus = {
     if (d.hnation) { hg.nation = d.hnation; hg.msg = ''; hg.confirm = ''; gs.gun = ''; gs.rpick = ''; gunsmith.reset(); return this.refresh(); }
     if (d.item) { hg.sel = d.item; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.buy) { if (hg.confirm !== d.buy) { hg.confirm = d.buy; hangarInfo(); return; } hg.confirm = '';
-      if (store.signedIn) { hg.msg = 'Buying…'; hangarInfo(); store.buyCosmetic(d.buy).then((r) => { hg.msg = r.ok ? 'Bought. It is yours for good.' : r.error === 'offline' ? 'The server cannot be reached. Purchases wait until it is back.' : r.message || 'Could not buy that.'; if (shop()) this.refresh(); }); return; }
-      const r = cosmetics.buy(d.buy); hg.msg = r.ok ? 'Bought. It is yours for good.' : ''; return this.refresh(); }
+      if (store.signedIn) { hg.msg = 'Buying…'; hangarInfo(); store.buyCosmetic(d.buy).then((r) => { hg.msg = r.ok ? 'Bought. It is yours for good.' : store.whyNot(r); if (shop()) this.refresh(); }); return; }
+      const r = cosmetics.buy(d.buy); hg.msg = r.ok ? 'Bought. It is yours for good.' : r.need ? loadout.why(r) : ''; return this.refresh(); }
     if (d.hair !== undefined) { hg.unit = 'fighter'; hg.msg = ''; return this.refresh(); }   // the only way an item's screen changes the unit on show: the player asks
     if (d.equip) {
       const r = cosmetics.toggle(hg.nation, d.equip, d.all ? 'all' : hg.unit), it = ITEM[d.equip];

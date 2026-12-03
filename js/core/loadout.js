@@ -8,7 +8,7 @@
 //                 sh: [shield ids bought],    (an older save has no `sh` and no `shield`: no shield owned, none carried)
 //                 ml: [melee ids bought] }    (and no `ml` and no `melee` in a loadout: the Navy Knife, which everyone has)
 import { save } from './save.js';
-import { econ } from './economy.js';
+import { econ, fmtCredits } from './economy.js';
 //
 // SIGHTS (since the sight types and variants): `att` holds '<gun>:<type id>' for a sight TYPE unlocked on a gun
 // ('m4a1:holo', 'usp45:reddot': it brings the type's first variant that fits the gun) and '<gun>:<variant id>' for a
@@ -105,14 +105,36 @@ export const loadout = {
 
   // ---- buying with Credits: { ok } or { ok: false, need } (need = Credits short), as cosmetics.buy -------------------------------
   pay(price, list, key) {
-    if (!(price > 0)) return { ok: false };
+    if (!(price > 0)) return { ok: false, why: 'This is not for sale.' };
+    // (asked for a quote, see `quote`: nothing is paid; the answer names the item as the server knows it, and its price)
+    if (this.quoting) { const d = this.data; return { ok: false, quote: { id: (list === d.own ? 'gun.' : list === d.att ? 'att.' : list === d.ret ? 'ret.' : list === d.sh ? 'shield.' : 'melee.') + key, price } }; }
     if (econ.credits < price) return { ok: false, need: price - econ.credits };
     if (!econ.spend(price)) return { ok: false, need: price - econ.credits };
     list.push(key); save.write(); return { ok: true };
   },
-  buyGun(id) { const g = GUN[id]; if (!g || !g.ready) return { ok: false }; if (this.ownsGun(id)) return { ok: true }; return this.pay(g.unlock && g.unlock.credits, this.data.own, id); },
+  /**
+   * With an account the Credits are the server's, so the server sells (js/core/store.js buyArmory). This asks one of the
+   * buy functions below what it WOULD buy, without paying: { ok: true, id: 'gun.mp5' | 'att.m4a1:holo' | 'ret.green' |
+   * 'shield.heavy' | 'melee.karambit', price }, or { ok: true, owned: true }, or the same { ok: false, why } a purchase gives.
+   */
+  quote(fn) { this.quoting = true; try { const r = fn(); return r.quote ? { ok: true, ...r.quote } : r.ok ? { ok: true, owned: true } : r; } finally { this.quoting = false; } },
+  /**
+   * Signed in, the BOUGHT lists are the server's word, as Credits and cosmetics are: what the account owns there
+   * ('gun.mp5', 'att.m4a1:holo' ...) replaces them. An account starts fresh, so nothing a guest bought in this browser
+   * comes with it (a local save can be edited); the guest's own save, with its purchases, comes back on signing out.
+   * Challenge counters and the saved loadouts stay: `set` and `fit` drop whatever is no longer owned.
+   */
+  adoptServer(owned) {
+    const d = this.data, lists = { gun: (d.own = []), att: (d.att = []), ret: (d.ret = []), shield: (d.sh = []), melee: (d.ml = []) };
+    for (const k of Array.isArray(owned) ? owned : []) { if (typeof k !== 'string') continue; const i = k.indexOf('.'), list = lists[k.slice(0, i)], id = k.slice(i + 1); if (list && id && !list.includes(id)) list.push(id); }
+  },
+  /** why a purchase or a change did not go through, in words a player can act on */
+  why(r) { return r.why || (r.need ? `Not enough Credits. You need ${fmtCredits(r.need)} more.` : 'That did not work. Try again.'); },
+  buyGun(id) { const g = GUN[id]; if (!g || !g.ready) return { ok: false, why: 'This gun is not available yet.' }; if (this.ownsGun(id)) return { ok: true }; return this.pay(g.unlock && g.unlock.credits, this.data.own, id); },
   buyAtt(gunId, attId) {
-    const g = GUN[gunId], a = ATT[attId]; if (!g || !a || !g.ready || !(g.slots[a.slot] || []).includes(attId) || !this.ownsGun(gunId)) return { ok: false };
+    const g = GUN[gunId], a = ATT[attId]; if (!g || !a || !g.ready) return { ok: false, why: 'This is not available yet.' };
+    if (!(g.slots[a.slot] || []).includes(attId)) return { ok: false, why: 'It does not fit this gun.' };
+    if (!this.ownsGun(gunId)) return { ok: false, why: `Buy the ${g.name} first. Its attachments can be bought once the gun is yours.`, needsGun: true };
     if (this.ownsAtt(gunId, attId)) return { ok: true };
     if (a.type) {
       // a sight variant. The type is not unlocked on this gun yet: its own variant buys the TYPE (the type's price); a
@@ -122,15 +144,15 @@ export const loadout = {
     }
     return this.pay(a.unlock.credits, this.data.att, attKey(gunId, attId));
   },
-  buyRet(id) { const r = RET[id]; if (!r) return { ok: false }; if (r.money) return { ok: false, soon: true }; /* real money: switched off */ if (this.ownsRet(id)) return { ok: true }; if (r.exclusive) return { ok: false, exclusive: true }; /* not for sale */ return this.pay(r.price, this.data.ret, id); },
+  buyRet(id) { const r = RET[id]; if (!r) return { ok: false, why: 'No such reticle colour.' }; if (r.money) return { ok: false, soon: true, why: 'Coming soon.' }; /* real money: switched off */ if (this.ownsRet(id)) return { ok: true }; if (r.exclusive) return { ok: false, exclusive: true, why: 'An exclusive: it cannot be bought.' }; /* not for sale */ return this.pay(r.price, this.data.ret, id); },
   // ---- shields: bought with Credits, one carried per nation (or none) ----
   ownsShield(id) { const s = SHIELD[id]; return !!s && s.ready && this.data.sh.includes(id); },
-  buyShield(id) { const s = SHIELD[id]; if (!s || !s.ready) return { ok: false }; if (this.ownsShield(id)) return { ok: true }; return this.pay(s.price, this.data.sh, id); },
+  buyShield(id) { const s = SHIELD[id]; if (!s || !s.ready) return { ok: false, why: 'This shield is not available yet.' }; if (this.ownsShield(id)) return { ok: true }; return this.pay(s.price, this.data.sh, id); },
   /** put a shield in a nation's shield slot ('' = none) */
   setShield(nation, id) { if (id && !this.ownsShield(id)) return { ok: false, why: 'Not owned yet.' }; this.set(nation).shield = id || ''; save.write(); return { ok: true }; },
   // ---- melee weapons: the Navy Knife is everyone's; the others are bought with Credits, one carried per nation ----
   ownsMelee(id) { const m = MELEE_BY[id]; return !!m && m.ready && (m.price === 0 || this.data.ml.includes(id)); },
-  buyMelee(id) { const m = MELEE_BY[id]; if (!m || !m.ready) return { ok: false }; if (this.ownsMelee(id)) return { ok: true }; return this.pay(m.price, this.data.ml, id); },
+  buyMelee(id) { const m = MELEE_BY[id]; if (!m || !m.ready) return { ok: false, why: 'This weapon is not available yet.' }; if (this.ownsMelee(id)) return { ok: true }; return this.pay(m.price, this.data.ml, id); },
   /** put a melee weapon in a nation's melee slot */
   setMelee(nation, id) { if (!this.ownsMelee(id)) return { ok: false, why: 'Not owned yet.' }; this.set(nation).melee = id; save.write(); return { ok: true }; },
 

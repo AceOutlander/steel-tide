@@ -19,7 +19,7 @@ import { sightIcon, ironIcon } from './sighticons.js';
 // hover: the sight card under the mouse ({ slot, id }): it is shown on the bench while the pointer is on it, nothing else changes.
 // rpick: the reticle colour being looked at. rsight: the sight its picture is seen through ('' = the one the main gun wears).
 // confirm: the purchase waiting for its second press.
-export const gs = { page: 'main', gun: '', pick: null, hover: null, rpick: '', rsight: '', confirm: '', msg: '' };
+export const gs = { page: 'main', gun: '', pick: null, hover: null, rpick: '', rsight: '', confirm: '', msg: '', busy: false };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FMT = { dmg: (v) => v.toFixed(0), rof: (v) => v.toFixed(1) + '/s', rangeFar: (v) => Math.round(v) + ' m', hip: (v) => v.toFixed(1), ads: (v) => v.toFixed(1), recoil: (v) => v.toFixed(2) + '°', aim: (v) => v.toFixed(2) + ' s', move: (v) => Math.round(v * 100) + '%', noise: (v) => Math.round(v) + ' m' };
@@ -129,6 +129,7 @@ export const gunsmith = {
         if (!own) card += `<div class="stat"><span>Buy</span><span>${fmtCredits(u.credits)}</span></div><div class="stat"><span>Or earn</span><span>${esc(u.challenge.text)}</span></div><div class="gsprog"><u style="width:${((pr.have / pr.n) * 100).toFixed(0)}%"></u></div><p class="hnote" style="margin:0">Challenge: ${pr.have} / ${pr.n}. Either one unlocks it.${u.cosmetic ? (wait ? ` The ${esc(T.name)} sight has to be unlocked on this gun first.` : ' It is a look only.') : T ? ` It unlocks the ${esc(T.name)} sight on this gun.` : ''}</p>`;
         act = on ? (g.noEmpty && g.noEmpty.includes(p.slot) ? '' : '<button class="btn" data-gsact="unfit">Take it off</button>')
           : own ? '<button class="btn primary" data-gsact="fit">Fit it</button>'
+            : !loadout.ownsGun(g.id) ? `<p class="need">Buy the ${esc(g.name)} first</p><button class="btn primary" data-gsact="seegun">See the ${esc(g.name)}</button>`
             : wait ? `<button class="btn primary" data-gsgo data-gsslot="sight" data-gsatt="${base}">See ${esc(ATT[base].name)} first</button>`
             : short > 0 ? getCredits(short) : `<button class="btn primary" data-gsact="buyatt">${gs.confirm === 'att:' + g.id + ':' + a.id ? `Confirm: pay ${fmtCredits(u.credits)}` : `Buy for ${fmtCredits(u.credits)}`}</button>`;
       }
@@ -161,21 +162,29 @@ export const gunsmith = {
     if (d.gsrsight) { gs.rsight = d.gsrsight; return true; }
     if (!d.gsact) return false;
     sync(nation);
-    const act = d.gsact, p = gs.pick, said = (r, ok) => { gs.msg = r.ok ? ok : r.why || (r.need ? `Need ${fmtCredits(r.need)} more.` : 'Could not do that.'); };
-    // buying: first press asks, second press pays (as everywhere in the Hangar and the Armory). With an account the wallet is the server's,
-    // and it does not sell weapon parts yet: nothing is taken.
-    const buy = (key, fn, ok) => {
-      if (store.signedIn) { gs.msg = 'Weapon parts cannot be bought with an account yet. Coming soon.'; return; }
+    const act = d.gsact, p = gs.pick, said = (r, ok) => { gs.msg = r.ok ? ok : loadout.why(r); };
+    // buying: first press asks, second press pays (as everywhere in the Hangar and the Armory). A reason it cannot be
+    // bought is said at the first press. With an account the wallet is the server's: the server checks the balance and
+    // takes the Credits (store.buyArmory), and `then` (fit it, carry it) runs when it has answered.
+    const buy = (key, fn, ok, then) => {
+      if (gs.busy) return;
+      const q = loadout.quote(fn); if (!q.ok) { gs.confirm = ''; said(q); return; }
+      if (q.owned) { gs.confirm = ''; gs.msg = ok; then(); return; }
+      if (econ.credits < q.price) { gs.confirm = ''; said({ ok: false, need: q.price - econ.credits }); return; }
       if (gs.confirm !== key) { gs.confirm = key; gs.msg = ''; return; }
-      gs.confirm = ''; const r = fn(); said(r, ok); return r.ok;
+      gs.confirm = '';
+      if (!store.signedIn) { const r = fn(); said(r, ok); if (r.ok) then(); return; }
+      gs.busy = true; gs.msg = 'Buying…';
+      store.buyArmory(q.id).then((r) => { gs.busy = false; gs.msg = r.ok ? ok : store.whyNot(r); if (r.ok) then(); if (gunsmith.redraw) gunsmith.redraw(); });
     };
     if (act === 'fit' && p) said(loadout.fitAtt(nation, gs.gun, p.slot, p.id), p.id ? 'Fitted.' : 'Taken off.');
     else if (act === 'unfit' && p) said(loadout.fitAtt(nation, gs.gun, p.slot, ''), 'Taken off.');
-    else if (act === 'buyatt' && p) { if (buy('att:' + gs.gun + ':' + p.id, () => loadout.buyAtt(gs.gun, p.id), 'Bought and fitted. It is yours for good.')) loadout.fitAtt(nation, gs.gun, p.slot, p.id); }
+    else if (act === 'buyatt' && p) { const gun = gs.gun, slot = p.slot, id = p.id; buy('att:' + gun + ':' + id, () => loadout.buyAtt(gun, id), 'Bought and fitted. It is yours for good.', () => loadout.fitAtt(nation, gun, slot, id)); }
+    else if (act === 'seegun') { gs.pick = null; gs.confirm = ''; gs.msg = ''; }
     else if (act === 'carry') said(loadout.equipGun(nation, gs.gun), 'This is the gun your marine carries now.');
-    else if (act === 'buygun') { if (buy('gun:' + gs.gun, () => loadout.buyGun(gs.gun), 'Bought. It is yours for good.')) loadout.equipGun(nation, gs.gun); }
+    else if (act === 'buygun') { const gun = gs.gun; buy('gun:' + gun, () => loadout.buyGun(gun), 'Bought. It is yours for good.', () => loadout.equipGun(nation, gun)); }
     else if (act === 'useret') said(loadout.setRet(nation, gs.rpick), 'Reticle colour set.');
-    else if (act === 'buyret') { if (buy('ret:' + gs.rpick, () => loadout.buyRet(gs.rpick), 'Bought. It is yours for good.')) loadout.setRet(nation, gs.rpick); }
+    else if (act === 'buyret') { const ret = gs.rpick; buy('ret:' + ret, () => loadout.buyRet(ret), 'Bought. It is yours for good.', () => loadout.setRet(nation, ret)); }
     return true;
   },
 
