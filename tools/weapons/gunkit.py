@@ -32,7 +32,8 @@ PROBE = '--probe' in ARGS; FAST = '--fast' in ARGS
 WORK = os.path.join(tempfile.gettempdir(), 'steel-tide-weapons')
 PREVIEW = arg('--preview', os.path.join(WORK, 'preview'))
 OUT = os.path.join(REPO, 'assets', 'weapons')
-GROUPS = ('body', 'mag', 'irons', 'stock')   # stock: a stock that moves (the SMGs' retractable stocks): its own node
+GROUPS = ('body', 'mag', 'irons', 'stock', 'cock', 'charge', 'bolt')   # stock: a stock that moves (the SMGs' retractable stocks): its own node
+SMALL = ('irons', 'cock', 'charge', 'bolt')   # small parts of their own (a cocking handle, a charging handle, a bolt): near and mid levels only
 MATS = {}; PARTS = []
 
 def log(*a):
@@ -423,7 +424,7 @@ def finish(name, path, tex=1024, nodes=None, ratio1=0.4, tris2=None, far_ratio=0
         base = name if gn == 'body' else gn
         l1 = _far(kit.decimate(p0, ratio=ratio1, name=base + '_lod1'))
         l2 = None
-        if gun and gn != 'irons':
+        if gun and gn not in SMALL:
             c = kit.copy(p0, 'c'); kit.drop_tagged(c)
             l2 = _far(kit.decimate(c, target_tris=tris2 if gn == 'body' else max(40, int(kit.tris(c) * far_ratio)), name=base + '_lod2')); kit.remove(c)
         p0.name = base + '_lod0'; p0.data.name = p0.name; _weighted(p0)

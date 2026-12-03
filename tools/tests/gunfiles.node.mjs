@@ -62,6 +62,7 @@ for (const kind of ['guns', 'att']) for (const id of list[kind]) {
     ok(`${id}: three detail levels, a magazine at each, iron sights at the two near ones`, [0, 1, 2].every((l) => has(`${id}_lod${l}`) && has(`mag_lod${l}`)) && has('irons_lod0') && has('irons_lod1'), names.join(' '));
     ok(`${id}: every ap_ node`, GUN_NODES.every(has), GUN_NODES.filter((n) => !has(n)).join(' '));
     // a gun with a stock slot that pushes in (the SMGs): the stock is a part of its own at every level, and ap_stockin says how far it moves forward
+    for (const k of G.OWN_PARTS) if (has(k + '_lod0')) ok(`${id}: its ${k} is a part of its own at the near and mid levels only`, has(k + '_lod1') && !has(k + '_lod2'), names.join(' '));
     if ((A.GUN[id].slots.stock || []).includes('collapsed')) ok(`${id}: the stock is a part of its own at three detail levels, and ap_stockin moves it 10 to 20 cm forward`, [0, 1, 2].every((l) => has(`stock_lod${l}`)) && has('ap_stockin') && d.nodes.ap_stockin.translation[2] < -0.1 && d.nodes.ap_stockin.translation[2] > -0.2 && Math.abs(d.nodes.ap_stockin.translation[0]) + Math.abs(d.nodes.ap_stockin.translation[1]) < 1e-6, names.join(' '));
     ok(`${id}: detail levels step down (near under 30,000 triangles, far under 2,000)`, d.tris[id + '_lod0'] <= 30000 && d.tris[id + '_lod1'] < d.tris[id + '_lod0'] * 0.6 && d.tris[id + '_lod2'] <= 2000, [0, 1, 2].map((l) => d.tris[`${id}_lod${l}`]).join(' / '));
   } else {
@@ -85,7 +86,7 @@ ok('files handed in: the version moves and holders are told', G.guns.version ===
 const P = (o) => o.getWorldPosition(new THREE.Vector3()), near = (a, b, e = 1e-4) => Math.abs(a - b) < e, FOV = 46, views = [];
 for (const id of list.guns) {
   const g = A.GUN[id], d = D.guns[id], ap = (n) => new THREE.Vector3().fromArray(d.nodes[n].translation), pistol = g.class === 'pistol', partOf = (a) => (pistol && D.att['p_' + a] ? 'p_' + a : G.OWN_FILES.has(a) ? a : A.ATT[a].file || a), filed = (a) => !!a && !!D.att[partOf(a)]; let built = 0, bad = '';
-  const stocks = ['', ...(g.slots.stock || [])], hasStock = !!d.nodes.stock_lod0, sin = d.nodes.ap_stockin ? d.nodes.ap_stockin.translation[2] : 0;   // (the stock slot: '' = drawn out, 'collapsed' = pushed in)
+  const stocks = ['', ...(g.slots.stock || [])], hasStock = !!d.nodes.stock_lod0, ownParts = G.OWN_PARTS.filter((k) => d.nodes[k + '_lod0']), sin = d.nodes.ap_stockin ? d.nodes.ap_stockin.translation[2] : 0;   // (the stock slot: '' = drawn out, 'collapsed' = pushed in)
   const ways = (1 + g.slots.sight.length) * (1 + g.slots.under.length) * (1 + g.slots.muzzle.length) * stocks.length * 6;
   for (const sight of ['', ...g.slots.sight]) for (const under of ['', ...g.slots.under]) for (const muzzle of ['', ...g.slots.muzzle]) for (const stock of stocks) for (const lod of [0, 1, 2]) for (const fp of [false, true]) {
     try {
@@ -95,13 +96,15 @@ for (const id of list.guns) {
       // a figure's gun (not first person) at the mid and far levels is ONE mesh: body, magazine, iron sights and fitted parts welded
       // (a sight that is still a stand-in is not a file: it stays a mesh of its own beside the welded one, at the near and mid levels)
       const one = !fp && lod >= 1, nFit = [sight, under, muzzle].filter(filed).length, standIn = !!sight && !filed(sight);
-      if (one) { const ms = []; r.traverse((o) => { if (o.isMesh && !/^(lamp|lampglow|laser)$/.test(o.name)) ms.push(o); }); const want = 12 * (2 + (hasStock ? 1 : 0) + (lod < 2 ? nFit + (sight ? 0 : 1) : 0)), weld = ms.filter((o) => o.geometry.index);
+      if (one) { const ms = []; r.traverse((o) => { if (o.isMesh && !/^(lamp|lampglow|laser)$/.test(o.name)) ms.push(o); }); const want = 12 * (2 + (hasStock ? 1 : 0) + (lod < 2 ? ownParts.length + nFit + (sight ? 0 : 1) : 0)), weld = ms.filter((o) => o.geometry.index);
         if (weld.length !== 1 || ms.length !== 1 + (standIn && lod < 2 ? 1 : 0) || weld[0].geometry.index.count / 3 !== want || !weld[0].geometry.attributes.color || weld[0].material.map) fail('not one welded mesh of ' + want + ' triangles: ' + ms.map((o) => o.name + ' ' + (o.geometry.index ? o.geometry.index.count / 3 : 'loose')).join(', ')); }
       if (hasN(/^irons/) !== (!sight && lod < 2 && !one)) fail('iron sights shown or hidden wrongly');
       // the stock: its own mesh (welded in for a figure at the mid and far levels), moved forward by ap_stockin when it is pushed in
       if (hasStock) { const zin = stock === 'collapsed' ? sin : 0, sm = r.getObjectByName('stock_lod' + lod), bare0 = G.buildGun(id, { sight, under, muzzle }, { lod, fp }).userData; if (!near(u.stockZ, zin) || !near(u.butt.z, bare0.butt.z + zin) || !!sm === one || (sm && !near(sm.position.z, zin))) fail('the stock is not where its slot puts it');
         if (one && stock) { const b0 = new THREE.Box3().setFromObject(G.buildGun(id, { sight, under, muzzle }, { lod, fp })), b1 = new THREE.Box3().setFromObject(r); if (!(b1.max.z < b0.max.z - 0.08)) fail('the welded gun is not shorter with the stock pushed in'); } }
       else if (u.stockZ !== 0) fail('a gun without a moving stock has one moved');
+      // the small parts of their own (a cocking handle, a charging handle, a bolt): each its own mesh at the near and mid levels, welded in for a figure, gone at the far level
+      for (const k of ownParts) { const pm = r.getObjectByName(k + '_lod' + lod); if (!!pm !== (lod < 2 && !one) || !!u.parts[k] !== (lod < 2 && !one)) fail('the ' + k + ' is not a part of its own where it should be'); }
       if (u.mag.name !== 'mag' || !u.mag.parent) fail('no magazine to move');
       if (hasN(/^att_/) !== (lod < 2 && !one && nFit > 0)) fail('attachments at the wrong level');
       if (!near(u.eye.x, 0)) fail('eye off the centre line');
