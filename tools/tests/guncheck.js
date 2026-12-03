@@ -14,7 +14,7 @@ import * as A from '../../js/core/arsenal.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 // the buyable guns that are built (ready: true): each has its model file, and the checks below cover it as they cover the defaults
-export const BUILT = ['mp5'];
+export const BUILT = ['mp5', 'mpx'];
 
 export function config() {
   const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);

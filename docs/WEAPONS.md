@@ -51,7 +51,7 @@ figures the rest. If phones struggle, drawing the far-level gun at the figure's 
 
 | What | File | Listed in |
 |---|---|---|
-| A gun | `assets/weapons/<gun id>.glb` (`m4a1`, `aug`, `usp45`, `glock17`, later `mp5`, `mpx`, ...) | `"guns"` in `assets/weapons/index.json` |
+| A gun | `assets/weapons/<gun id>.glb` (`m4a1`, `aug`, `usp45`, `glock17`, `mp5`, `mpx`, later `tec9`, ...) | `"guns"` in `assets/weapons/index.json` |
 | An attachment | `assets/weapons/att/<attachment id>.glb` (`holo`, `acog`, `scope3`, `cobra`, `reflex`, `vgrip`, `agrip`, `laser`, `light`, `fhider`, `supp`, `brake`, later `bipod`, ...) | `"att"` in the same file |
 | The pistol-sized make of an attachment the rifles also take | `assets/weapons/att/p_<attachment id>.glb` (`p_laser`, `p_light`, `p_supp`, `p_brake`) | `"att"`, under its file id (`"p_laser"`) |
 
@@ -105,6 +105,7 @@ otherwise.)
 | `ap_grip_l` | the point the left palm presses on (handguard, or the bottom of a pistol's grip) | the left hand of a long gun, unless a grip is fitted (a pistol's two wrists are `wristR` and `wristL` in `MODELS`: the node is there for the record) |
 | `ap_eject` | the ejection port | spent cases |
 | `ap_eye` | **the sight line**: where the eye is when aiming over the iron sights, on the line from the rear sight to the front sight tip | aiming without an optic |
+| `ap_stockin` | (guns with `stock_lod<n>` only) NOT a place on the gun: its position is the MOVE the stock makes when it is pushed in | the stock slot's `collapsed` |
 
 Meshes and parts:
 
@@ -115,6 +116,12 @@ Meshes and parts:
 - `irons_lod0`, `irons_lod1` (or one `irons`): the parts that fold down or come off when an optic is fitted (the
   flip-up sights, a carrying handle, a fixed front sight that would stand in a scope's picture). Left out whenever the
   sight slot holds something, and at the far level.
+- `stock_lod0`, `stock_lod1`, `stock_lod2` (the submachine guns: `mp5`, `mpx`): a stock that MOVES, as its own object
+  at each level, modelled drawn out. With `collapsed` in the gun's stock slot the game moves it by the position of the
+  `ap_stockin` node (0, 0, -0.15: 15 cm toward the muzzle), so its rods must be free to slide along the receiver and
+  nothing of the body may stand in their way. A gun without these names has no moving stock. In tools/weapons/gunkit.py
+  the parts go in with `gk.add(part, 'stock')`. (The MP5's hooded front sight is part of the gun and stays under an
+  optic, low in the window; its drum rear sight is the `irons`.)
 - One material, one texture set (base colour, normal, occlusion-roughness-metal) for all of it.
 - The muzzle is bare: threads under a thread protector 17 mm across and about 15 mm long, its front face at `ap_muzzle`.
   Muzzle devices are built with a rear collar that reaches back over it (below). A pistol's protector is smaller

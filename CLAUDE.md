@@ -242,7 +242,15 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   flashlight, what marines notice (`AWARE`), handling (`HANDLING`), the Gunsmith's bars and `TRADEMARKS`. No weapon
   number, name or price lives anywhere else. `placeholder: true` marks what the owner has not set. A gun with
   `ready: false` is hidden everywhere; today the four defaults are ready (M4A1 and USP .45 for Extro, AUG A3 and
-  Glock 17 for Aethia). An unlock is `{ credits, challenge: { kind, n, text } }`: either one unlocks it.
+  Glock 17 for Aethia) and the first two BUYABLE guns, the submachine guns (MP5 for Extro, MPX for Aethia: 12,000
+  Credits or 60 hip-fire kills with the nation's rifle, both placeholders; sidegrades). They take the ten 1x sights
+  (no magnifying one), the four under-barrel parts, the three barrel parts, and have a **stock slot**: empty = drawn
+  out ("Stock extended"), `collapsed` = pushed in (faster to aim and move, more recoil). In the file the stock is a
+  part of its own (`stock_lod0..2`) and `ap_stockin` says how far it moves; `guns.js` moves it in first person, on a
+  figure, in the welded far levels and on the Gunsmith's bench (`userData.stockZ`, `butt`). `CREW_GUNS` (placeholder):
+  12 in 100 computer-controlled marines of a nation carry its buyable main gun (`loadout.crew`, rolled last so the
+  older rolls are unchanged). The fire timer counts whole 1/60 s steps: 12 a second on paper plays as 10 (the M4A1's 9
+  as 8.6); that is how every gun has always fired, it is not new. An unlock is `{ credits, challenge: { kind, n, text } }`: either one unlocks it.
 - **Sights: types and variants.** The non-magnifying sights are three TYPES in `SIGHT_TYPES` (Red Dot, Holo, Reflex),
   each with letter VARIANTS (Red Dot A B C, Holo A B C D, Reflex A B C). A variant is a housing and a reticle shape and
   nothing else: there is ONE stat block a type and none on a variant, so stats cannot differ within a type. The ten
@@ -436,7 +444,8 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   Until the file is in, the code-built arms are drawn.
 - **Hand poses are data:** `js/sim/v2/handposes.js` (imports nothing): every finger joint of each named pose, in degrees,
   for the right hand. `gunHands(id, pistol, under)` names a gun's firing hand, the same with the finger on the trigger, and
-  its support hand (the M4A1's handguard, the AUG's foregrip, a vertical or an angled grip); `MELEE_HANDS` and
+  its support hand (the M4A1's handguard, the AUG's foregrip, the MP5's and the MPX's own fore-ends, a vertical or an
+  angled grip; `FIRING` names a gun's own firing-hand poses); `MELEE_HANDS` and
   `SHIELD_HANDS` the rest. `fpview.js` sets them a frame (`fparms.set` / `mix`), eased between; a melee animation's
   `fingers`, `index` and `thumb` tracks open and close their own part of the weapon's hold (`meleeview.js`). The index
   finger lies along the frame and goes onto the trigger while firing.

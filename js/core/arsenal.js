@@ -133,13 +133,13 @@ export const GUNS = [
 
   // ---- buyable guns: SIDEGRADES (different, never stronger overall). ready: false = not built yet, hidden everywhere. --------
   // Every price, challenge and stat line from here down is a placeholder, except the sniper's 4,999.
-  // Built: the MP5 (its model: tools/weapons/mp5.py; its stock slot pushes the retractable stock in).
+  // Built: the MP5 and the MPX (their models: tools/weapons/mp5.py, mpx.py; the stock slot pushes the retractable stock in).
   { id: 'mp5', name: 'MP5', nation: 'extro', class: 'smg', slot: 'main', auto: true, ready: true, placeholder: true,
     desc: 'Submachine gun. Quick and light at close quarters, weak at range.',
     stats: { dmg: 13, rof: 12, mag: 30, reload: 2.0, range: [40, 160, 0.5], hip: 12, ads: 4, recoil: 0.38, aim: 0.17, move: 1.06, noise: 320, vel: 400 },
     slots: SMG_SLOTS, defaults: {}, none: { stock: 'Stock extended' },
     unlock: { credits: 12000, challenge: { kind: 'hip', n: 60, with: 'm4a1', text: 'Get 60 hip-fire kills with the M4A1' }, placeholder: true } },
-  { id: 'mpx', name: 'MPX', nation: 'aethia', class: 'smg', slot: 'main', auto: true, ready: false, placeholder: true,
+  { id: 'mpx', name: 'MPX', nation: 'aethia', class: 'smg', slot: 'main', auto: true, ready: true, placeholder: true,
     desc: 'Submachine gun. Quick and light at close quarters, weak at range.',
     stats: { dmg: 12, rof: 13, mag: 30, reload: 1.9, range: [40, 150, 0.5], hip: 12, ads: 4.2, recoil: 0.36, aim: 0.16, move: 1.06, noise: 320, vel: 400 },
     slots: SMG_SLOTS, defaults: {}, none: { stock: 'Stock extended' },
