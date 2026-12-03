@@ -320,9 +320,8 @@ export async function run() {
       const side0 = { id: sideId, fit: {} }, wear = (fit = {}) => { u.setLoadout({ main: { id, fit }, side: side0, ret: 'red' }); adv(0.5); }, fpGun = () => fp.scene.getObjectByName('gun_' + id);
       await GM.guns.preload([id], [...g.slots.sight, ...g.slots.under, ...g.slots.muzzle]);
       clearDeck(); u.invuln = world.t + 1e6; wear(); player.pitch = 0.6; adv(0.2); draw(0.3);
-      // (the fire timer counts whole simulation steps, as for every gun: 12 a second on paper is a round every 6 steps of 1/60 s, 10 a second in play)
       const q0 = u.guns[0].st; fire(1); const used = q0.mag - u.guns[0].mag; u.reload(); const rT = u.reloadT; adv(q0.reload + 0.2);
-      ok(`${N}: carried in battle from its model file, it fires on automatic at its own rate and reloads in its own time`, u.guns[0].id === id && u.w.id === id && GM.gunSource(id) === 'file' && fp.state.gun === id && !!fpGun() && !!fpGun().getObjectByName(id + '_lod0') && used >= Math.floor(q0.rof) - 2 && used <= Math.ceil(q0.rof) + 1 && Math.abs(rT - q0.reload) < 0.2 && u.guns[0].mag === q0.mag, `${used} rounds in 1 s (rate ${q0.rof}), reload ${r2(rT)} s`);
+      ok(`${N}: carried in battle from its model file, it fires on automatic at its own rate and reloads in its own time`, u.guns[0].id === id && u.w.id === id && GM.gunSource(id) === 'file' && fp.state.gun === id && !!fpGun() && !!fpGun().getObjectByName(id + '_lod0') && used >= Math.floor(q0.rof) - 1 && used <= Math.ceil(q0.rof) + 1 && Math.abs(rT - q0.reload) < 0.2 && u.guns[0].mag === q0.mag, `${used} rounds in 1 s (rate ${q0.rof}), reload ${r2(rT)} s`);
       { const bad = [], seen = [];
         for (const sid of ['', ...g.slots.sight]) {
           wear(sid ? { sight: sid } : {}); input.mrmb = true; adv(u.w.st.aim + 0.5); draw(0.6);
@@ -364,6 +363,12 @@ export async function run() {
       wear(); ok(`the HUD names the ${N}`, (() => { adv(0.3); const t = document.getElementById('hud') ? document.getElementById('hud').innerText : ''; return t.includes(N) && t.includes(A.GUN[sideId].name); })());
       giv();
     }
+    // held fire: rounds a second as stated, for every main gun of this nation (the cool-down carries its remainder over a step:
+    // js/sim/soldier.js shoot). Timed from one round to another 5 s later, with a magazine that does not run out.
+    { const rates = [], bad = [];
+      for (const g of A.gunsFor(nat, 'main')) { u.setLoadout({ main: { id: g.id, fit: {} }, side: { id: sideId, fit: {} }, ret: 'red' }); adv(0.6); u.invuln = world.t + 1e6; player.pitch = 0.3; u.guns[0].mag = 900; input.mlmb = true; input.lmbHit = true; adv(0.5); const n0 = u.shots, t0 = u.shotT; adv(5); const n1 = u.shots, t1 = u.shotT; input.mlmb = false; adv(0.2);
+        const rate = (n1 - n0) / (t1 - t0); rates.push(`${g.name} ${Math.round(rate * 1000) / 1000} (${g.stats.rof})`); if (!(Math.abs(rate / g.stats.rof - 1) < 0.03)) bad.push(g.id); }
+      giv(); ok('held fire lands within 3% of the stated rate of each main gun', rates.length >= 1 && !bad.length, rates.join(', ')); }
     // nothing above may leave an error behind
     ok('the HUD lists both guns with their rounds', (() => { adv(0.3); const t = document.getElementById('hud') ? document.getElementById('hud').innerText : ''; return t.includes(A.GUN[mainId].name) && t.includes(A.GUN[sideId].name); })());
   } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }

@@ -275,7 +275,7 @@ export class Soldier extends Unit {
   }
 
   update(dt) {
-    this.t += dt; this.cd -= dt; this.inside = false; // inside: within a ship's interior (hidden from the outside world)
+    this.t += dt; this.cd -= dt; this.stepDt = dt; this.inside = false; // inside: within a ship's interior (hidden from the outside world)
     if (!this.alive) {
       this.deadT = (this.deadT || 0) + dt;
       if (this.shield) { this.shield.want = false; this.shield.k = 0; this.shield.up = false; }
@@ -398,7 +398,11 @@ export class Soldier extends Unit {
     this._dry = false;
     this.eye(_a); this.aimDir(_b); _a.addScaledVector(_b, 0.8);
     w.def.spread = this.spreadNow = this.spread();
-    weapons.fireGun(this, w.def, _a, _b, null, true); this.cd = (1 / st.rof) * (!st.auto && !this.isPlayer ? 1.6 : 1); w.mag--; this.shots++; this.shotT = this.t; w.shotAds = this.ads > 0.5;
+    // The cool-down: the gun's interval, plus what was left over when it ran out within this very step (the trigger held
+    // through). The simulation steps in whole 1/60 s, so without the carry every gun fired slower than its stated rate
+    // (9 a second as 8.57, 12 as 10). After a pause nothing is carried: no faster first round, no faster tapping.
+    const iv = (1 / st.rof) * (!st.auto && !this.isPlayer ? 1.6 : 1);
+    weapons.fireGun(this, w.def, _a, _b, null, true); this.cd = iv + (this.cd > -(this.stepDt || 0) ? this.cd : 0); w.mag--; this.shots++; this.shotT = this.t; w.shotAds = this.ads > 0.5;
     // the report: computer-controlled marines within the gun's noise radius know where it came from, and (unless it is
     // suppressed) the shooter flashes on enemy radar
     this.noiseT = world.t; this.noiseR = st.noise;
