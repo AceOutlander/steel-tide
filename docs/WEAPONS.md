@@ -276,6 +276,8 @@ magazine and iron sights in brackets):
 |---|---|---|---|---|---|---|
 | `m4a1` | 10,682 (12,034) | 4,272 (4,810) | 1,500 (1,542) | 3 x 2048 | 1,117 KB | 3 x 1024, 531 KB |
 | `aug` | 5,448 (6,536) | 2,178 (2,612) | 1,500 (1,540) | 3 x 2048 | 862 KB | 3 x 1024, 382 KB |
+| `mp5` (with its stock too) | 5,692 (7,122) | 2,276 (2,846) | 1,500 (1,684) | 3 x 2048 | 832 KB | 3 x 1024, 389 KB |
+| `mpx` (with its stock too) | 7,036 (9,022) | 2,814 (3,606) | 1,500 (1,760) | 3 x 2048 | 977 KB | 3 x 1024, 462 KB |
 | the ten 1x sights (run 6: `holo_a` to `holo_d`, `reflex_a` to `reflex_c`, `reddot_a` to `reddot_c`) | 1,326 to 3,678 | 596 to 1,654 | | 3 x 1024 | 105 to 264 KB | 3 x 512, 52 to 131 KB |
 | a pistol's three (`p_reflex_a`, `p_reflex_c`, `p_reddot_b`) | 1,034 to 1,088 | 464 to 488 | | 3 x 512 | 52 to 55 KB | 3 x 256, 31 to 33 KB |
 | `acog` (run 6) | 3,100 | 1,394 | | 3 x 1024 | 217 KB | 3 x 512, 108 KB |
