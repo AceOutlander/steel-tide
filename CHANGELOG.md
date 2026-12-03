@@ -1,5 +1,11 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.2 (store: ready for tax-included prices)
+
+- **The Credit store says "Prices include tax."** for players in the EU, the UK and Australia, where the price shown
+  already includes tax (the server picks a tax-included price there). The store itself is still closed to everyone but
+  testers.
+
 ## Beta 0.19.1 (buying in the Armory)
 
 - **Fixed: "Could not do that." in the Gunsmith.** It came from pressing Buy on an attachment of a gun you had not

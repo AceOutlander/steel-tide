@@ -148,6 +148,7 @@ const SCREENS = {
   store: () => `<div class="screen center"><div class="panel" style="width:46em"><h2>Get Credits</h2>
       ${!store.signedIn ? `<p>Sign in to buy Credits, so they are kept with your account on any computer.</p><div class="actions"><button class="btn primary" data-go="account">Sign in</button><button class="btn" data-back>Back</button></div>`
     : `<p style="color:var(--dim)">Credits (${CREDIT}) buy looks (paint and emblems in the Hangar; helmets, uniforms and accessories in the Armory) and marine gear in the Armory (weapon attachments, shields). Looks never change how a unit performs; marine gear does, and each piece costs something as well as helping. Your Credits: <b style="color:#ffe9a8">${fmtCredits(econ.credits)}</b></p>
+      ${store.taxIncluded ? '<p style="opacity:.8;margin:.3em 0">Prices include tax.</p>' : ''}
       ${store.mode === 'test' ? '<p style="border:1px solid #c9a23a;color:#ffe9a8;padding:.5em .7em;line-height:1.45"><b>TEST MODE.</b> No real money is taken. Pay with the test card 4242 4242 4242 4242, any future date and any three digits. Only tester accounts can check out.</p>' : ''}
       <div class="packs">${(store.packs || []).map((p) => `<div class="pack${p.best ? ' best' : ''}">${p.best ? '<span class="tag">BEST VALUE</span>' : ''}<b>${fmtCredits(p.credits)}</b><span class="price">${p.label}</span><button class="btn primary small" data-pack="${p.id}">Buy</button></div>`).join('') || '<p>Loading the packs…</p>'}</div>
       <p class="hmsg">${st.msg}</p>

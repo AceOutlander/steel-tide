@@ -50,7 +50,7 @@ const api = () => { try { return (site() && site().api) || (devlock.flag && devl
 try { if (!site() && localStorage.getItem(GUEST_BACKUP) !== null && !localStorage.getItem(SESSION_KEY) && restoreGuest()) location.reload(); } catch { /* ignore */ }
 
 export const store = {
-  me: null, online: true, packs: null, mode: '', onChange: null,
+  me: null, online: true, packs: null, mode: '', taxIncluded: false, onChange: null,
   get tester() { return tester(); },
   get enabled() { return !!api(); },
   get site() { return site(); },
@@ -128,7 +128,7 @@ export const store = {
   async setCallsign(name) { const r = await this.call('/callsign', { name }); if (r.ok && r.me) this.adopt(r.me); return r; },
   async nameUnit(nation, unit, name) { const r = await this.call('/names/unit', { nation, unit, name }); if (r.ok && r.me) this.adopt(r.me); return r; },
   saveEquip() { if (this.signedIn) { clearTimeout(this._eq); this._eq = setTimeout(() => this.call('/equip', { equip: save.data.econ.equip }), 800); } },
-  async loadPacks() { const r = await this.call('/packs'); if (r.ok) { this.packs = r.packs; this.mode = r.mode || ''; } return r; },
+  async loadPacks() { const r = await this.call('/packs'); if (r.ok) { this.packs = r.packs; this.mode = r.mode || ''; this.taxIncluded = !!r.taxIncluded; } return r; },
   // open Stripe Checkout in a new tab, then watch the balance for up to a minute
   async checkout(pack, onDone) {
     const before = this.me ? this.me.credits : 0, r = await this.call('/checkout', { pack }); if (!r.ok || !r.url) return r;
