@@ -17,8 +17,8 @@ export async function arm(o = {}) {
   const s = S(), u = s.player.unit, G = await import('../../js/units/v2/guns.js'), SH = await import('../../js/units/v2/shields.js');
   if (s.app.state === 'paused') s.app.resume();
   u.invuln = s.world.t + 1e6; s.player.mode = 'first'; s.player.pitch = 0; s.input.mrmb = false;
-  const main = o.main || A.defaultGun(u.nation, 'main').id, side = A.defaultGun(u.nation, 'side').id;
-  u.setLoadout({ main: { id: main, fit: o.fit || {} }, side: { id: side, fit: {} }, ret: 'red', shield: o.shield || '', melee: o.melee || A.MELEE_DEFAULT });
+  const main = o.main || A.defaultGun(u.nation, 'main').id, side = o.sidearm || A.defaultGun(u.nation, 'side').id;   // (o.sidearm: another sidearm, o.sfit: its parts)
+  u.setLoadout({ main: { id: main, fit: o.fit || {} }, side: { id: side, fit: o.sfit || {} }, ret: 'red', shield: o.shield || '', melee: o.melee || A.MELEE_DEFAULT });
   s.app.advance(0.3); u.selKey = o.side ? 'side' : 'main'; s.app.advance(0.8);
   G.guns.need(); await G.guns.ready; if (o.shield) { SH.shields.need(); await SH.shields.ready; } await new Promise((r) => setTimeout(r, 350)); settle();
   return u;
@@ -51,6 +51,7 @@ const armsOf = (fp) => fp.scene.children.find((c) => c.userData && c.userData.ri
 const HOLDS = {
   m4a1: { s: -1, o: { main: 'm4a1' } }, aug: { s: -1, o: { main: 'aug' } }, vgrip: { s: -1, o: { main: 'm4a1', fit: { under: 'vgrip' } } }, agrip: { s: -1, o: { main: 'm4a1', fit: { under: 'agrip' } } },
   mp5: { s: -1, o: { main: 'mp5' } }, mp5R: { s: 1, o: { main: 'mp5' } }, mpx: { s: -1, o: { main: 'mpx' } }, mpxR: { s: 1, o: { main: 'mpx' } },
+  tec9R: { s: 1, o: { side: true, sidearm: 'tec9' } }, tec9L: { s: -1, o: { side: true, sidearm: 'tec9' } }, mac11R: { s: 1, o: { side: true, sidearm: 'mac11' } }, mac11L: { s: -1, o: { side: true, sidearm: 'mac11' } },
   rifleR: { s: 1, o: { main: 'm4a1' } }, pistolR: { s: 1, o: { side: true } }, pistolL: { s: -1, o: { side: true } }, tactical: { s: -1, o: { side: true, shield: 'tactical' }, shield: true },
   navyknife: { s: 1, melee: 1 }, machete: { s: 1, melee: 1 }, hatchet: { s: 1, melee: 1 }, karambit: { s: 1, melee: 1 }, butterfly: { s: 1, melee: 1 },
 };

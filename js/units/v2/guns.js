@@ -175,6 +175,44 @@ const MODELS = {
       M.box(0.0214, 0.1, 0.036, 0, -0.04, 0, K.brown, 0.03); M.box(0.0214, 0.1, 0.036, 0, -0.13, -0.007, K.brown, 0.12);   // the nearly straight see-through magazine
     },
   },
+  // The machine pistols: SIDEARMS, held like a pistol in two hands (pistol: true; their files' origin is a pistol's, over
+  // the front strap of the grip). The TEC-9: a tube receiver, a ventilated shroud, the magazine ahead of the trigger guard.
+  // The MAC-11: a small box with the magazine up through the grip. stockOn: the wire stock is a part of its own in the
+  // file (`stock_lod<n>`), drawn ONLY when the stock slot holds this part (the default is no stock: nothing is drawn).
+  // parts: an attachment this gun draws from a file of its own (the MAC-11's two-stage suppressor, att/mac11_supp.glb).
+  tec9: {
+    len: 0.34, rear: 0.103, k: 0.72, pistol: true, ap: { sight: [0, 0.0555, 0.01], under: [0, 0.013, -0.175], muzzle: [0, 0.034, -0.2465] }, eye: [0, 0.0603, 0.4], butt: [0, 0.05, 0.5], eject: [0.021, 0.039, -0.04],
+    wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.02, -0.0885], hip: [0.08, -0.115, -0.43], armsZ: 0.05,
+    file: { wristR: [0.031, -0.042, 0.124], wristL: [-0.04, -0.052, 0.108], hip: [0.08, -0.132, -0.43], butt: [0, 0.025, 0.5] },
+    build(P, M, hi, optic) {
+      const mt = K.metal, fr = K.frame, dk = K.blk;
+      P.cyl(0.0195, 0.0195, 0.216, 0, 0.034, -0.02, mt, 10); P.cyl(0.0165, 0.0165, 0.104, 0, 0.034, -0.186, K.dark, 10);   // the receiver tube, the barrel shroud
+      P.cyl(0.0075, 0.0075, 0.012, 0, 0.034, -0.2405, K.steel, 8);                                           // muzzle
+      P.box(0.033, 0.03, 0.204, 0, 0.012, -0.032, fr); P.box(0.033, 0.05, 0.044, 0, -0.026, -0.09, fr);     // the lower, the magazine well ahead of the guard
+      P.box(0.03, 0.1, 0.05, 0, -0.05, 0.036, fr, -0.22);                                                   // the small grip
+      P.box(0.012, 0.004, 0.06, 0, -0.0425, -0.033, fr); P.box(0.006, 0.02, 0.006, 0, -0.02, -0.033, dk, 0.3); // guard, trigger
+      if (!optic) { for (const s of [-1, 1]) P.box(0.005, 0.008, 0.004, s * 0.0055, 0.0575, 0.078, dk); P.box(0.003, 0.008, 0.008, 0, 0.0575, -0.118, dk); }   // notch and blade
+      if (hi) { P.cylX(0.0078, 0.012, -0.033, 0.041, -0.047, dk); P.box(0.003, 0.012, 0.038, 0.019, 0.039, -0.04, dk); P.cyl(0.0205, 0.0205, 0.012, 0, 0.034, 0.093, dk, 10); }   // cocking knob on the left, ejection port, end cap
+      M.box(0.0205, 0.18, 0.034, 0, -0.066, 0, K.steel);                                                    // the long straight magazine
+    },
+  },
+  mac11: {
+    len: 0.27, rear: 0.133, stockRear: 0.307, k: 0.72, pistol: true, stockOn: 'wirestock', parts: { supp: 'mac11_supp' },   // rear, stockRear: where the gun ends at the back, bare and with the stock (the Gunsmith's bench centres it by them)
+    ap: { sight: [0, 0.064, 0.05], under: [0, -0.0045, -0.09], muzzle: [0, 0.04, -0.137] }, eye: [0, 0.0705, 0.4], butt: [0, 0.05, 0.5], eject: [0.018, 0.043, -0.012],
+    wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, 0, 0.019], hip: [0.08, -0.118, -0.43], armsZ: 0.05,
+    file: { wristR: [0.031, -0.042, 0.116], wristL: [-0.04, -0.052, 0.1], hip: [0.08, -0.136, -0.43], butt: [0, 0.027, 0.5] },
+    build(P, M, hi, optic, fit) {
+      const mt = K.metal, dk = K.blk;
+      P.box(0.031, 0.034, 0.226, 0, 0.041, 0.01, mt); P.box(0.0345, 0.027, 0.23, 0, 0.0135, 0.01, mt);       // the box: upper and lower
+      P.box(0.0305, 0.112, 0.049, 0, -0.052, 0.0265, mt, -0.089);                                           // the grip the magazine goes through
+      P.cyl(0.0079, 0.0079, 0.032, 0, 0.04, -0.121, K.steel, 8);                                            // the threaded barrel stub
+      P.box(0.017, 0.003, 0.066, 0, -0.04, -0.033, mt); P.box(0.017, 0.04, 0.003, 0, -0.02, -0.066, mt); P.box(0.006, 0.02, 0.006, 0, -0.016, -0.033, dk, 0.3);   // the strip guard, trigger
+      if (!optic) { for (const s of [-1, 1]) P.box(0.008, 0.02, 0.003, s * 0.007, 0.066, 0.1205, mt); P.box(0.003, 0.0125, 0.006, 0, 0.064, -0.097, dk); }        // peep plate, blade
+      if (hi) { P.cylY(0.0085, 0.008, 0, 0.065, -0.06, dk, 10); P.box(0.003, 0.016, 0.04, 0.0152, 0.043, -0.012, dk); P.box(0.019, 0.0045, 0.075, 0, -0.022, -0.145, K.olive, -0.95); }   // cocking knob on top, ejection port, strap
+      if (fit && fit.stock === 'wirestock') { for (const s of [-1, 1]) P.cyl(0.003, 0.003, 0.19, s * 0.0125, 0.011, 0.205, mt, 6); P.box(0.03, 0.106, 0.006, 0, -0.037, 0.3035, mt); }   // the wire stock, fitted
+      M.box(0.0196, 0.205, 0.032, 0, -0.1, 0.009, K.steel, -0.089);                                         // the magazine, well out below the grip
+    },
+  },
   usp45: {
     len: 0.21, k: 0.72, pistol: true, ap: { sight: [0, 0.05, 0.012], under: [0, -0.017, -0.105], muzzle: [0, 0.033, -0.156] }, eye: [0, 0.0575, 0.4], butt: [0, 0.05, 0.5], eject: [0.016, 0.044, -0.02],
     wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, -0.05, 0.028], hip: [0.08, -0.1, -0.41], armsZ: 0.05,
@@ -625,12 +663,18 @@ const GEO = new Map(); // gun id | fit | lod -> { body, mag, att, info }
 // on a rifle each sight variant is drawn from a file of its own id (holo_a.glb ... reddot_c.glb: all ten are made, run 6).
 // OWN_FILES: the three whose arsenal entries still name an old file (holo, reflex, cobra: those files are gone).
 export const OWN_FILES = new Set(['holo_a', 'reflex_a', 'reddot_b']);
-const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake', reflex_a: 'p_reflex_a', reflex_c: 'p_reflex_c', reddot_b: 'p_reddot_b' }, partFile = (D, a) => (D.pistol && PISTOL_PARTS[a]) || (OWN_FILES.has(a) ? a : (ATT[a] && ATT[a].file) || a);
+const PISTOL_PARTS = { laser: 'p_laser', light: 'p_light', supp: 'p_supp', brake: 'p_brake', reflex_a: 'p_reflex_a', reflex_c: 'p_reflex_c', reddot_b: 'p_reddot_b' }, partFile = (D, a) => (D.parts && D.parts[a]) || (D.pistol && PISTOL_PARTS[a]) || (OWN_FILES.has(a) ? a : (ATT[a] && ATT[a].file) || a);
+/** attachments a gun draws from a file of its own: { gun id: { attachment id: file id } } (the MAC-11's two-stage suppressor) */
+export const GUN_PARTS = Object.fromEntries(Object.entries(MODELS).filter(([, D]) => D.parts).map(([id, D]) => [id, D.parts]));
+/** a stock that is drawn only when it is fitted: { gun id: the stock part that shows it } (the MAC-11's wire stock) */
+export const STOCK_ON = Object.fromEntries(Object.entries(MODELS).filter(([, D]) => D.stockOn).map(([id, D]) => [id, D.stockOn]));
 const QE = (x, y, z, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
 // A pistol in two hands: both palms on the sides of the grip, the hands lying along the barrel and tipped down by the
 // grip's rake (the firing hand high under the tang, the other wrapped over its fingers), thumbs forward along the frame.
 MODELS.usp45.hand = { r: QE(1.29, 0, 0), l: QE(1.0, 0.12, 0), thumb: [-0.55, 0, 0] };
 MODELS.glock17.hand = { r: QE(1.2, 0, 0), l: QE(0.92, 0.12, 0), thumb: [-0.55, 0, 0] };
+MODELS.tec9.hand = { r: QE(1.27, 0, 0), l: QE(0.98, 0.12, 0), thumb: [-0.55, 0, 0] };    // (its grip leans 13 degrees: between the two pistols')
+MODELS.mac11.hand = { r: QE(1.34, 0, 0), l: QE(1.05, 0.12, 0), thumb: [-0.55, 0, 0] };   // (a nearly upright grip: 5 degrees)
 const fitKey = (f) => Object.keys(f).sort().map((k) => k + '=' + f[k]).join(',');
 const BEAM = { geo: null, mat: null, dot: null, dotMat: null, lampMat: null, glowMat: null };
 function shared() {
@@ -704,18 +748,18 @@ function assemble(id, fit, o) {
   const lod = Math.min(2, Math.max(0, o.lod | 0)), f = cleanFit(id, fit), D = MODELS[id] || MODELS.m4a1, G = geometry(id, f, lod), I = G.info, r = new THREE.Group(), file = FILES.guns.get(id);
   r.name = 'gun_' + id;
   want('guns', id); for (const s in f) if (f[s] && ATT[f[s]]) want('att', partFile(D, f[s]));
-  let mag = null, reticle = null; const own = {};
+  let mag = null, reticle = null; const own = {}, stockOn = !D.stockOn || f.stock === D.stockOn;   // (a stock drawn only when it is fitted: the MAC-11's)
   const merged = !!file && !o.fp && lod >= 1 && guns.merge;   // a figure's gun at the mid and far levels: one mesh
   if (merged) {
     const L = pick(file, lod), parts = []; if (L.body) parts.push({ src: L.body, m: null }); if (L.irons && !f.sight) parts.push({ src: L.irons, m: null }); if (L.mag) parts.push({ src: L.mag, m: null });
-    if (L.stock) parts.push({ src: L.stock, m: I.stockZ ? new THREE.Matrix4().makeTranslation(0, 0, I.stockZ) : null });
+    if (L.stock && stockOn) parts.push({ src: L.stock, m: I.stockZ ? new THREE.Matrix4().makeTranslation(0, 0, I.stockZ) : null });
     for (const k of OWN_PARTS) if (L[k]) parts.push({ src: L[k], m: null });
     if (lod < 2) for (const a of I.fileAtt) { const La = pick(FILES.att.get(a.file), 1); if (La.body) parts.push({ src: La.body, m: new THREE.Matrix4().compose(a.pos, _q.identity(), new THREE.Vector3(a.k, a.k, a.k)) }); }
     const mm = new THREE.Mesh(mergedGeometry(id + '|' + fitKey(f) + '|' + lod + '|' + guns.version + '|' + (assetTier() || ''), parts), kit.rifle()); mm.name = id + '_lod' + lod; mm.castShadow = lod < 2; r.add(mm);
     mag = new THREE.Object3D(); mag.name = 'mag'; r.add(mag);   // (the magazine is part of the one mesh: it stays in the gun through a reload seen from this far)
   } else if (file) { // the file: one detail level, its magazine free to move, its iron sights taken off under an optic
     const L = pick(file, lod); if (L.body) r.add(meshOfFile(L.body, lod < 2)); if (L.irons && !f.sight) r.add(meshOfFile(L.irons, lod < 1));
-    if (L.stock) { const st = meshOfFile(L.stock, lod < 2); st.position.z += I.stockZ; r.add(st); }   // the stock: drawn out, or pushed in
+    if (L.stock && stockOn) { const st = meshOfFile(L.stock, lod < 2); st.position.z += I.stockZ; r.add(st); }   // the stock: drawn out, or pushed in
     for (const k of OWN_PARTS) if (L[k]) { const pm = meshOfFile(L[k], false); own[k] = pm; r.add(pm); }
     mag = L.mag ? meshOfFile(L.mag, lod < 1) : new THREE.Object3D(); mag.name = 'mag'; r.add(mag);
   } else {
@@ -761,7 +805,7 @@ function assemble(id, fit, o) {
     handR: hand ? hand.r : null, handL: hand ? hand.l : vg ? QVG : cr ? cr.q : null, thumb: hand ? hand.thumb : null,
     // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
     rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
-    eye: I.eye.clone(), zoom: I.zoom, hip: V(N.hip || D.hip), pistol: !!D.pistol, armsZ: D.armsZ, len: D.len, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
+    eye: I.eye.clone(), zoom: I.zoom, hip: V(N.hip || D.hip), pistol: !!D.pistol, armsZ: D.armsZ, len: D.len, rearZ: D.rear === undefined ? null : D.stockOn && f.stock === D.stockOn ? D.stockRear : D.rear, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
   };
   return r;
 }

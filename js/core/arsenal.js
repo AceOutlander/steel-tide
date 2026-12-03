@@ -144,12 +144,16 @@ export const GUNS = [
     stats: { dmg: 12, rof: 13, mag: 30, reload: 1.9, range: [40, 150, 0.5], hip: 12, ads: 4.2, recoil: 0.36, aim: 0.16, move: 1.06, noise: 320, vel: 400 },
     slots: SMG_SLOTS, defaults: {}, none: { stock: 'Stock extended' },
     unlock: { credits: 12000, challenge: { kind: 'hip', n: 60, with: 'aug', text: 'Get 60 hip-fire kills with the AUG A3' }, placeholder: true } },
-  { id: 'tec9', name: 'TEC-9', nation: 'extro', class: 'mpistol', slot: 'side', auto: true, ready: false, placeholder: true,
+  // Built: the TEC-9 and the MAC-11 (tools/weapons/tec9.py, mac11.py). Machine pistols are SIDEARMS: carried in place of the
+  // pistol and held like one. The TEC-9 takes no barrel part and has no stock. The MAC-11's stock slot: empty = no stock (the
+  // default), `wirestock` = the wire stock fitted (a part of the gun's own file, drawn only then): less recoil, slower to aim.
+  // Its suppressor is its own model, the big two-stage can (js/units/v2/guns.js GUN_PARTS).
+  { id: 'tec9', name: 'TEC-9', nation: 'extro', class: 'mpistol', slot: 'side', auto: true, ready: true, placeholder: true,
     desc: 'Machine pistol. A burst of fire from the sidearm holster; it climbs and scatters.',
     stats: { dmg: 13, rof: 11, mag: 20, reload: 1.9, range: [15, 60, 0.45], hip: 20, ads: 8, recoil: 1.0, aim: 0.16, move: 1.03, noise: 280, vel: 360 },
     slots: { sight: PISTOL_SIGHTS, under: ['laser', 'light'] }, defaults: {},
     unlock: { credits: 8000, challenge: { kind: 'kills', n: 40, with: 'usp45', text: 'Get 40 kills with the USP .45' }, placeholder: true } },
-  { id: 'mac11', name: 'MAC-11', nation: 'aethia', class: 'mpistol', slot: 'side', auto: true, ready: false, placeholder: true,
+  { id: 'mac11', name: 'MAC-11', nation: 'aethia', class: 'mpistol', slot: 'side', auto: true, ready: true, placeholder: true,
     desc: 'Machine pistol. A burst of fire from the sidearm holster; it climbs and scatters.',
     stats: { dmg: 11, rof: 14, mag: 24, reload: 1.8, range: [14, 55, 0.45], hip: 22, ads: 9, recoil: 1.1, aim: 0.16, move: 1.03, noise: 280, vel: 320 },
     slots: { sight: [...PISTOL_SIGHTS, ...variants('holo')], under: ['laser', 'light'], muzzle: ['supp', 'brake'], stock: ['wirestock'] }, defaults: {}, none: { stock: 'No stock' },
@@ -270,9 +274,10 @@ export const AWARE = {
   radarFlash: 3,  // seconds an unsuppressed shooter flashes on enemy radar
   flashRange: 1400, // metres from which that flash is picked up (x the attachment's `reveal`)
 };
-// Computer-controlled marines and the buyable main guns (all PLACEHOLDERS): the share of a nation's marines that carry each
-// one in place of the default rifle (a gun that is not ready, or not of their nation, is never carried). Sensibly few.
-export const CREW_GUNS = { mp5: 0.12, mpx: 0.12 };
+// Computer-controlled marines and the buyable guns (all PLACEHOLDERS): the share of a nation's marines that carry each
+// one in place of the default rifle (a main gun) or the default pistol (a sidearm: the machine pistols). A gun that is
+// not ready, or not of their nation, is never carried. Sensibly few.
+export const CREW_GUNS = { mp5: 0.12, mpx: 0.12, tec9: 0.1, mac11: 0.1 };
 // How the gun in hand behaves that is not a stat of one gun.
 export const HANDLING = {
   swap: 0.34,          // seconds to change between the main gun and the sidearm

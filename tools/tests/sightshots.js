@@ -31,8 +31,8 @@ export async function give(sight = '', ret = 'red', o = {}) {
   const s = S(), u = s.player.unit, G = await import('../../js/units/v2/guns.js');
   if (s.app.state === 'paused') s.app.resume();
   u.invuln = s.world.t + 1e6; s.player.mode = 'first';
-  const main = o.main || A.defaultGun(u.nation, 'main').id, side = A.defaultGun(u.nation, 'side').id;   // (o.main: another main gun, o.fit: its other parts)
-  u.setLoadout({ main: { id: main, fit: o.side ? {} : { ...(o.fit || {}), sight } }, side: { id: side, fit: o.side ? { sight } : {} }, ret, shield: '', melee: A.MELEE_DEFAULT });
+  const main = o.main || A.defaultGun(u.nation, 'main').id, side = o.sidearm || A.defaultGun(u.nation, 'side').id;   // (o.main: another main gun, o.fit: its other parts; o.sidearm: another sidearm, with side: true)
+  u.setLoadout({ main: { id: main, fit: o.side ? {} : { ...(o.fit || {}), sight } }, side: { id: side, fit: o.side ? { ...(o.fit || {}), sight } : {} }, ret, shield: '', melee: A.MELEE_DEFAULT });
   s.app.advance(0.3); u.selKey = o.side ? 'side' : 'main'; s.app.advance(0.8);
   G.guns.need(); await G.guns.ready; await new Promise((r) => setTimeout(r, 400)); s.app.advance(0.6);
   return u;

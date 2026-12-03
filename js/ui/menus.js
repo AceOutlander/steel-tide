@@ -591,8 +591,10 @@ function showroomSet(custom = null) {
     else if (unit === 'gun') { // a gun on the Gunsmith's bench: held at chest height, turned side on, its middle over the pivot
       g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0 }), ud = m.userData, turn = new THREE.Group();
       if (ud.beam) { ud.beam.visible = false; if (ud.beam.userData.dot) ud.beam.userData.dot.visible = false; }   // on the bench the laser unit shows; its beam and dot are not drawn
-      m.position.set(0, ud.pistol ? 0.02 : -0.03, -(ud.butt.z * (ud.pistol ? 0.1 : 1) + ud.muzzle.z) / 2); turn.rotation.y = Math.PI / 2 + 0.5; turn.add(m); g.add(turn);
-      g.userData.size = Math.max(0.42, ud.pistol ? ud.len : ud.butt.z - ud.muzzle.z); g.userData.lift = 1.3; g.userData.gun = true;
+      // (a machine pistol says where it ends at the back, rearZ: it is centred and sized by its real length, stock and suppressor and all)
+      const mp = ud.rearZ !== null && ud.rearZ !== undefined;
+      m.position.set(0, mp ? 0.06 : ud.pistol ? 0.02 : -0.03, mp ? -(ud.rearZ + ud.muzzle.z) / 2 : -(ud.butt.z * (ud.pistol ? 0.1 : 1) + ud.muzzle.z) / 2); turn.rotation.y = Math.PI / 2 + 0.5; turn.add(m); g.add(turn);
+      g.userData.size = mp ? Math.max(0.5, (ud.rearZ - ud.muzzle.z) * 1.12) : Math.max(0.42, ud.pistol ? ud.len : ud.butt.z - ud.muzzle.z); g.userData.lift = 1.3; g.userData.gun = true;
     }
     else { g = BUILDERS[unit](nation, 0); applyPaint(g, nation, custom ? custom.paint : cosmetics.paintFor(nation, unit)); applyEmblem(g, nation, emblem_); const m = g.userData.model, d = m.dims; g.userData.size = Math.max(d.length, d.span || 0, d.beam || 0); g.userData.lift = UNITS[unit].kind === 'jet' || UNITS[unit].kind === 'heli' ? m.gearHeight : UNITS[unit].kind === 'sub' ? d.draft + 1 : d.draft + 0.5; if (m.gear) for (const gr of m.gear) gr.visible = true; if (m.burners) for (const b of m.burners) b.visible = false; }
     show.cache[key] = g; show.keys = show.keys || []; show.keys.push(key); if (show.keys.length > 14) delete show.cache[show.keys.shift()]; // keep the cache small
@@ -663,7 +665,7 @@ export const menus = {
   xpAnim: { skip: () => xpAnimStop(true), at: (k) => { xpAnimStop(false); xpAnimDraw(xa.from + (xa.to - xa.from) * k); }, get on() { return xa.on; } },
   // (also for checks: the screen that is open, whether the Armory's room is drawn, and whether a laser beam is drawn on the gun on show: null = no laser)
   get meleeShown() { return { id: mp.id, anim: mp.anim, t: mp.t, len: mp.len }; },   // the Armory's melee preview (checks)
-  get showing() { let beam = null; if (show.model) show.model.traverse((o) => { if (o.name === 'laser') beam = o.visible; }); return { screen: cur, unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')), room: !!(show.room && show.room.visible), beam, gun: show.unit === 'gun' && show.custom && show.custom.gun ? { id: show.custom.gun.id, fit: { ...show.custom.gun.fit } } : null }; },
+  get showing() { let beam = null; if (show.model) show.model.traverse((o) => { if (o.name === 'laser') beam = o.visible; }); return { screen: cur, unit: show.unit, paint: show.paint, extra: !!(show.model && show.model.getObjectByName('paint-extra')), room: !!(show.room && show.room.visible), beam, gun: show.unit === 'gun' && show.custom && show.custom.gun ? { id: show.custom.gun.id, fit: { ...show.custom.gun.fit }, stock: !!(show.model && show.model.getObjectByName('stock_lod0')) } : null }; },   // (stock: a stock part is drawn on the bench's gun)
   hide() { if (cur === 'customize') touch.customizeClose(); cur = null; root.innerHTML = ''; this.showroomActive = false; stack = []; if (app) app.syncHud(); },
   // (the list is copied before show(): show() adds the screen being left to it, which would make Back go forward again)
   back() { if (cur === 'pause') { app.resume(); return; } const prev = stack.pop(); if (prev) { const s = stack.slice(); this.show(prev, opts); stack = s; } else if (cur === 'nation' || cur === 'units') this.show(cur === 'units' ? 'nation' : 'title'); else this.show(app.state === 'paused' ? 'pause' : 'title'); },

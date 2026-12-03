@@ -168,11 +168,13 @@ export const loadout = {
     const roll = (table) => { let r = rnd(); for (const [id, p] of table) { if ((r -= p) < 0) return id; } return ''; };
     const s = defaultGun(nation, 'side').id; let m = defaultGun(nation, 'main').id;
     const mf = { sight: roll([['', 0.45], ['holo_a', 0.3], ['acog', 0.15], ['scope3', 0.1]]), under: roll([['', 0.4], ['vgrip', 0.2], ['agrip', 0.15], ['laser', 0.1], ['light', 0.15]]), muzzle: roll([['', 0.55], ['fhider', 0.2], ['supp', 0.1], ['brake', 0.15]]) };
-    const side = { id: s, fit: cleanFit(s, { sight: roll([['', 0.75], ['reflex_a', 0.15], ['reddot_b', 0.1]]), under: roll([['', 0.7], ['light', 0.2], ['laser', 0.1]]), muzzle: roll([['', 0.85], ['supp', 0.1], ['brake', 0.05]]) }) };
+    const sf = { sight: roll([['', 0.75], ['reflex_a', 0.15], ['reddot_b', 0.1]]), under: roll([['', 0.7], ['light', 0.2], ['laser', 0.1]]), muzzle: roll([['', 0.85], ['supp', 0.1], ['brake', 0.05]]) }, side = { id: s, fit: cleanFit(s, sf) };
     const shield = rnd() < SHIELD_AI.share ? (rnd() < SHIELD_AI.heavy ? 'heavy' : 'tactical') : '';   // some carry a shield (js/core/arsenal.js SHIELD_AI)
     // a few carry one of their nation's buyable main guns in place of the rifle (CREW_GUNS; rolled last, so the rolls above are as they were).
     // The parts rolled for the rifle go on it where they fit (a submachine gun takes no magnifying sight: it keeps its irons then).
     let r = rnd(); for (const g of gunsFor(nation, 'main')) { const p = g.price !== 0 ? CREW_GUNS[g.id] || 0 : 0; if (p > 0 && (r -= p) < 0) { m = g.id; break; } }
+    // and a few carry a buyable sidearm (a machine pistol) in place of the pistol, wearing the parts rolled for the pistol where they fit (rolled after everything else)
+    r = rnd(); for (const g of gunsFor(nation, 'side')) { const p = g.price !== 0 ? CREW_GUNS[g.id] || 0 : 0; if (p > 0 && (r -= p) < 0) { side.id = g.id; side.fit = cleanFit(g.id, sf); break; } }
     return {
       main: { id: m, fit: cleanFit(m, mf) },
       side,
