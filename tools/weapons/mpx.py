@@ -14,8 +14,9 @@ from gunkit import side, box, lathe, cyl, band, rail, cut, add, pin, extrude, ki
 
 NAME = 'mpx'
 BY = 0.04       # the bore line
-RT = 0.0715     # the top of the rail
-LINE = 0.1075   # the iron sight line
+RT = 0.083      # the top of the rail
+LINE = 0.119    # the iron sight line
+UT = 0.0745     # the top of the upper, under the rail: a tall upper, as the real thing's
 SLIDE = 0.15    # how far the stock pushes in
 
 def materials():
@@ -34,18 +35,19 @@ def materials():
 def build():
     materials()
     # ---- the upper: tall and flat-sided, ejection port with the bolt inside, the charging handle at the back
-    up = side('upper', [(-0.078, 0.023), (-0.078, 0.056), (-0.07, 0.063), (0.134, 0.063), (0.134, 0.023)], 0.03, mat='anod', bevel=0.003, seg=2)
-    cut(up, box('port', (0.012, 0.016, 0.058), (0.0155, 0.045, -0.058), mat='steel', bevel=0))
+    up = side('upper', [(-0.078, 0.023), (-0.078, UT - 0.0085), (-0.07, UT), (0.134, UT), (0.134, 0.023)], 0.03, mat='anod', bevel=0.003, seg=2)
+    cut(up, box('port', (0.012, 0.017, 0.058), (0.0155, 0.05, -0.058), mat='steel', bevel=0))
     add(up)
-    add(box('bolt', (0.004, 0.0135, 0.056), (0.0088, 0.045, -0.058), mat='bolt', bevel=0.0005), small=True)
-    add(box('bolt_slot', (0.003, 0.004, 0.018), (0.0098, 0.047, -0.046), mat='steel', bevel=0), small=True)
-    add(extrude('deflector', [(0.014, -0.012), (0.014, -0.027), (0.0195, -0.0265), (0.0195, -0.02)], 0.035, 0.054, 'xz', mat='anod', bevel=0.0012))
-    add(box('charge_shaft', (0.012, 0.0055, 0.03), (0, 0.0602, 0.068), mat='anod', bevel=0.0008), small=True)
-    add(box('charge', (0.046, 0.0075, 0.012), (0, 0.0575, 0.0835), mat='anod', bevel=0.002))
-    add(box('charge_latch', (0.009, 0.006, 0.016), (-0.0195, 0.0575, 0.08), mat='steel', bevel=0.001), small=True)
+    add(box('bolt', (0.004, 0.0145, 0.056), (0.0088, 0.05, -0.058), mat='bolt', bevel=0.0005), 'bolt')   # the bolt in the ejection port: a part of its own
+    add(box('bolt_slot', (0.003, 0.004, 0.018), (0.0098, 0.052, -0.046), mat='steel', bevel=0), 'bolt')
+    add(extrude('deflector', [(0.014, -0.012), (0.014, -0.027), (0.0195, -0.0265), (0.0195, -0.02)], 0.04, 0.06, 'xz', mat='anod', bevel=0.0012))
+    # the T-shaped charging handle at the back of the upper: a part of its own
+    add(box('charge_shaft', (0.012, 0.006, 0.034), (0, UT - 0.0045, 0.07), mat='anod', bevel=0.0008), 'charge')
+    add(box('charge', (0.05, 0.0085, 0.012), (0, UT - 0.0065, 0.0875), mat='anod', bevel=0.002), 'charge')
+    add(box('charge_latch', (0.009, 0.007, 0.017), (-0.0215, UT - 0.0065, 0.0835), mat='steel', bevel=0.001), 'charge')
     add(rail('rail_top', -0.072, 0.303, RT, base=0.0055))
     for s in (-1, 1):   # the lightening flutes pressed into each side of the upper
-        add(box('flute', (0.0014, 0.006, 0.07), (s * 0.0152, 0.055, -0.01), mat='anod', bevel=0.0006), small=True)
+        add(box('flute', (0.0014, 0.007, 0.075), (s * 0.0152, 0.0655, -0.01), mat='anod', bevel=0.0006), small=True)
     # ---- the lower: magazine well, guard, trigger, controls on both sides, the grip
     low = side('lower', [(-0.08, 0.023), (-0.08, 0.008), (-0.066, -0.002), (-0.05, -0.004), (-0.012, -0.01), (0.062, -0.01), (0.064, -0.034), (0.07, -0.04), (0.116, -0.046), (0.121, -0.036), (0.124, 0.004), (0.13, 0.01), (0.13, 0.023)], 0.0235, mat='anod', bevel=0.0018, seg=2)
     well = lambda: box('well', (0.0224, 0.11, 0.0376), (0, -0.02, -0.0925), mat='steel', bevel=0)
@@ -68,23 +70,21 @@ def build():
     add(cyl('mark_fire', 0.0013, -0.01215, -0.0119, (0.0165, 0.008), 'x', 6, 'redp', bevel=0), small=True)
     pin('takedown', -0.05, 0.016, 0.0037, 0.01225); pin('pivot', 0.122, 0.016, 0.0037, 0.0143)
     pin('trigger_pin', 0.012, 0.0, 0.002, 0.01225, out=0.0003); pin('hammer_pin', 0.03, 0.0075, 0.002, 0.01225, out=0.0003)
-    add(side('grip', [(-0.012, -0.01), (-0.019, -0.028), (-0.0165, -0.036), (-0.022, -0.046), (-0.036, -0.103), (-0.076, -0.111), (-0.066, -0.06), (-0.056, -0.022), (-0.054, -0.002), (-0.03, -0.004)], 0.03, mat='oliveg', bevel=0.006, seg=3))
+    add(side('grip', [(-0.012, -0.01), (-0.019, -0.028), (-0.0165, -0.036), (-0.0235, -0.048), (-0.0445, -0.105), (-0.0505, -0.1105), (-0.084, -0.1), (-0.0875, -0.092), (-0.069, -0.05), (-0.059, -0.022), (-0.057, -0.003), (-0.066, 0.004), (-0.05, 0.006), (-0.03, -0.004)], 0.03, mat='oliveg', bevel=0.006, seg=3))   # a carbine's raked grip: its foot square to its own axis, a beavertail under the receiver
     # ---- the back of the receiver: no buffer tube; an end plate with the guides the stock's rods run through, a sling loop
-    add(extrude('endplate', gk.rrect(-0.0155, 0.006, 0.0155, 0.062, 0.006), 0.078, 0.086, 'xy', mat='anod', bevel=0.0012))
+    add(extrude('endplate', gk.rrect(-0.0155, 0.006, 0.0155, UT - 0.0105, 0.006), 0.078, 0.086, 'xy', mat='anod', bevel=0.0012))
     add(box('rod_guide', (0.05, 0.015, 0.03), (0, 0.03, 0.071), mat='anod', bevel=0.003))
     add(side('sling_loop', band([(-0.0865, 0.05), (-0.094, 0.044), (-0.094, 0.032), (-0.0865, 0.026)], 0.0026), 0.012, 0.0, mat='steel', bevel=0.0008), small=True)
     # ---- barrel, the slim handguard with its slots, the short rail under it
     add(lathe('barrel', [(-0.12, 0.0085), (-0.3445, 0.0085), (-0.345, 0.0062), (-0.349, 0.0062)], 20, (0, BY), 'z', 'barrel'))
     gk.muzzle_cap(0.345, 0.36, BY)
-    add(cyl('barrel_nut', 0.0226, -0.142, -0.134, (0, BY), 'z', 24, 'steel', bevel=0.0012))
-    hg = lathe('handguard', [(-0.14, 0.0212), (-0.303, 0.0212), (-0.303, 0.0176), (-0.14, 0.0176), (-0.14, 0.0212)], 8, (0, BY), 'z', 'anod', False, False, bevel=0.0009)
+    # the handguard: as tall as the upper and slimmer than it is tall, slotted on both sides and underneath
+    hg = gk.loft('handguard', [(0.1345, 0.02, UT - 0.001, 0.0175), (0.139, 0.0178, UT + 0.0008, 0.0196), (0.299, 0.0178, UT + 0.0008, 0.0196), (0.3035, 0.02, UT - 0.001, 0.0172)], 28, 5.0, 'anod')
     slots = []
-    for a in (0.0, PI, PI / 4, 3 * PI / 4, -PI / 4, -3 * PI / 4):
-        for k in range(3):
-            if abs(a) in (0.0, PI): slots.append(box('slot', (0.012, 0.0065, 0.032), (0.0195 * gk.math.cos(a), BY, -(0.168 + k * 0.047)), mat='anod', bevel=0))
-            else: slots.append(box('slot', (0.0065, 0.012, 0.032), (0.0195 * gk.math.cos(a), BY + 0.0195 * gk.math.sin(a), -(0.168 + k * 0.047)), (0, 0, a - PI / 2), mat='anod', bevel=0))
+    for k in range(3):
+        for y in (BY - 0.009, BY + 0.007, BY + 0.023): slots.append(box('slot', (0.05, 0.0062, 0.032), (0, y, -(0.168 + k * 0.047)), mat='steel', bevel=0))
     cut(hg, slots); add(hg)
-    add(lathe('hg_cap', [(-0.3005, 0.0219), (-0.3045, 0.0219), (-0.3045, 0.0168), (-0.3005, 0.0168), (-0.3005, 0.0219)], 8, (0, BY), 'z', 'steel', False, False, bevel=0.0005), small=True)
+    add(cyl('hg_liner', 0.0125, -0.145, -0.296, (0, BY + 0.007), 'z', 12, 'barrel', bevel=0), small=True)   # what shows through the slots
     for f in (0.15, 0.166): add(cyl('hg_bolt', 0.003, -0.0118, 0.0118, (BY - 0.022, -f), 'x', 8, 'steel', bevel=0.0005), small=True)
     add(rail('rail_under', 0.196, 0.298, 0.0262, PI, (0, BY), base=0.0045))
     add(cyl('gas_block', 0.0118, -0.29, -0.268, (0, BY), 'z', 12, 'steel', bevel=0.001), small=True)
@@ -105,7 +105,7 @@ def build():
 
 NODES = {
     'ap_sight': (0, RT, -0.05), 'ap_under': (0, BY - 0.0262, -0.252), 'ap_muzzle': (0, BY, -0.36), 'ap_mag': (0, -0.005, -0.0925),
-    'ap_grip_r': (0.031, -0.0895, 0.123), 'ap_grip_l': (0, 0.036, -0.226), 'ap_eject': (0.017, 0.045, -0.058), 'ap_eye': (0, LINE, 0.139),
+    'ap_grip_r': (0.031, -0.0895, 0.123), 'ap_grip_l': (0, 0.036, -0.226), 'ap_eject': (0.017, 0.05, -0.058), 'ap_eye': (0, LINE, 0.139),
     'ap_stockin': (0, 0, -SLIDE),
 }
 AT = (0, 0.0, -0.04)
