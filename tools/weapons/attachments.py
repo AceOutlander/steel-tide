@@ -238,9 +238,24 @@ def p_brake():
     add(cyl('collar', 0.0104, 0.0, 0.0132, (0, 0), 'z', 16, 'steel', bevel=0.0007))
     return dict(tex=512, nodes={'ap_muzzle': (0, 0, -0.032)}, size=0.1, at=(0, 0, -0.012))
 
+# ------------------------------------------------------------------ parts one gun alone takes (their own files: <gun id>_<attachment id>)
+def mac11_supp():
+    """The MAC-11's own suppressor (js/units/v2/guns.js GUN_PARTS): the big two-stage can, a wide rear stage and a
+    slimmer front stage under a heat-proof cloth cover held by two straps, a knurled end cap."""
+    gk.surface('can', (0.017, 0.017, 0.018), 0.6, 0.7, wearcol=(0.3, 0.3, 0.31), wear=0.35, grain=(1000, 0.18), mottle=0.9)
+    gk.surface('cover', (0.013, 0.014, 0.012), 0.9, 0.0, wearcol=(0.06, 0.065, 0.055), wear=0.35, wear_rough=0.85, wear_metal=0.0, grain=(420, 0.45), dust=0.4, pattern=gk.studs(900, 0.5, 0.0004))
+    add(lathe('body', [(0.014, 0.0098), (0.014, 0.0128), (0.003, 0.0128), (0.0, 0.0225), (-0.002, 0.0245), (-0.116, 0.0245), (-0.119, 0.0225), (-0.119, 0.0165), (-0.224, 0.0165), (-0.226, 0.015), (-0.226, 0.0052), (-0.212, 0.0052)], 28, (0, 0), 'z', 'can', bevel=0.0008))
+    add(cyl('collar', 0.0134, 0.004, 0.0142, (0, 0), 'z', 24, 'knurl', bevel=0.0006))
+    for z in (-0.008, -0.104): add(cyl('band', 0.0249, z - 0.009, z, (0, 0), 'z', 28, 'knurl', bevel=0.0005))
+    add(cyl('cover', 0.0182, -0.126, -0.212, (0, 0), 'z', 28, 'cover', bevel=0.0012))                        # the cloth cover on the front stage
+    for z in (-0.138, -0.2): add(cyl('cover_strap', 0.0188, z - 0.007, z, (0, 0), 'z', 28, 'rubber', bevel=0.0005), small=True)
+    add(cyl('end_cap', 0.0172, -0.2135, -0.2262, (0, 0), 'z', 28, 'knurl', bevel=0.0008))
+    add(cyl('wipe', 0.0056, -0.2264, -0.2255, (0, 0), 'z', 14, 'rubber', bevel=0), small=True)
+    return dict(tex=512, nodes={'ap_muzzle': (0, 0, -0.2265)}, size=0.42, at=(0, 0, -0.105))
+
 # (the sights are built by tools/weapons/sights.py since Mega Build run 6: holo, acog, scope3, cobra and reflex above are the old makes, kept to read, no longer built)
 BUILD = dict(vgrip=vgrip, agrip=agrip, laser=laser, light=light, fhider=fhider, supp=supp, brake=brake,
-             p_laser=p_laser, p_light=p_light, p_supp=p_supp, p_brake=p_brake)
+             p_laser=p_laser, p_light=p_light, p_supp=p_supp, p_brake=p_brake, mac11_supp=mac11_supp)
 ids = [a for a in gk.ARGS if a in BUILD] or list(BUILD)
 for i in ids:
     gk.reset(); o = BUILD[i]()
