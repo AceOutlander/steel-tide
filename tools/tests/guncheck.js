@@ -13,6 +13,8 @@
 import * as A from '../../js/core/arsenal.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
+// the buyable guns that are built (ready: true): each has its model file, and the checks below cover it as they cover the defaults
+export const BUILT = ['mp5'];
 
 export function config() {
   const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
@@ -29,7 +31,7 @@ export function config() {
   for (const n of A.NATION_KEYS) for (const s of ['main', 'side']) { const d = A.defaultGun(n, s); ok(`${n} has a ready default ${s} gun`, !!d && d.ready && d.price === 0, d && d.id); }
   ok('the four default guns are the owner\'s', ['m4a1', 'usp45'].every((id) => A.GUN[id].nation === 'extro' && A.GUN[id].price === 0) && ['aug', 'glock17'].every((id) => A.GUN[id].nation === 'aethia' && A.GUN[id].price === 0));
   ok('the sniper costs 4,999', A.GUNS.filter((g) => g.class === 'sniper').every((g) => g.unlock.credits === 4999 && g.nation === 'both'));
-  ok('guns not built yet are hidden (ready: false)', A.GUNS.filter((g) => g.price !== 0).every((g) => g.ready === false) && A.gunsFor('aethia', 'main').length === 1 && A.gunsFor('extro', 'side').length === 1);
+  ok('guns not built yet are hidden (ready: false)', A.GUNS.filter((g) => g.price !== 0).every((g) => g.ready === BUILT.includes(g.id)) && A.gunsFor('aethia', 'main').length === 1 + BUILT.filter((id) => A.GUN[id].nation === 'aethia').length && A.gunsFor('extro', 'main').length === 1 + BUILT.filter((id) => A.GUN[id].nation === 'extro').length && A.gunsFor('extro', 'side').length === 1);
   const names = A.GUNS.map((g) => g.name), tm = A.TRADEMARKS;
   ok('TRADEMARKS lists every real name used', ['M4A1', 'AUG A3', 'USP .45', 'Glock 17', 'MP5', 'MPX', 'TEC-9', 'MAC-11', 'M249', 'RPK', '417', 'Dragunov'].every((n) => names.includes(n) && tm.includes(n)), tm.join(', '));
   // slots and attachments
@@ -92,6 +94,11 @@ export function config() {
   ok('Candy Cane is in the table as an exclusive: red and white, not for sale, marked as the advent calendar\'s day 10 prize', !!R.candycane && R.candycane.exclusive === true && R.candycane.price === undefined && !R.candycane.money && R.candycane.colors.join() === '#ff2a1f,#ffffff' && R.candycane.bands > 0 && /Advent Calendar, day 10/.test(R.candycane.source) && !!R.candycane.desc, JSON.stringify(R.candycane));
   ok('every reticle colour is solid, a gradient, No Reticle or Prismatic, and has a name and a description', A.RETICLES.every((r) => r.name && r.desc && (r.none || r.prismatic ? r.colors.length === 0 : r.colors.length === 1 || r.colors.length === 2)) && A.RETICLES.length === 13, A.RETICLES.length);
   ok('Prismatic is real money and switched off', R.prismatic.money === true && R.prismatic.enabled === false && R.prismatic.cad === 1.99 && R.prismatic.cycle >= 4);
+  // ---- the buyable guns that are built ----
+  for (const id of BUILT) { const g = A.GUN[id], b0 = A.gunStats(id, {}), b1 = A.gunStats(id, { stock: 'collapsed' });
+    ok(`${g.name}: a submachine gun for Credits or a challenge (placeholders), taking the ten 1x sights, four under-barrel parts, three barrel parts and a stock that pushes in`, g.class === 'smg' && g.slot === 'main' && g.auto && g.ready && g.placeholder === true && g.unlock.placeholder === true && g.unlock.credits > 0 && !!A.GUN[g.unlock.challenge.with] && same(g.slots.sight, all10) && same(g.slots.under, ['vgrip', 'agrip', 'laser', 'light']) && same(g.slots.muzzle, ['fhider', 'supp', 'brake']) && same(g.slots.stock, ['collapsed']) && A.noneName(id, 'stock') === 'Stock extended' && JSON.stringify(A.cleanFit(id, { sight: 'acog', stock: 'wirestock' })) === JSON.stringify({ sight: '', under: '', muzzle: '', stock: '' }), JSON.stringify(g.slots));
+    ok(`${g.name}: the stock pushed in is faster to aim and to move with, and kicks more; nothing else changes`, b1.aim < b0.aim && b1.move > b0.move && b1.recoil > b0.recoil && b1.dmg === b0.dmg && b1.rangeFar === b0.rangeFar && b1.hip === b0.hip && b1.fit.stock === 'collapsed', `aim ${b0.aim} -> ${r2(b1.aim)} s, recoil ${b0.recoil} -> ${r2(b1.recoil)}`); }
+  ok('computer-controlled marines: a small share of a nation carries one of its buyable main guns (CREW_GUNS, placeholders)', Object.entries(A.CREW_GUNS).every(([id, p]) => A.GUN[id] && A.GUN[id].slot === 'main' && A.GUN[id].price !== 0 && p > 0 && p <= 0.2) && BUILT.every((id) => A.CREW_GUNS[id] > 0), JSON.stringify(A.CREW_GUNS));
   const text = JSON.stringify([A.GUNS, A.ATTACHMENTS, A.RETICLES]);
   ok('no player-visible text says NPC, bot or AI', !/\b(NPC|NPCs|bot|bots|AI)\b/.test(text));
   return out;
@@ -277,11 +284,14 @@ export async function run() {
       for (const n of A.NATION_KEYS) {
         clearDeck(); const dn = n === nat ? foe : nat, rifle = A.defaultGun(n, 'main').id, pistol = A.defaultGun(n, 'side').id;
         const a = spawn(n, dir * 12, -3), t = spawn(dn, dir * 20, -3); t.invuln = world.t + 1e6; t.ai = null; t.ctl.fire = false; a.invuln = world.t + 1e6; a.ai.think = 0; if (n !== nat) u.invuln = world.t + 1e6;
+        // (a few carry a buyable gun, CREW_GUNS: that is right; such a one is handed the rifle here, for this check is about the rifle)
+        const carried = a.guns[0].id, fitOk = JSON.stringify(a.guns[0].fit) === JSON.stringify(A.cleanFit(carried, a.guns[0].fit)) && a.guns[1].id === pistol;
+        if (carried !== rifle) { a.setLoadout({ main: { id: rifle, fit: {} }, side: { id: pistol, fit: {} }, ret: 'red', shield: '', melee: A.MELEE_DEFAULT }); a.setShield(''); a.ai.think = 0; adv(0.1); }
         let s0 = a.shots; for (let i = 0; i < 40 && a.shots - s0 < 5; i++) adv(0.25); const withRifle = a.shots - s0, g1 = a.w.id;
         a.guns[0].mag = 0; a.guns[0].reloadT = 0; a.ai.think = 0; a.ai.burst = 2; let drew = false; s0 = a.shots; let pShots = 0;
         for (let i = 0; i < 60 && pShots < 2; i++) { adv(0.25); if (a.slot === 1) { if (!drew) { drew = true; s0 = a.shots; } pShots = a.shots - s0; } }
         ok(`a computer-controlled ${n} marine fires the ${A.GUN[rifle].name}, then the ${A.GUN[pistol].name}`, withRifle >= 5 && g1 === rifle && drew && pShots >= 2 && a.guns[1].id === pistol, `${withRifle} rifle rounds, ${pShots} pistol rounds`);
-        ok(`computer-controlled ${n} marines carry their nation's defaults with attachments that fit`, a.guns[0].id === rifle && JSON.stringify(a.guns[0].fit) === JSON.stringify(A.cleanFit(rifle, a.guns[0].fit)));
+        ok(`computer-controlled ${n} marines carry their nation's defaults with attachments that fit`, (carried === rifle || (A.CREW_GUNS[carried] > 0 && A.GUN[carried].nation === n && A.GUN[carried].ready)) && fitOk, carried);
         away(a); away(t);
       }
       // kills: one by a computer-controlled marine, one on a computer-controlled marine by the player (which counts for challenges)
@@ -293,6 +303,66 @@ export async function run() {
       onIt(); input.mrmb = true; adv(0.6); const hp0 = v2.hp;
       for (let i = 0; i < 80 && v2.alive; i++) { onIt(); input.mlmb = true; adv(0.1); } input.mlmb = false; input.mrmb = false; adv(0.3);   // (held back on target: the muzzle climbs)
       ok('a kill on a computer-controlled marine, aimed, counted for the challenges', !v2.alive && loadout.counter(mainId, 'kills') === kc + 1 && loadout.counter(mainId, 'ads') === ac + 1, v2.alive ? `still alive, hp ${hp0} -> ${r2(v2.hp)}` : `kills ${kc} -> ${loadout.counter(mainId, 'kills')}`);
+    }
+    // ---- the buyable guns that are built (BUILT), this nation's: owned by Credits or by the challenge, carried, fired, reloaded, aimed
+    // through every sight, the stock, every part from its file, in a computer-controlled marine's hands ----
+    for (const g of A.gunsFor(nat, 'main').filter((x) => x.price !== 0)) {
+      const id = g.id, N = g.name, un = g.unlock, d = loadout.data, bucket = un.challenge.with || id;
+      d.own = d.own.filter((x) => x !== id); d.ch[bucket] = {}; save.data.econ.credits = un.credits - 1;
+      const poor = loadout.buyGun(id), eq0 = loadout.equipGun(nat, id);
+      ok(`${N}: locked until it is bought or earned; too few Credits is refused`, !loadout.ownsGun(id) && !poor.ok && poor.need === 1 && !eq0.ok && loadout.carry(nat).main.id === mainId, JSON.stringify(poor));
+      save.data.econ.credits = un.credits + 7; const paid = loadout.buyGun(id), eq1 = loadout.equipGun(nat, id);
+      ok(`${N}: bought with Credits and carried as the main gun (this nation only)`, paid.ok && save.data.econ.credits === 7 && loadout.ownsGun(id) && eq1.ok && loadout.carry(nat).main.id === id && loadout.carry(foe).main.id === A.defaultGun(foe, 'main').id && !loadout.equipGun(foe, id).ok, un.credits + ' Credits');
+      d.own = d.own.filter((x) => x !== id); const gone = !loadout.ownsGun(id) && loadout.carry(nat).main.id === mainId; let got = [];
+      for (let i = 0; i < un.challenge.n; i++) got = got.concat(loadout.kill({ gun: un.challenge.with === 'any' ? mainId : bucket, ads: un.challenge.kind === 'ads', dist: un.challenge.m ? un.challenge.m + 5 : 10 }));
+      ok(`${N}: earned by its challenge instead (${un.challenge.text})`, gone && loadout.ownsGun(id) && got.includes(id) && !d.own.includes(id) && loadout.equipGun(nat, id).ok, got.join(' '));
+      // in the battle
+      const side0 = { id: sideId, fit: {} }, wear = (fit = {}) => { u.setLoadout({ main: { id, fit }, side: side0, ret: 'red' }); adv(0.5); }, fpGun = () => fp.scene.getObjectByName('gun_' + id);
+      await GM.guns.preload([id], [...g.slots.sight, ...g.slots.under, ...g.slots.muzzle]);
+      clearDeck(); u.invuln = world.t + 1e6; wear(); player.pitch = 0.6; adv(0.2); draw(0.3);
+      // (the fire timer counts whole simulation steps, as for every gun: 12 a second on paper is a round every 6 steps of 1/60 s, 10 a second in play)
+      const q0 = u.guns[0].st; fire(1); const used = q0.mag - u.guns[0].mag; u.reload(); const rT = u.reloadT; adv(q0.reload + 0.2);
+      ok(`${N}: carried in battle from its model file, it fires on automatic at its own rate and reloads in its own time`, u.guns[0].id === id && u.w.id === id && GM.gunSource(id) === 'file' && fp.state.gun === id && !!fpGun() && !!fpGun().getObjectByName(id + '_lod0') && used >= Math.floor(q0.rof) - 2 && used <= Math.ceil(q0.rof) + 1 && Math.abs(rT - q0.reload) < 0.2 && u.guns[0].mag === q0.mag, `${used} rounds in 1 s (rate ${q0.rof}), reload ${r2(rT)} s`);
+      { const bad = [], seen = [];
+        for (const sid of ['', ...g.slots.sight]) {
+          wear(sid ? { sight: sid } : {}); input.mrmb = true; adv(u.w.st.aim + 0.5); draw(0.6);
+          const gun = fpGun(), ret = fp.scene.getObjectByName('reticle'); let why = '';
+          if (!gun || (sid && (!ret || !ret.visible))) why = 'no reticle';
+          else {
+            gun.updateWorldMatrix(true, false); const axis = new THREE.Vector3(0, 0, -1).transformDirection(gun.matrixWorld), eye = gun.userData.eye.clone().applyMatrix4(gun.matrixWorld);
+            if (Math.hypot(axis.x, axis.y) > 0.006) why = 'the sight line is ' + r2(Math.hypot(axis.x, axis.y) * 1000) + ' mrad off the middle';
+            else if (eye.length() > 0.004) why = 'the eye is ' + r2(eye.length() * 1000) + ' mm off the sight line';
+            else if (player.zoom < 0.95 || gun.userData.fit.sight !== sid) why = 'not aimed';
+            else if (!sid) { if (!gun.getObjectByName('irons_lod0')) why = 'no iron sights'; }
+            else { ret.updateWorldMatrix(true, false); const c = new THREE.Box3().setFromObject(ret).getCenter(new THREE.Vector3()).project(fp.camera);
+              if (ret.material.uniforms.uKind.value !== GM.RETICLE_KIND[sid]) why = 'not its own reticle';
+              else if (Math.hypot(c.x, c.y) > 0.03) why = 'the window is off the middle of the screen';
+              else if (!gun.getObjectByName('att_' + sid) || gun.getObjectByName('irons_lod0')) why = 'not built from its file, or the iron sights are still on'; }
+          }
+          seen.push(sid || 'irons'); if (why) bad.push((sid || 'iron sights') + ': ' + why); input.mrmb = false; adv(0.4);
+        }
+        ok(`${N}: its iron sights and every sight it takes come onto the middle of the screen, each sight from its file with its own reticle (ten variants)`, seen.length === 11 && !bad.length, bad.join('; ') || seen.join(' ')); }
+      // the stock: drawn out or pushed in, on the model and in the numbers
+      { wear({}); draw(0.3); const sm0 = fpGun() && fpGun().getObjectByName('stock_lod0'), z0 = sm0 ? sm0.position.z : NaN, aim0 = u.w.st.aim, rec0 = u.w.st.recoil;
+        wear({ stock: 'collapsed' }); draw(0.3); const sm1 = fpGun() && fpGun().getObjectByName('stock_lod0'), z1 = sm1 ? sm1.position.z : NaN, len = (f, lod) => { const m = GM.buildGun(id, f, { lod }); m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); return b.max.z - b.min.z; };
+        const l0 = len({}, 0), l1 = len({ stock: 'collapsed' }, 0), f0 = len({}, 1), f1 = len({ stock: 'collapsed' }, 1);
+        ok(`${N}: the stock pushed in is seen on the model (it moves forward, the gun is shorter, on a figure too) and felt (faster to aim, more recoil)`, z1 - z0 < -0.1 && z1 - z0 > -0.2 && l0 - l1 > 0.1 && f0 - f1 > 0.1 && u.w.st.aim < aim0 && u.w.st.recoil > rec0 && u.w.fit.stock === 'collapsed', `${r2(l0 * 100)} cm -> ${r2(l1 * 100)} cm; aim ${aim0} -> ${r2(u.w.st.aim)} s; recoil ${rec0} -> ${r2(u.w.st.recoil)}`); }
+      { const bad = [], mz0 = GM.buildGun(id, {}, { lod: 0 }).userData.muzzle.z;
+        for (const slot of ['under', 'muzzle']) for (const a of g.slots[slot]) { const m = GM.buildGun(id, { [slot]: a }, { lod: 0 }), c = m.getObjectByName('att_' + a), st = A.gunStats(id, { [slot]: a });
+          if (!c || !c.children.length) bad.push(a + ': not built from its file'); else if (slot === 'muzzle' && !(m.userData.muzzle.z < mz0 - 0.02)) bad.push(a + ': the muzzle has not moved'); else if (slot === 'under' && (a === 'laser' || a === 'light') && !m.userData.emit) bad.push(a + ': nothing to shine from');
+          if (JSON.stringify({ ...st, fit: 0 }) === JSON.stringify({ ...q0, fit: 0 })) bad.push(a + ': no stat changes'); }
+        ok(`${N}: every under-barrel and barrel part it takes fits from its file and changes its numbers`, !bad.length, bad.join('; ')); }
+      // a computer-controlled marine with it; and how many carry it
+      // (as with the rifle above, now and then a marine does not open fire: a helicopter takes him aboard, or the deck's own battle gets in the way. Three tries.)
+      { const dz = dir || -1; let fired = 0, held = '', tries = 0;
+        for (; tries < 3 && fired < 5; tries++) { clearDeck(); const a = spawn(nat, dz * 12, -3, { main: { id, fit: {} }, side: side0, ret: 'red', shield: '', melee: A.MELEE_DEFAULT }), t = spawn(foe, dz * 20, -3); t.invuln = world.t + 1e6; t.ai = null; t.ctl.fire = false; a.invuln = world.t + 1e6; a.ai.think = 0; u.invuln = world.t + 1e6;
+          const s0 = a.shots; for (let i = 0; i < 40 && a.shots - s0 < 5; i++) adv(0.25); fired = a.w.id === id && a.guns[0].id === id ? a.shots - s0 : 0; held = a.w.id; away(a); away(t); }
+        ok(`a computer-controlled ${nat} marine fires the ${N}`, fired >= 5, `${fired} rounds with the ${held}, try ${tries}`); }
+      { let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), share = A.CREW_GUNS[id]; let n = 0, wrong = 0;
+        for (let i = 0; i < 4000; i++) { const c = loadout.crew(nat, rnd); if (c.main.id === id) { n++; if (JSON.stringify(c.main.fit) !== JSON.stringify(A.cleanFit(id, c.main.fit)) || A.magnifies(c.main.fit.sight)) wrong++; } else if (A.GUN[c.main.id].price !== 0 && A.GUN[c.main.id].nation !== nat) wrong++; }
+        ok(`sensibly few computer-controlled ${nat} marines carry the ${N} (about ${Math.round(share * 100)} in 100), with parts that fit it`, n / 4000 > share * 0.7 && n / 4000 < share * 1.3 && !wrong, `${n} of 4000`); }
+      wear(); ok(`the HUD names the ${N}`, (() => { adv(0.3); const t = document.getElementById('hud') ? document.getElementById('hud').innerText : ''; return t.includes(N) && t.includes(A.GUN[sideId].name); })());
+      giv();
     }
     // nothing above may leave an error behind
     ok('the HUD lists both guns with their rounds', (() => { adv(0.3); const t = document.getElementById('hud') ? document.getElementById('hud').innerText : ''; return t.includes(A.GUN[mainId].name) && t.includes(A.GUN[sideId].name); })());
@@ -377,6 +447,22 @@ export async function armory() {
       ok('the pistol\'s sight slot lists Red Dot B, Reflex A and Reflex C only, with no MAGNIFYING list', heads() === 'NON-MAGNIFYING' && ids() === 'reddot_b,reflex_a,reflex_c', heads() + ' ' + ids());
       const pl = layout(); ok('the pistol\'s cards do not overlap either', pl.over === 0 && pl.out === 0 && pl.inner === 0, JSON.stringify(pl));
       ok('on a pistol Red Dot B is the type\'s own card (1,000), and Reflex C waits for the Reflex type', /1,000/.test(q('.sgcard[data-gsatt="reddot_b"] .st').textContent) && !/Needs/.test(q('.sgcard[data-gsatt="reddot_b"] .st').textContent) && /Needs Reflex/.test(q('.sgcard[data-gsatt="reflex_c"] .st').textContent));
+      // ---- the buyable guns that are built: listed under the default gun, locked with the price; the page shows price and challenge;
+      // the slots; the stock tried on moves the bars and the bench's gun ----
+      { d.own = d.own.filter((x) => !A.GUN[x] || A.GUN[x].price === 0); for (const g of A.gunsFor(nat, 'main')) if (g.unlock) d.ch[g.unlock.challenge.with || g.id] = {}; click('[data-gspage="main"]');
+        const buy = A.gunsFor(nat, 'main').filter((g) => g.price !== 0), listed = qa('[data-gsgun]').map((b) => b.dataset.gsgun), bad = [];
+        for (const g of buy) {
+          const b = q(`[data-gsgun="${g.id}"]`); if (!b || !b.querySelector('.lock') || !b.textContent.includes(g.unlock.credits.toLocaleString('en-US'))) { bad.push(g.id + ': not listed with a lock and its price'); continue; }
+          b.click(); const info = q('#hinfo').textContent, bench = menus.showing.gun;
+          if (!(q('#hinfo h2').textContent === g.name && info.includes(g.unlock.challenge.text) && /Buy for/.test(info) && qa('#hinfo .gsbar').length === A.BARS.length)) bad.push(g.id + ': its page lacks the price, the challenge or the bars');
+          if (!bench || bench.id !== g.id) bad.push(g.id + ': not on the bench');
+          const slots = [...new Set(qa('[data-gsslot]').map((x) => x.dataset.gsslot))].join(); if (slots !== A.SLOT_ORDER.filter((k) => g.slots[k]).join()) bad.push(g.id + ': slots ' + slots);
+          if (ids() !== g.slots.sight.join() || qa('[data-gsslot="under"]').length !== 1 + g.slots.under.length || qa('[data-gsslot="muzzle"]').length !== 1 + g.slots.muzzle.length) bad.push(g.id + ': its parts are not all listed');
+          if (g.slots.stock) { click('[data-gsslot="stock"][data-gsatt="collapsed"]'); const up = qa('#hinfo .gsbar em.up').length, down = qa('#hinfo .gsbar em.down').length, f = menus.showing.gun && menus.showing.gun.fit.stock;
+            if (!(up >= 1 && down >= 1 && f === 'collapsed' && /Stock Collapsed/.test(q('#hinfo').textContent))) bad.push(g.id + ': the stock tried on changes no bar, or not the bench: ' + [up, down, f].join(' '));
+            click('[data-gsslot="stock"][data-gsatt=""]'); if (!/Stock extended/.test(q('[data-gsslot="stock"][data-gsatt=""]').textContent) || menus.showing.gun.fit.stock !== '') bad.push(g.id + ': the stock drawn out is not the standard'); }
+        }
+        ok('the Gunsmith lists the nation\'s buyable guns that are built: locked with the price, the page shows price and challenge, every slot is there, the stock tried on moves the bars and the bench\'s gun', listed[0] === gun && listed.length === 1 + buy.length && !bad.length, bad.join('; ') || listed.join(' ')); }
       localStorage.setItem('steelTide.save.v1', realLs === null ? '{}' : realLs); if (realLs === null) localStorage.removeItem('steelTide.save.v1'); S.save.data = JSON.parse(real); click('[data-gspage="main"]');
     }
     click('[data-gspage="main"]'); const las = q('[data-gsatt="laser"]');

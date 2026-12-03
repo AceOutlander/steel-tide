@@ -27,6 +27,10 @@ export const HAND_POSES = {
   foregrip: { idx: [80, 18, 40, 0], mid: [80, 44, 36, 0], rng: [80, 56, 30, 0], pnk: [80, 48, 30, 0], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 11 },
   vgrip: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
   agrip: { idx: [72, 4, 18, 2], mid: [84, 14, 8, 0], rng: [86, 10, 8, -1], pnk: [80, 16, 8, -3], th: [[-18, 14, 0], [0, 0, -10], [0, 0, -8]], cup: 7 },
+  // the submachine guns, each fitted on its own grip and fore-end (tools/tests/handshots.js fit('mp5R'), fit('mp5'))
+  mp5Grip: { idx: [10, 14, 8, 5], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  mp5Trigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  mp5Guard: { idx: [48, 52, 8, 3], mid: [74, 36, 26, 0], rng: [80, 16, 34, -1], pnk: [76, 8, 32, -3], th: [[-35, 0, 10], [0, 0, 0], [0, 0, 0]], cup: 8 },
   // a pistol in two hands: the firing hand, its index finger along the frame until a shot; the support hand wrapped over it
   pistolGrip: { idx: [8, 10, 6, 4], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   pistolTrigger: { idx: [34, 66, 28, 2], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
@@ -59,11 +63,14 @@ export function handPose(name) {
   a[25] = P.cup * D2R; return (CACHE[name] = a);
 }
 const PISTOLS = { R: 'pistolGrip', fire: 'pistolTrigger', L: 'pistolSupport' };
-const SUPPORT = { m4a1: 'handguard', aug: 'foregrip' };
+const SUPPORT = { m4a1: 'handguard', aug: 'foregrip', mp5: 'mp5Guard' };
+// a gun whose own grip the firing hand was fitted to: [the hold, the same with the finger on the trigger]
+const FIRING = { mp5: ['mp5Grip', 'mp5Trigger'] };
 /** the poses a gun asks for: { R (firing hand), fire (the same with the finger on the trigger), L (support hand) } */
 export function gunHands(id, pistol, under) {
   if (pistol) return PISTOLS;
-  return { R: 'rifleGrip', fire: 'rifleTrigger', L: under === 'vgrip' ? 'vgrip' : under === 'agrip' ? 'agrip' : SUPPORT[id] || 'handguard' };
+  const F = FIRING[id] || ['rifleGrip', 'rifleTrigger'];
+  return { R: F[0], fire: F[1], L: under === 'vgrip' ? 'vgrip' : under === 'agrip' ? 'agrip' : SUPPORT[id] || 'handguard' };
 }
 export const MELEE_HANDS = { navyknife: 'navyknife', machete: 'machete', hatchet: 'hatchet', karambit: 'karambit', butterfly: 'butterfly' };
 export const SHIELD_HANDS = { heavy: 'shieldHeavy', tactical: 'shieldTactical' };

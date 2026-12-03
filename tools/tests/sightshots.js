@@ -3,7 +3,7 @@
 // makes no sound (devtest pages are muted).
 //   const m = await import('./tools/tests/sightshots.js')
 //   await m.aimed('holo_a', 'sunset', '5-aim-holo_a-sunset')     the main gun aimed through a sight, saved as a JPEG
-//   await m.aimed('reflex_c', 'red', 'name', { side: true })      the same with the sidearm
+//   await m.aimed('reflex_c', 'red', 'name', { side: true })      the same with the sidearm; { main: 'mp5', fit: { stock: 'collapsed' } }: another main gun
 //   await m.frame('scope3')                                       milliseconds a frame, aimed through a sight ('' = iron sights)
 //   await m.look('sky' | 'water' | 'level')                        where the marine looks (a bright sky, dark water, the horizon)
 //   await m.sheet([[sight, colour], ...], name)                   several of those side by side, labelled
@@ -31,8 +31,8 @@ export async function give(sight = '', ret = 'red', o = {}) {
   const s = S(), u = s.player.unit, G = await import('../../js/units/v2/guns.js');
   if (s.app.state === 'paused') s.app.resume();
   u.invuln = s.world.t + 1e6; s.player.mode = 'first';
-  const main = A.defaultGun(u.nation, 'main').id, side = A.defaultGun(u.nation, 'side').id;
-  u.setLoadout({ main: { id: main, fit: o.side ? {} : { sight } }, side: { id: side, fit: o.side ? { sight } : {} }, ret, shield: '', melee: A.MELEE_DEFAULT });
+  const main = o.main || A.defaultGun(u.nation, 'main').id, side = A.defaultGun(u.nation, 'side').id;   // (o.main: another main gun, o.fit: its other parts)
+  u.setLoadout({ main: { id: main, fit: o.side ? {} : { ...(o.fit || {}), sight } }, side: { id: side, fit: o.side ? { sight } : {} }, ret, shield: '', melee: A.MELEE_DEFAULT });
   s.app.advance(0.3); u.selKey = o.side ? 'side' : 'main'; s.app.advance(0.8);
   G.guns.need(); await G.guns.ready; await new Promise((r) => setTimeout(r, 400)); s.app.advance(0.6);
   return u;

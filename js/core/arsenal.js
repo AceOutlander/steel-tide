@@ -131,9 +131,10 @@ export const GUNS = [
     stats: { dmg: 19, rof: 5.7, mag: 17, reload: 1.5, range: [22, 75, 0.5], hip: 12, ads: 5.5, recoil: 0.85, aim: 0.13, move: 1.05, noise: 250, vel: 360 },
     slots: PISTOL_SLOTS, defaults: {} },
 
-  // ---- buyable guns: SIDEGRADES (different, never stronger overall). Not built yet: ready: false hides them everywhere. --------
+  // ---- buyable guns: SIDEGRADES (different, never stronger overall). ready: false = not built yet, hidden everywhere. --------
   // Every price, challenge and stat line from here down is a placeholder, except the sniper's 4,999.
-  { id: 'mp5', name: 'MP5', nation: 'extro', class: 'smg', slot: 'main', auto: true, ready: false, placeholder: true,
+  // Built: the MP5 (its model: tools/weapons/mp5.py; its stock slot pushes the retractable stock in).
+  { id: 'mp5', name: 'MP5', nation: 'extro', class: 'smg', slot: 'main', auto: true, ready: true, placeholder: true,
     desc: 'Submachine gun. Quick and light at close quarters, weak at range.',
     stats: { dmg: 13, rof: 12, mag: 30, reload: 2.0, range: [40, 160, 0.5], hip: 12, ads: 4, recoil: 0.38, aim: 0.17, move: 1.06, noise: 320, vel: 400 },
     slots: SMG_SLOTS, defaults: {}, none: { stock: 'Stock extended' },
@@ -269,6 +270,9 @@ export const AWARE = {
   radarFlash: 3,  // seconds an unsuppressed shooter flashes on enemy radar
   flashRange: 1400, // metres from which that flash is picked up (x the attachment's `reveal`)
 };
+// Computer-controlled marines and the buyable main guns (all PLACEHOLDERS): the share of a nation's marines that carry each
+// one in place of the default rifle (a gun that is not ready, or not of their nation, is never carried). Sensibly few.
+export const CREW_GUNS = { mp5: 0.12, mpx: 0.12 };
 // How the gun in hand behaves that is not a stat of one gun.
 export const HANDLING = {
   swap: 0.34,          // seconds to change between the main gun and the sidearm

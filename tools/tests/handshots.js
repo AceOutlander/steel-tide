@@ -50,6 +50,7 @@ const fpv = async () => (await import('../../js/sim/v2/fpview.js')).fpview;
 const armsOf = (fp) => fp.scene.children.find((c) => c.userData && c.userData.rig2);
 const HOLDS = {
   m4a1: { s: -1, o: { main: 'm4a1' } }, aug: { s: -1, o: { main: 'aug' } }, vgrip: { s: -1, o: { main: 'm4a1', fit: { under: 'vgrip' } } }, agrip: { s: -1, o: { main: 'm4a1', fit: { under: 'agrip' } } },
+  mp5: { s: -1, o: { main: 'mp5' } }, mp5R: { s: 1, o: { main: 'mp5' } }, mpx: { s: -1, o: { main: 'mpx' } }, mpxR: { s: 1, o: { main: 'mpx' } },
   rifleR: { s: 1, o: { main: 'm4a1' } }, pistolR: { s: 1, o: { side: true } }, pistolL: { s: -1, o: { side: true } }, tactical: { s: -1, o: { side: true, shield: 'tactical' }, shield: true },
   navyknife: { s: 1, melee: 1 }, machete: { s: 1, melee: 1 }, hatchet: { s: 1, melee: 1 }, karambit: { s: 1, melee: 1 }, butterfly: { s: 1, melee: 1 },
 };

@@ -17,7 +17,7 @@ export const COMBOS = [['aethia', 'fatigues', 'combat'], ['extro', 'fatigues', '
   ['aethia', 'arctic', 'arctic'], ['extro', 'flightsuit', 'flight'], ['aethia', 'working', 'peaked'], ['extro', 'battle', 'combat'], ['aethia', 'jersey', 'cranial'], ['extro', 'khaki', 'peaked']];
 
 export async function figure(nation, uniform, helmet, acc = [], o = {}) {
-  const f = buildSoldier(nation, { uniform, helmet, acc, rifle: !!o.rifle, shadow: false }), rig = f.userData.rig2;
+  const f = buildSoldier(nation, { uniform, helmet, acc, rifle: !!o.rifle, gun: o.gun || undefined, shadow: false }), rig = f.userData.rig2;   // (o.gun: { id, fit }, another gun than the nation's rifle)
   await Promise.all([gear.load(rig.S.helmet), gear.load('uniform.' + rig.S.ukey), ...accFiles(rig.S.acc).map((k) => gear.load('acc.' + k))]); await wait(30);
   return f;
 }
