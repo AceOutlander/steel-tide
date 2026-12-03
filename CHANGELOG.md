@@ -1,5 +1,18 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.18.0 (two submachine guns)
+
+- **MP5 (Extro) and MPX (Aethia):** two submachine guns as full models, buyable in the Gunsmith with Credits or
+  earned by a challenge. Quick and light at close quarters, weak at range: a different choice from the rifle, not a
+  stronger one.
+- **Their attachments:** every non-magnifying sight, vertical grip, angled grip, laser, flashlight, flash hider,
+  suppressor and muzzle brake, and a new **Stock** slot: extended (standard) or collapsed.
+- A few computer-controlled marines of each nation now carry their nation's submachine gun.
+- **Fire rates are now exact.** Every gun fired a little slower than the rate shown in the Gunsmith (the M4A1's 9
+  rounds a second came out as 8.6). Held fire now matches the number shown, for every gun.
+- **Known rough edges:** the submachine guns use the pistols' sounds for now; their cocking handles and bolts do not
+  move when firing (no gun's do yet); prices and challenges are placeholders.
+
 ## Beta 0.17.1 (the strobe blinks)
 
 - **IR Strobe:** its lamp now flashes once a second instead of staying lit.
