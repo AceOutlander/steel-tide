@@ -63,15 +63,15 @@ def build():
     add(lathe('barrel', [(-0.105, 0.0079), (-MUZ, 0.0079), (-MUZ, 0.0043), (-MUZ + 0.018, 0.0043)], 20, (0, BY), 'z', 'thread'))
     # ---- the strap under the muzzle: stiff webbing from a bar on the front of the lower, a buckle on it
     add(box('strap_bar', (0.026, 0.006, 0.006), (0, 0.011, -0.1065), mat='steel', bevel=0.0012), small=True)
-    add(side('strap', band([(0.105, 0.011), (0.122, 0.0065), (0.14, -0.004), (0.156, -0.022), (0.165, -0.046), (0.1665, -0.072)], 0.0045), 0.019, mat='web', bevel=0.0012))
+    add(side('strap', band([(0.105, 0.011), (0.122, 0.0065), (0.14, -0.004), (0.156, -0.022), (0.164, -0.044), (0.1655, -0.064)], 0.0062), 0.02, mat='web', bevel=0.0012))
     add(cyl('strap_buckle', 0.0036, -0.0135, 0.0135, (0.002, -0.131), 'x', 8, 'steel', bevel=0.0006), small=True)
     # ---- the magazine: a straight steel box through the grip, leaning with it
     add(side('mag', [(-0.0029, 0.0), (-0.0029 - RAKE * 0.2, -0.2), (-0.0349 - RAKE * 0.2, -0.2), (-0.0349, 0.0)], 0.0196, mat='blued', bevel=0.0016), 'mag')
     add(side('mag_floor', [(-0.0175, -0.199), (-0.018, -0.2055), (-0.0565, -0.2055), (-0.056, -0.199)], 0.0236, mat='blued', bevel=0.0012), 'mag')
     for s in (-1, 1): add(side('mag_rib', [(-0.021, -0.118), (-0.0275, -0.19), (-0.0335, -0.19), (-0.027, -0.118)], 0.0012, s * 0.0099, mat='blued', bevel=0.0005), 'mag', True)
     # ---- the sights: a peep plate at the back, a blade between two ears at the front
-    rs = box('rear_sight', (0.022, 0.02, 0.003), (0, TOP + 0.008, 0.1205), mat='steel', bevel=0.0008)
-    cut(rs, cyl('peep', 0.0024, 0.13, 0.11, (0, LINE), 'z', 12, 'steel', bevel=0)); add(rs, 'irons')
+    rs = extrude('rear_sight', [(-0.0105, TOP - 0.002), (0.0105, TOP - 0.002), (0.0105, TOP + 0.009), (0.0065, LINE + 0.0062), (-0.0065, LINE + 0.0062), (-0.0105, TOP + 0.009)], 0.119, 0.122, 'xy', mat='steel', bevel=0.0008)
+    cut(rs, cyl('peep', 0.0034, 0.13, 0.11, (0, LINE), 'z', 14, 'steel', bevel=0)); add(rs, 'irons')
     add(side('front_sight', [(0.0935, TOP - 0.001), (0.0935, LINE), (0.0965, LINE), (0.101, TOP - 0.001)], 0.0028, mat='steel', bevel=0.0005), 'irons')
     for s in (-1, 1): add(side('fs_ear', [(0.092, TOP - 0.001), (0.0935, TOP + 0.0145), (0.0995, TOP + 0.0145), (0.103, TOP - 0.001)], 0.002, s * 0.0078, mat='steel', bevel=0.0006), 'irons')
     # ---- the wire stock, drawn out (only shown when it is fitted): two rods, a hinge block, a wire butt

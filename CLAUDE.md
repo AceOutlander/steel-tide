@@ -251,7 +251,20 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (`OWN_PARTS`: the MP5's `cock`, the MPX's `charge` and `bolt`, near and mid levels) are drawn where they are modelled
   and handed out as `userData.parts`; nothing moves them yet (the M4A1 moves only its magazine, in a reload). `CREW_GUNS` (placeholder):
   12 in 100 computer-controlled marines of a nation carry its buyable main gun (`loadout.crew`, rolled last so the
-  older rolls are unchanged). Held fire keeps a gun's stated rate: the cool-down carries over what was left when it ran
+  older rolls are unchanged), and 10 in 100 its machine pistol in place of the pistol (rolled after that).
+  **The machine pistols** (the second buyable pair: TEC-9 for Extro, MAC-11 for Aethia; 8,000 Credits or 40 kills
+  with the nation's pistol, placeholders; class `mpistol`) are SIDEARMS: `slot: 'side'`, carried in place of the
+  pistol, drawn with 2, automatic, held like a pistol in two hands (`MODELS.<id>.pistol`, the pistols' hand poses,
+  the file's origin over the front strap of the grip). Sights by the pistols' rule (Red Dot B, Reflex A, Reflex C,
+  pistol-sized files); the MAC-11 also takes the four Holo variants (full-size files on its top rail). TEC-9: laser
+  or flashlight, NO barrel slot, no stock. MAC-11: laser or flashlight, suppressor or muzzle brake, and a stock slot
+  that works the other way round from the SMGs': empty = "No stock" (the default), `wirestock` = the wire stock
+  fitted (less recoil, slower to aim). Its stock is a part of the gun's own file (`stock_lod0..2`) drawn ONLY when
+  fitted (`MODELS.mac11.stockOn`, exported as `STOCK_ON`); its suppressor is its own model, the big two-stage can
+  (`att/mac11_supp.glb`, `MODELS.mac11.parts`, exported as `GUN_PARTS`; tools/weapons/attachments.py `mac11_supp`).
+  Both have `cock` and `bolt` as parts of their own. A machine pistol says where it ends at the back
+  (`MODELS.<id>.rear`, `stockRear` -> `userData.rearZ`): the Gunsmith's bench centres and sizes it by that. With the
+  stock fitted the MAC-11 is still held out like a pistol (not shouldered). Held fire keeps a gun's stated rate: the cool-down carries over what was left when it ran
   out within a step (`Soldier.shoot`, `stepDt`); before, whole 1/60 s steps made 9 a second fire as 8.57 and 12 as 10.
   Nothing is carried after a pause (no faster first round, no faster tapping). An unlock is `{ credits, challenge: { kind, n, text } }`: either one unlocks it.
 - **Sights: types and variants.** The non-magnifying sights are three TYPES in `SIGHT_TYPES` (Red Dot, Holo, Reflex),

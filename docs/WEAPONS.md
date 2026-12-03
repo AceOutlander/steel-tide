@@ -122,6 +122,17 @@ Meshes and parts:
   nothing of the body may stand in their way. A gun without these names has no moving stock. In tools/weapons/gunkit.py
   the parts go in with `gk.add(part, 'stock')`. (The MP5's hooded front sight is part of the gun and stays under an
   optic, low in the window; its drum rear sight is the `irons`.)
+- `stock_lod0..2` on the MAC-11 (`mac11`) is a stock that is FITTED OR NOT: the wire stock, modelled drawn out, with
+  no `ap_stockin`. The game draws it only when the gun's stock slot holds `wirestock` (guns.js `MODELS.mac11.stockOn`,
+  `STOCK_ON`); the default is no stock, and then nothing is drawn. Nothing of the body may depend on it.
+- The machine pistols (`tec9`, `mac11`) are sidearms and use a PISTOL's frame: the origin over the front strap of the
+  grip, level with the underside of the lower above the trigger; `ap_eye` 0.4 m behind it on the sight line (arm's
+  length); `ap_sight` a flat on top (the TEC-9's saddle on its tube, the MAC-11's rail behind the knob); `ap_under` a
+  short rail (under the TEC-9's shroud, under the front of the MAC-11's lower) for the pistol-sized laser and
+  flashlight; `ap_muzzle` the crown (the MAC-11's threaded stub takes `p_brake` and its own suppressor
+  `att/mac11_supp.glb`: guns.js `GUN_PARTS`; the TEC-9 takes no muzzle part). Both carry `cock_lod0/1` (the TEC-9's
+  knob on the left of the tube, the MAC-11's on top) and `bolt_lod0/1`. Their iron sights, front and rear, are the
+  `irons`.
 - `cock_lod0/1` (the MP5's cocking handle), `charge_lod0/1` (the MPX's charging handle), `bolt_lod0/1` (the MPX's bolt in
   its ejection port): small parts as objects of their own, near and mid levels only (`OWN_PARTS` in guns.js; in the gun
   kit `gk.add(part, 'cock' | 'charge' | 'bolt')`). They are drawn where they are modelled and handed out as

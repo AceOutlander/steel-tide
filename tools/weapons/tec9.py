@@ -52,7 +52,7 @@ def build():
     holes = []
     for k, deg in enumerate((0, 45, 90, 135)):
         n, f0 = (5, 0.148) if k % 2 == 0 else (4, 0.1575)
-        for i in range(n): holes.append(spin(cyl('hole', 0.0041, -0.03, 0.03, (BY, -(f0 + i * 0.019)), 'x', 10, 'paint', bevel=0), deg))
+        for i in range(n): holes.append(spin(cyl('hole', 0.0046, -0.03, 0.03, (BY, -(f0 + i * 0.019)), 'x', 10, 'paint', bevel=0), deg))
     cut(sh, holes); add(sh)
     add(cyl('shroud_lip', RS + 0.0008, -0.2335, -0.2385, (0, BY), 'z', 32, 'paint', bevel=0.0006), small=True)
     add(lathe('barrel', [(-0.12, 0.0075), (-MUZ, 0.0075), (-MUZ, 0.0046), (-MUZ + 0.016, 0.0046)], 20, (0, BY), 'z', 'barrel'))
