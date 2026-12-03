@@ -172,14 +172,14 @@ export async function buyable(nation = 'aethia') {
     T.tap('ads'); adv(u().w.st.aim + 0.5); const z = player.zoom; T.tap('ads'); adv(0.6);
     ok(`${g.name} by touch: FIRE fires it, RELOAD fills it, AIM brings its sight up`, u().w.id === g.id && shown('fire') && shown('reload') && shown('ads') && m1 < m0 && rT > 0 && m2 === u().w.st.mag && z > 0.9 && player.zoom < 0.3, `${m0} -> ${m1} -> ${m2}, aim ${Math.round(z * 100) / 100}`);
   }
-  // the buyable sidearms (the machine pistols): the second gun button draws it, then FIRE (held: it is automatic), RELOAD and AIM
+  // the buyable sidearms (the machine pistols): WEAPON draws it, then FIRE (held: it is automatic), RELOAD and AIM
   for (const g of A.gunsFor(nation, 'side').filter((x) => x.price !== 0)) {
-    u().setLoadout({ main: { id: A.defaultGun(nation, 'main').id, fit: {} }, side: { id: g.id, fit: {} }, ret: 'red' }); adv(0.8); T.tap('g2'); adv(0.8); player.pitch = 0.5; adv(0.1);
+    u().setLoadout({ main: { id: A.defaultGun(nation, 'main').id, fit: {} }, side: { id: g.id, fit: {} }, ret: 'red' }); adv(0.8); for (let i = 0; i < 3 && u().selKey !== 'side'; i++) { T.tap('weapon'); adv(0.8); } player.pitch = 0.5; adv(0.1);
     const m0 = u().mag, p = T.down('fire'); adv(0.6); T.up(p); adv(0.1); const m1 = u().mag;
     T.tap('reload'); adv(0.2); const rT = u().reloadT; adv(u().w.st.reload + 0.3); const m2 = u().mag;
     T.tap('ads'); adv(u().w.st.aim + 0.5); const z = player.zoom; T.tap('ads'); adv(0.6);
-    ok(`${g.name} by touch: the second gun button draws it, FIRE fires it on automatic, RELOAD fills it, AIM brings its sight up`, u().w.id === g.id && shown('g2') && shown('fire') && shown('reload') && shown('ads') && m0 - m1 >= 3 && rT > 0 && m2 === u().w.st.mag && z > 0.9 && player.zoom < 0.3, `${m0} -> ${m1} -> ${m2}, aim ${Math.round(z * 100) / 100}`);
-    T.tap('g1'); adv(0.8);
+    ok(`${g.name} by touch: WEAPON draws it, FIRE fires it on automatic, RELOAD fills it, AIM brings its sight up`, u().w.id === g.id && u().selKey === 'side' && shown('weapon') && shown('fire') && shown('reload') && shown('ads') && m0 - m1 >= 3 && rT > 0 && m2 === u().w.st.mag && z > 0.9 && player.zoom < 0.3, `${m0} -> ${m1} -> ${m2}, aim ${Math.round(z * 100) / 100}`);
+    for (let i = 0; i < 3 && u().selKey !== 'main'; i++) { T.tap('weapon'); adv(0.8); }
   }
   return out;
 }
