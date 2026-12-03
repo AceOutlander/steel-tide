@@ -122,6 +122,12 @@ Meshes and parts:
   nothing of the body may stand in their way. A gun without these names has no moving stock. In tools/weapons/gunkit.py
   the parts go in with `gk.add(part, 'stock')`. (The MP5's hooded front sight is part of the gun and stays under an
   optic, low in the window; its drum rear sight is the `irons`.)
+- `cock_lod0/1` (the MP5's cocking handle), `charge_lod0/1` (the MPX's charging handle), `bolt_lod0/1` (the MPX's bolt in
+  its ejection port): small parts as objects of their own, near and mid levels only (`OWN_PARTS` in guns.js; in the gun
+  kit `gk.add(part, 'cock' | 'charge' | 'bolt')`). They are drawn where they are modelled and handed out as
+  `userData.parts` (first person and near figures; welded in at the mid level of a figure, gone at the far one).
+  NOTHING MOVES THEM YET: in first person the M4A1 moves only its magazine (out and in during a reload, js/sim/v2/fpview.js),
+  nothing when it fires, and the submachine guns do the same. The parts are there for a firing or cocking animation later.
 - One material, one texture set (base colour, normal, occlusion-roughness-metal) for all of it.
 - The muzzle is bare: threads under a thread protector 17 mm across and about 15 mm long, its front face at `ap_muzzle`.
   Muzzle devices are built with a rear collar that reaches back over it (below). A pistol's protector is smaller
@@ -276,8 +282,8 @@ magazine and iron sights in brackets):
 |---|---|---|---|---|---|---|
 | `m4a1` | 10,682 (12,034) | 4,272 (4,810) | 1,500 (1,542) | 3 x 2048 | 1,117 KB | 3 x 1024, 531 KB |
 | `aug` | 5,448 (6,536) | 2,178 (2,612) | 1,500 (1,540) | 3 x 2048 | 862 KB | 3 x 1024, 382 KB |
-| `mp5` (with its stock too) | 5,692 (7,122) | 2,276 (2,846) | 1,500 (1,684) | 3 x 2048 | 832 KB | 3 x 1024, 389 KB |
-| `mpx` (with its stock too) | 7,036 (9,022) | 2,814 (3,606) | 1,500 (1,760) | 3 x 2048 | 977 KB | 3 x 1024, 462 KB |
+| `mp5` (with its stock and small parts too) | 5,828 (7,674) | 2,330 (3,064) | 1,500 (1,702) | 3 x 2048 | 909 KB | 3 x 1024, 415 KB |
+| `mpx` (with its stock and small parts too) | 5,628 (7,802) | 2,250 (3,116) | 1,500 (1,760) | 3 x 2048 | 933 KB | 3 x 1024, 435 KB |
 | the ten 1x sights (run 6: `holo_a` to `holo_d`, `reflex_a` to `reflex_c`, `reddot_a` to `reddot_c`) | 1,326 to 3,678 | 596 to 1,654 | | 3 x 1024 | 105 to 264 KB | 3 x 512, 52 to 131 KB |
 | a pistol's three (`p_reflex_a`, `p_reflex_c`, `p_reddot_b`) | 1,034 to 1,088 | 464 to 488 | | 3 x 512 | 52 to 55 KB | 3 x 256, 31 to 33 KB |
 | `acog` (run 6) | 3,100 | 1,394 | | 3 x 1024 | 217 KB | 3 x 512, 108 KB |

@@ -247,7 +247,9 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (no magnifying one), the four under-barrel parts, the three barrel parts, and have a **stock slot**: empty = drawn
   out ("Stock extended"), `collapsed` = pushed in (faster to aim and move, more recoil). In the file the stock is a
   part of its own (`stock_lod0..2`) and `ap_stockin` says how far it moves; `guns.js` moves it in first person, on a
-  figure, in the welded far levels and on the Gunsmith's bench (`userData.stockZ`, `butt`). `CREW_GUNS` (placeholder):
+  figure, in the welded far levels and on the Gunsmith's bench (`userData.stockZ`, `butt`). Small parts of their own
+  (`OWN_PARTS`: the MP5's `cock`, the MPX's `charge` and `bolt`, near and mid levels) are drawn where they are modelled
+  and handed out as `userData.parts`; nothing moves them yet (the M4A1 moves only its magazine, in a reload). `CREW_GUNS` (placeholder):
   12 in 100 computer-controlled marines of a nation carry its buyable main gun (`loadout.crew`, rolled last so the
   older rolls are unchanged). Held fire keeps a gun's stated rate: the cool-down carries over what was left when it ran
   out within a step (`Soldier.shoot`, `stepDt`); before, whole 1/60 s steps made 9 a second fire as 8.57 and 12 as 10.
