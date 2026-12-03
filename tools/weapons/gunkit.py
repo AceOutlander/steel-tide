@@ -32,7 +32,7 @@ PROBE = '--probe' in ARGS; FAST = '--fast' in ARGS
 WORK = os.path.join(tempfile.gettempdir(), 'steel-tide-weapons')
 PREVIEW = arg('--preview', os.path.join(WORK, 'preview'))
 OUT = os.path.join(REPO, 'assets', 'weapons')
-GROUPS = ('body', 'mag', 'irons')
+GROUPS = ('body', 'mag', 'irons', 'stock')   # stock: a stock that moves (the SMGs' retractable stocks): its own node
 MATS = {}; PARTS = []
 
 def log(*a):
