@@ -2,6 +2,7 @@
 // looks). Run on a ?devtest page at a phone size:
 //   const m = await import('./tools/tests/touchcheck.js'); await m.unit('fighter', 'aethia')   -> [[check, 'pass' | 'FAIL', detail], ...]
 //   await m.all('aethia')                                                                       -> { type: { pass, fail: [...] } }
+//   await m.buyable('extro')                                                                    -> the nation's buyable guns by touch (see below)
 // The pointers are PointerEvents with pointerType 'touch' (see js/ui/touchdev.js), so the same code runs as for a finger.
 export const TYPES = ['patrol', 'corvette', 'battlecruiser', 'carrier', 'superdestroyer', 'reconsub', 'attacksub', 'fighter', 'bomber', 'recon', 'transport', 'attackheli', 'marine'];
 
@@ -154,6 +155,25 @@ export async function all(nation = 'aethia', types = TYPES) {
   return res;
 }
 
+// The buyable main guns that are built, by touch: a marine handed each of his nation's fires it with FIRE, reloads it with
+// RELOAD and brings its sight up with AIM. (Handed for this battle only: the save is not touched.)
+//   await m.buyable('extro')   -> [[check, 'pass' | 'FAIL', detail], ...]
+export async function buyable(nation = 'aethia') {
+  const A = await import('../../js/core/arsenal.js'), S = window.__steelTide, { app, player, world, touch } = S, T = S.dev.touch, out = [];
+  const ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]), adv = (s) => app.advance(s), u = () => player.unit, shown = (id) => { const r = touch.rect(id); return !!r && !r.hidden; };
+  if (app.state === 'paused') app.resume();
+  app.play(nation, 'marine', {}); adv(0.5);
+  if (!u() || u().type !== 'marine') { ok('spawn', false, u() ? u().type : 'none'); return out; }
+  u().invuln = world.t + 600;
+  for (const g of A.gunsFor(nation, 'main').filter((x) => x.price !== 0)) {
+    u().setLoadout({ main: { id: g.id, fit: {} }, side: { id: A.defaultGun(nation, 'side').id, fit: {} }, ret: 'red' }); adv(0.8); player.pitch = 0.5; adv(0.1);
+    const m0 = u().mag, p = T.down('fire'); adv(0.6); T.up(p); adv(0.1); const m1 = u().mag;
+    T.tap('reload'); adv(0.2); const rT = u().reloadT; adv(u().w.st.reload + 0.3); const m2 = u().mag;
+    T.tap('ads'); adv(u().w.st.aim + 0.5); const z = player.zoom; T.tap('ads'); adv(0.6);
+    ok(`${g.name} by touch: FIRE fires it, RELOAD fills it, AIM brings its sight up`, u().w.id === g.id && shown('fire') && shown('reload') && shown('ads') && m1 < m0 && rT > 0 && m2 === u().w.st.mag && z > 0.9 && player.zoom < 0.3, `${m0} -> ${m1} -> ${m2}, aim ${Math.round(z * 100) / 100}`);
+  }
+  return out;
+}
 // Nothing on the HUD may sit under a touch control, and no two controls may overlap: the pairs that do, for the unit in hand.
 export function overlaps() {
   const vis = (n) => n && !n.hidden && n.getClientRects().length > 0, box = (n) => n.getBoundingClientRect();
