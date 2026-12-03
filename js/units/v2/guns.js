@@ -197,7 +197,7 @@ const MODELS = {
     },
   },
   mac11: {
-    len: 0.27, rear: 0.133, stockRear: 0.307, k: 0.72, pistol: true, stockOn: 'wirestock', parts: { supp: 'mac11_supp' },   // rear, stockRear: where the gun ends at the back, bare and with the stock (the Gunsmith's bench centres it by them)
+    len: 0.27, rear: 0.133, stockRear: 0.307, stockButt: [0, 0.02, 0.335], k: 0.72, pistol: true, stockOn: 'wirestock', parts: { supp: 'mac11_supp' },   // rear, stockRear: where the gun ends at the back, bare and with the stock (the Gunsmith's bench centres it by them); stockButt: with the stock fitted a figure holds the gun in to the shoulder by this point, not out at arm's length
     ap: { sight: [0, 0.064, 0.05], under: [0, -0.0045, -0.09], muzzle: [0, 0.04, -0.137] }, eye: [0, 0.0705, 0.4], butt: [0, 0.05, 0.5], eject: [0.018, 0.043, -0.012],
     wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, 0, 0.019], hip: [0.08, -0.118, -0.43], armsZ: 0.05,
     file: { wristR: [0.031, -0.042, 0.116], wristL: [-0.04, -0.052, 0.1], hip: [0.08, -0.136, -0.43], butt: [0, 0.027, 0.5] },
@@ -801,7 +801,7 @@ function assemble(id, fit, o) {
     cr = turn ? cradle(hp, turn) : null, vg = !wl && f.under === 'vgrip', hold = wl ? V(wl) : vg ? vgripWrist(hp) : cr ? cr.w : wristFor(hp), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
   const hand = D.hand || null;
   r.userData = {
-    id, fit: f, mag, magPos: mp, butt: V(N.butt || D.butt).setZ((N.butt || D.butt)[2] + I.stockZ), stockZ: I.stockZ, parts: own, muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(N.wristR || D.wristR), wristL: hold,
+    id, fit: f, mag, magPos: mp, butt: D.stockButt && D.stockOn && f.stock === D.stockOn ? V(D.stockButt) : V(N.butt || D.butt).setZ((N.butt || D.butt)[2] + I.stockZ), stockZ: I.stockZ, parts: own, muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(N.wristR || D.wristR), wristL: hold,
     handR: hand ? hand.r : null, handL: hand ? hand.l : vg ? QVG : cr ? cr.q : null, thumb: hand ? hand.thumb : null,
     // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
     rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },

@@ -264,7 +264,8 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   (`att/mac11_supp.glb`, `MODELS.mac11.parts`, exported as `GUN_PARTS`; tools/weapons/attachments.py `mac11_supp`).
   Both have `cock` and `bolt` as parts of their own. A machine pistol says where it ends at the back
   (`MODELS.<id>.rear`, `stockRear` -> `userData.rearZ`): the Gunsmith's bench centres and sizes it by that. With the
-  stock fitted the MAC-11 is still held out like a pistol (not shouldered). Held fire keeps a gun's stated rate: the cool-down carries over what was left when it ran
+  stock fitted a FIGURE holds the MAC-11 in to the shoulder (`MODELS.mac11.stockButt` becomes `userData.butt`); in
+  first person it stays at a pistol's distance, the stock running back out of the picture. Held fire keeps a gun's stated rate: the cool-down carries over what was left when it ran
   out within a step (`Soldier.shoot`, `stepDt`); before, whole 1/60 s steps made 9 a second fire as 8.57 and 12 as 10.
   Nothing is carried after a pause (no faster first round, no faster tapping). An unlock is `{ credits, challenge: { kind, n, text } }`: either one unlocks it.
 - **Sights: types and variants.** The non-magnifying sights are three TYPES in `SIGHT_TYPES` (Red Dot, Holo, Reflex),
