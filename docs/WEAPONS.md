@@ -458,6 +458,9 @@ number of play is `MELEE` in `js/core/arsenal.js`; CLAUDE.md, "Melee", has the w
 - **Karambit:** the empty `ap_ring` at the middle of the finger ring, **its own Z axis along the ring's axis** (the
   weapon's X: the axis the weapon spins about), with the custom property `r` = the ring's inner radius in metres.
   (In Blender the empty is turned a quarter turn about Blender's Z: the +Y-up export makes that a quarter turn about Y.)
+  Since the Karambit run also `ap_grip_r` (extras `grip: 1`) at the middle of the handle, and two meshes a level:
+  `karambit_lod<n>` (the handle, material `karambit_handle`) and `blade_lod<n>` (blade and ring, material `karambit_blade`),
+  so a skin can colour them apart. The strike's reach follows the blade tip's path (meleeanim.js `TIPS`, `strikeArc`).
 - **Butterfly Knife:** modelled OPEN. Four empties, **each standing on its pivot pin and each the parent of its own
   meshes** (`<node>_lod0/1/2`, whose vertices are measured from that pin): `handle_safe` and `blade` on the safe pin
   (the blade turns about it against the safe handle, the one held), `handle_bite` on the bite pin beside it on the
@@ -471,7 +474,7 @@ number of play is `MELEE` in `js/core/arsenal.js`; CLAUDE.md, "Melee", has the w
 | `navyknife` | 1,245 | 397 | 179 | 3 x 1024 | 97 KB | 3 x 512, 45 KB |
 | `machete` | 1,630 | 520 | 200 | 3 x 1024 | 188 KB | 3 x 512, 64 KB |
 | `hatchet` | 1,892 | 642 | 200 | 3 x 1024 | 119 KB | 3 x 512, 54 KB |
-| `karambit` | 1,622 | 582 | 220 | 3 x 1024 | 152 KB | 3 x 512, 63 KB |
+| `karambit` | 1,834 | 658 | 198 | 3 x 1024 | 141 KB | 3 x 512, 68 KB |
 | `butterfly` (blade + two handles + latch) | 7,558 | 3,022 | 348 | 3 x 1024 | 276 KB | 3 x 512, 157 KB |
 
   All five: 0.83 MB, and 0.38 MB for the small copies. A battle asks only for the weapons actually drawn near the camera.
@@ -483,6 +486,6 @@ number of play is `MELEE` in `js/core/arsenal.js`; CLAUDE.md, "Melee", has the w
 - **Rebuild:** `blender -b --python tools/weapons/melee.py -- [navyknife] [machete] [hatchet] [karambit] [butterfly]
   [--probe] [--preview <folder>]`, then `blender -b --python tools/mobile/build.py -- --weapons navyknife machete hatchet
   karambit butterfly`, then `node tools/tests/meleecheck.node.mjs` and `meleecheck.js` in the game.
-- **In a hand** the game draws the Navy Knife 1.12x, the Butterfly Knife 1.25x and the Karambit 1.3x the file's size
+- **In a hand** the game draws the Navy Knife 1.12x, the Butterfly Knife 1.25x the file's size, and the Karambit at its true size (1.0, since the Karambit run)
   (`MOUNT.scale` in melee.js); on the body and in the files they are real size.
 - **Our own designs:** no maker's marks, no logos, no real model names, nothing copied from another game.

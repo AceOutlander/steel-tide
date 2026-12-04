@@ -497,6 +497,11 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   (MODELS `file.wristR`). A shield whose handle is a level bar rolls the left hand by `gripRoll` and puts the wrist at
   `handOff` from the handle (arsenal.js; the Tactical: -90 degrees, [-0.03, 0.06, 0.06]); hands2.js `shieldSearch` measures it.
 - **The Karambit** hangs on the modelled index finger's first bone (`MOUNT.finger2` in melee.js), its ring on the finger.
+  Karambit run (4 Dec 2026): a new small model (tools/weapons/melee.py), drawn at true size; the reverse grip (the ring at the
+  index finger's root, KG 0.58 in meleeanim.js, the fist upright, the blade hooked down out of its bottom); its own light
+  (diagonal, alternating) and heavy (wind-up and hook) attacks with every finger closed and no after-images; its strikes
+  reach along the blade's path (`strikeArc`, used by soldier.js meleeLand). First person has a fill light from behind the
+  camera while a melee weapon is in hand (fpview.js `fill`), so the hand is never a dark shape against the sky.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
   uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`; `close`: the camera on the hand, in section along the handle). `node tools/tests/meleecheck.node.mjs`
   checks the poses and the arm file too (60 checks, eight of them the hands').
