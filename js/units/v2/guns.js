@@ -140,7 +140,7 @@ const MODELS = {
   mp5: {
     len: 0.69, k: 1, ap: { sight: [0, 0.0805, -0.03], under: [0, 0, -0.25], muzzle: [0, 0.034, -0.366] }, eye: [0, 0.0905, 0.162], butt: [0, 0.03, 0.312], eject: [0.019, 0.046, -0.098],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.028, -0.228], mag: [0, -0.005, -0.089], hip: [0.105, -0.162, -0.37], stockIn: 0.15,
-    file: { wristR: [0.031, -0.085, 0.116], cradle: 0.6, back: 0.056 },
+    file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.056 },
     build(P, M, hi, optic, fit) {
       const mt = K.metal, pl = K.poly, dk = K.dark, sz = fit && fit.stock === 'collapsed' ? -0.15 : 0;
       P.box(0.036, 0.062, 0.28, 0, 0.043, -0.015, mt); P.box(0.031, 0.05, 0.058, 0, -0.008, -0.093, mt);    // receiver, magazine well
@@ -183,7 +183,7 @@ const MODELS = {
   tec9: {
     len: 0.34, rear: 0.103, k: 0.72, pistol: true, ap: { sight: [0, 0.0555, 0.01], under: [0, 0.013, -0.175], muzzle: [0, 0.034, -0.2465] }, eye: [0, 0.0603, 0.4], butt: [0, 0.05, 0.5], eject: [0.021, 0.039, -0.04],
     wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.02, -0.0885], hip: [0.08, -0.115, -0.43], armsZ: 0.05,
-    file: { wristR: [0.031, -0.042, 0.124], wristL: [-0.04, -0.052, 0.108], hip: [0.08, -0.132, -0.43], butt: [0, 0.025, 0.5] },
+    file: { wristR: [0.031, -0.048, 0.118], wristL: [-0.04, -0.052, 0.108], hip: [0.08, -0.132, -0.43], butt: [0, 0.025, 0.5] },
     build(P, M, hi, optic) {
       const mt = K.metal, fr = K.frame, dk = K.blk;
       P.cyl(0.0195, 0.0195, 0.216, 0, 0.034, -0.02, mt, 10); P.cyl(0.0165, 0.0165, 0.104, 0, 0.034, -0.186, K.dark, 10);   // the receiver tube, the barrel shroud
@@ -697,7 +697,10 @@ function geometry(id, fit, lod) {
   // 0.72 on a pistol, unless the node says otherwise)
   const ap = { sight: V(D.ap.sight), under: V(D.ap.under), muzzle: V(D.ap.muzzle) }, kf = { sight: 1, under: 1, muzzle: 1 }, ks = { sight: k, under: k, muzzle: k };
   if (file) { for (const s in ap) if (file.ap[s]) { ap[s].copy(file.ap[s]); const n = file.k[s] || 1; kf[s] = n; if (Math.abs(n - 1) > 1e-4) ks[s] = n; } if (file.ap.eye) info.eye.copy(file.ap.eye); info.muzzle.copy(ap.muzzle);
-    info.apMag = file.ap.mag || null; info.eject = file.ap.eject || null; if (file.ap.grip_l) info.hold = file.ap.grip_l.toArray(); }
+    info.apMag = file.ap.mag || null; info.eject = file.ap.eject || null; if (file.ap.grip_l) info.hold = file.ap.grip_l.toArray();
+    // (hands run 3) the firing hand's grip point: the file's ap_grip_r node (its position the right wrist, in the gun's frame)
+    // when the file marks it fitted (extras grip: 1); else the typed MODELS numbers. The hand's turn stays typed (fpview QGRIP_R)
+    if (file.ap.grip_r && file.props.grip_r && file.props.grip_r.grip) { info.gripR = file.ap.grip_r.clone(); } }
   // a retractable stock pushed in (the `collapsed` part of the stock slot): how far forward the stock sits
   info.stockZ = fit.stock === 'collapsed' && D.stockIn ? (file && file.ap.stockin ? file.ap.stockin.z : -D.stockIn) : 0;
   let body = null, mag = null;
@@ -801,7 +804,7 @@ function assemble(id, fit, o) {
     cr = turn ? cradle(hp, turn) : null, vg = !wl && f.under === 'vgrip', hold = wl ? V(wl) : vg ? vgripWrist(hp) : cr ? cr.w : wristFor(hp), mp = file && mag.parent ? mag.position.clone() : V(D.mag), hm = I.apMag || mp;   // hm: where the hand finds the magazine
   const hand = D.hand || null;
   r.userData = {
-    id, fit: f, mag, magPos: mp, butt: D.stockButt && D.stockOn && f.stock === D.stockOn ? V(D.stockButt) : V(N.butt || D.butt).setZ((N.butt || D.butt)[2] + I.stockZ), stockZ: I.stockZ, parts: own, muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: V(N.wristR || D.wristR), wristL: hold,
+    id, fit: f, mag, magPos: mp, butt: D.stockButt && D.stockOn && f.stock === D.stockOn ? V(D.stockButt) : V(N.butt || D.butt).setZ((N.butt || D.butt)[2] + I.stockZ), stockZ: I.stockZ, parts: own, muzzle: I.muzzle.clone(), eject: I.eject || V(D.eject), sight: I.eye.clone(), wristR: I.gripR ? I.gripR.clone() : V(N.wristR || D.wristR), wristL: hold,
     handR: hand ? hand.r : null, handL: hand ? hand.l : vg ? QVG : cr ? cr.q : null, thumb: hand ? hand.thumb : null,
     // the reload: the left wrist goes from its hold to the magazine, down to a pouch on the belt and back (offsets from the hold)
     rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },

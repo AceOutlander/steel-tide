@@ -101,7 +101,7 @@ otherwise.)
 | `ap_under` | underside of the handguard or dust-cover rail | grips, laser, flashlight, bipod |
 | `ap_muzzle` | the muzzle crown, on the bore line | flash hider, suppressor, brake; the muzzle flash and the round start here (moved forward by the device) |
 | `ap_mag` | where the magazine sits in the well | the reload: the left hand goes here |
-| `ap_grip_r` | the right wrist when holding the pistol grip | (reserved: today the hand is placed from the origin) |
+| `ap_grip_r` | the right wrist when holding the pistol grip (no rotation: the files keep every node unturned) | read by guns.js as the gun's `wristR` when the node carries the extra `grip: 1` (hands run 3: M4A1, AUG, MP5, MPX, TEC-9, USP, Glock, MAC-11; written by the scripts' NODES and, without a rebuild, by `tools/weapons/gripnodes.node.mjs`). Still typed: the hand's turn on a long gun's grip (fpview `QGRIP_R`) and `GRIP_IN` (3 cm onto the grip), the pistols' hand turns (`hand`) and left wrists (`wristL`); `ap_grip_l` was already read as the support hand's hold |
 | `ap_grip_l` | the point the left palm presses on (handguard, or the bottom of a pistol's grip) | the left hand of a long gun, unless a grip is fitted (a pistol's two wrists are `wristR` and `wristL` in `MODELS`: the node is there for the record) |
 | `ap_eject` | the ejection port | spent cases |
 | `ap_eye` | **the sight line**: where the eye is when aiming over the iron sights, on the line from the rear sight to the front sight tip | aiming without an optic |

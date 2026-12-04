@@ -94,6 +94,10 @@ function lightUp(u, gfx) {
 // (u.shield.rect), so the pistol comes over its top strong-side corner. Coming up and going away it travels from below.
 let shieldG = null, shieldKey = '', shieldOn = false;
 const _sq = new THREE.Quaternion(), _sx = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1), XAX = new THREE.Vector3(1, 0, 0), QGRIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+// the left hand's turn on a shield's handle: QGRIP for an upright bar (the Heavy's); a level bar (the Tactical's) rolls it by
+// cfg.gripRoll (radians, about the shield's forward axis: hands run 3, measured with tools/tests/hands2.js shieldSearch)
+const _sr = new THREE.Quaternion(), HOFF = [0, 0, 0.05];   // HOFF: the wrist from the handle, in the shield's frame (cfg.handOff where a shield has its own)
+function shieldTurn(cfg) { _q.copy(shieldG.quaternion); if (cfg.gripRoll) _q.multiply(_sr.setFromAxisAngle(ZAX, cfg.gripRoll)); return _q.multiply(QGRIP); }
 function shieldView(u, dt) {
   const SH = u && u.alive && !u.aboard && !u.gun && !u.swim && u.hideBody ? u.shield : null;
   if (SH) shields.need();
@@ -143,7 +147,7 @@ function meleeDraw(u, M, dt, player, gfx) {
   const P = mv.pose(M.anim, mT, M.len, MX);
   // the Tactical shield stays on the left arm through a quick strike
   const SH = u.shield, shk = SH && SH.k > 0 ? sm(SH.k) : 0;
-  if (shk > 0 && shieldG) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }
+  if (shk > 0 && shieldG) { const G = SH.cfg.gripL, O = SH.cfg.handOff || HOFF; _v.set(G[0] + O[0], G[1] + O[1], G[2] + O[2]).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, shieldTurn(SH.cfg), shk); }
   if (shk > 0 && shieldG && arms.userData.fp) { fparms.mix(arms, -1, SHIELD_HANDS[SH.id] || 'shieldHeavy', shk); fparms.apply(arms, 0); }   // (the right hand's fingers are meleeview's)
   mv.blur(fast ? 0 : P.blur, scene);
   const k = calm || dt <= 0 ? 0 : clamp((save.settings.shake ?? 0.5) * 2, 0, 1) * 0.01745, cr = P['cam.rot'];
@@ -241,7 +245,7 @@ export const fpview = {
     const mg = ud.mag, mp = ud.magPos;
     if (rl) { _lh.set(rl.lx, rl.ly, rl.lz); mg.visible = !rl.mag; mg.position.set(mp.x + rl.mx, mp.y + rl.my, mp.z + rl.mz); } else { _lh.set(0, 0, 0); mg.visible = true; mg.position.copy(mp); }
     holdRifle(arms, rifle, _lh, rl ? lerp(0.85, 0.7, rl.grab) : 0.85, 1);
-    if (shk > 0 && shieldG && !rl) { const G = SH.cfg.gripL; _v.set(G[0], G[1], G[2] + 0.05).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, _q.copy(shieldG.quaternion).multiply(QGRIP), shk); }   // the left hand is on the shield's handle
+    if (shk > 0 && shieldG && !rl) { const G = SH.cfg.gripL, O = SH.cfg.handOff || HOFF; _v.set(G[0] + O[0], G[1] + O[1], G[2] + O[2]).applyQuaternion(shieldG.quaternion).add(shieldG.position).sub(arms.position); reachArm(arms, -1, _v, shieldTurn(SH.cfg), shk); }   // the left hand is on the shield's handle
     // the hands: the gun's own grip poses (the index finger lies along the frame until a shot), the magazine, the shield's handle
     if (fparms.dress(arms)) {
       if (!ud.pistol) { _q.copy(rifle.quaternion).multiply(QGRIP_R); _v.copy(ud.wristR).applyQuaternion(rifle.quaternion).add(rifle.position).add(_t.set(0, -GRIP_IN, 0).applyQuaternion(_q)); reachArm(arms, 1, _v, _q, 1); }   // the modelled hand's palm is shorter than the code-built mitten's: it sits further onto a long gun's pistol grip

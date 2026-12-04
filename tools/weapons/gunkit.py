@@ -357,7 +357,7 @@ def export(path, objects):
     for o in objects:
         o.hide_render = False; o.select_set(True)
         for k in list(o.keys()):
-            if k not in ('mask', 'lamp'): del o[k]     # (only the contract's properties go out as glTF extras)
+            if k not in ('mask', 'lamp', 'grip'): del o[k]     # (only the contract's properties go out as glTF extras; grip: a fitted ap_grip_r)
         if o.type != 'MESH': continue
         for uv in list(o.data.uv_layers):
             if uv.name != 'UVMap': o.data.uv_layers.remove(uv)

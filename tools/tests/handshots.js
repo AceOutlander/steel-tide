@@ -52,7 +52,7 @@ const HOLDS = {
   m4a1: { s: -1, o: { main: 'm4a1' } }, aug: { s: -1, o: { main: 'aug' } }, vgrip: { s: -1, o: { main: 'm4a1', fit: { under: 'vgrip' } } }, agrip: { s: -1, o: { main: 'm4a1', fit: { under: 'agrip' } } },
   mp5: { s: -1, o: { main: 'mp5' } }, mp5R: { s: 1, o: { main: 'mp5' } }, mpx: { s: -1, o: { main: 'mpx' } }, mpxR: { s: 1, o: { main: 'mpx' } },
   tec9R: { s: 1, o: { side: true, sidearm: 'tec9' } }, tec9L: { s: -1, o: { side: true, sidearm: 'tec9' } }, mac11R: { s: 1, o: { side: true, sidearm: 'mac11' } }, mac11L: { s: -1, o: { side: true, sidearm: 'mac11' } },
-  rifleR: { s: 1, o: { main: 'm4a1' } }, pistolR: { s: 1, o: { side: true } }, pistolL: { s: -1, o: { side: true } }, tactical: { s: -1, o: { side: true, shield: 'tactical' }, shield: true },
+  rifleR: { s: 1, o: { main: 'm4a1' } }, pistolR: { s: 1, o: { side: true } }, pistolL: { s: -1, o: { side: true } }, tactical: { s: -1, o: { side: true, shield: 'tactical' }, shield: true }, heavy: { s: -1, o: { side: true, shield: 'heavy' }, shield: true },
   navyknife: { s: 1, melee: 1 }, machete: { s: 1, melee: 1 }, hatchet: { s: 1, melee: 1 }, karambit: { s: 1, melee: 1 }, butterfly: { s: 1, melee: 1 },
 };
 /** put the marine in one of HOLDS and draw it once -> { s, fp, arms } */

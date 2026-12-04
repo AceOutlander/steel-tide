@@ -68,7 +68,7 @@ def build():
 
 NODES = {
     'ap_sight': (0, TOP, 0.0385), 'ap_under': (0, -0.0168, -0.098), 'ap_muzzle': (0, BY, -MUZ), 'ap_mag': (0, -0.004, 0.052),
-    'ap_grip_r': (0.031, -0.088, 0.12), 'ap_grip_l': (0.004, -0.085, 0.045), 'ap_eject': (0.0145, 0.018, -0.04), 'ap_eye': (0, LINE, 0.4),
+    'ap_grip_r': ((0.031, -0.042, 0.118), {'grip': 1}), 'ap_grip_l': (0.004, -0.085, 0.045), 'ap_eject': (0.0145, 0.018, -0.04), 'ap_eye': (0, LINE, 0.4),
 }
 
 gk.reset(); build()

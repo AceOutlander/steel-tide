@@ -85,7 +85,7 @@ def build():
 
 NODES = {
     'ap_sight': (0, TOP + 0.002, 0.01), 'ap_under': (0, BY - 0.021, -0.175), 'ap_muzzle': (0, BY, -MUZ), 'ap_mag': (0, -0.075, -0.0885),
-    'ap_grip_r': (0.031, -0.088, 0.12), 'ap_grip_l': (0.004, -0.085, 0.045), 'ap_eject': (0.021, BY + 0.005, -0.04), 'ap_eye': (0, LINE, 0.4),
+    'ap_grip_r': ((0.031, -0.048, 0.118), {'grip': 1}), 'ap_grip_l': (0.004, -0.085, 0.045), 'ap_eject': (0.021, BY + 0.005, -0.04), 'ap_eye': (0, LINE, 0.4),
 }
 AT = (0, -0.06, -0.085)
 VIEWS = [(nm, tuple(gk.Vector(AT) + gk.Vector(off) * 0.68), AT, 60) for nm, off in (('right', (1.25, 0.2, -0.25)), ('left', (-1.25, 0.2, -0.25)), ('tq', (-0.85, 0.4, -0.95)))]

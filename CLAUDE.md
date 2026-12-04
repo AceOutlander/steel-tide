@@ -490,6 +490,12 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   135 for that one number). In first person the Navy Knife, Machete, Hatchet and Butterfly Knife sit deeper in the palm
   (`MOUNT.seat` in melee.js, used by `seatMelee(..., fp)` only: the figure seen from outside keeps `MOUNT.palm`). The
   Butterfly Knife's tracks keep the index finger and thumb on the safe handle in every frame but the fan and the toss.
+- **Hands run 3** (3 Dec 2026): the glove's hand is reshaped in tools/people/fparms.py (knuckles, joint creases, pads, a cupped
+  palm, the thumb web; 9,000 glove triangles; `--prefix` renders the mesh close-ups and the wrist bends). Each long gun and
+  pistol file's `ap_grip_r` (extras `grip: 1`) is the right wrist on the grip, read by guns.js as `wristR`
+  (tools/weapons/gripnodes.node.mjs writes it without a rebuild); the hand's turns stay typed. The MP5 and TEC-9 seats moved
+  (MODELS `file.wristR`). A shield whose handle is a level bar rolls the left hand by `gripRoll` and puts the wrist at
+  `handOff` from the handle (arsenal.js; the Tactical: -90 degrees, [-0.03, 0.06, 0.06]); hands2.js `shieldSearch` measures it.
 - **The Karambit** hangs on the modelled index finger's first bone (`MOUNT.finger2` in melee.js), its ring on the finger.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
   uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`; `close`: the camera on the hand, in section along the handle). `node tools/tests/meleecheck.node.mjs`

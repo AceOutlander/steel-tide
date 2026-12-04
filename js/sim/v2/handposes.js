@@ -50,14 +50,14 @@ export const HAND_POSES = {
   // (tools/tests/handshots.js fit('tec9R'), fit('mac11R'), with the index finger and thumb left as the pistol's): the TEC-9's
   // small oval grip, the MAC-11's deep box. The little finger keeps a hand-set curl, as the pistol's does (fit() leaves it
   // too open on every pistol grip). The support hand is the pistol's (it wraps the firing hand, not the gun).
-  tec9Grip: { idx: [12, 10, 6, -10], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
-  tec9Trigger: { idx: [34, 66, 28, 2], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  tec9Grip: { idx: [18, 10, 6, -15], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [30, 64, 38, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  tec9Trigger: { idx: [34, 66, 28, 2], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [30, 64, 38, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   mac11Grip: { idx: [12, 10, 6, -10], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   mac11Trigger: { idx: [34, 66, 28, 2], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   // the left hand on other things: a magazine being changed, a shield's handle
   magazine: { idx: [48, 60, 34, 2], mid: [52, 62, 36, 0], rng: [56, 64, 36, 0], pnk: [60, 64, 36, -2], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
   shieldHeavy: { idx: [74, 92, 54, 0], mid: [78, 94, 56, 0], rng: [80, 94, 56, 0], pnk: [84, 94, 56, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
-  shieldTactical: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
+  shieldTactical: { idx: [69, 87, 49, 0], mid: [73, 89, 51, 0], rng: [75, 91, 51, 0], pnk: [79, 91, 51, 0], th: [[-20, 40, -26], [-6, 0, -68], [0, 0, -72]], cup: 11 },   // hands run 3: on the horizontal bar, measured (pads 1-4 mm)
   // melee weapons (hands run 2: all four fingers wrapped round the handle, every joint bending, and the thumb over the fingers,
   // fitted with tools/tests/hands2.js wrapFit / thumbFit, the handles seated in the palm: MOUNT.seat in melee.js; the Karambit
   // keeps its fingers until it is re-seated, only its thumb is new): a hammer grip sized to each handle; the Karambit's index finger goes through the ring; the Butterfly

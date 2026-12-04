@@ -363,7 +363,7 @@ export const SHIELDS = [
     cover: 'Waist up standing; nearly all of you crouched',
     good: ['Standing it covers you from the waist up; crouched, nearly all of you', 'The pistol stays in the fight', 'Quick to raise and to put away'],
     cost: ['Pistol only while it is raised', 'Hip fire scatters wider', 'Aiming opens your head and one shoulder to fire, and slows you', 'No sprint', 'Legs open when standing; explosions still hurt and knock you back'],
-    w: 0.58, h: 1.1, t: 0.018, bow: 1.1, win: { y: 0.9, w: 0.34, h: 0.17 }, gripL: [0.03, 0.62, 0.085], gripR: null,
+    w: 0.58, h: 1.1, t: 0.018, bow: 1.1, win: { y: 0.9, w: 0.34, h: 0.17 }, gripL: [0.03, 0.62, 0.085], gripR: null, gripRoll: -Math.PI / 2, handOff: [-0.03, 0.06, 0.06],
     fwd: 0.4, stand: 0.78, crouch: 0.2, aim: { x: 0.07, drop: 0.26, roll: 0.3 },
     up: 0.7, down: 0.6, fire: true, pistolOnly: true, sprint: false, jump: true, canCrouch: true,
     walk: 0.82, hip: 1.6, aimSpread: 1, aimTime: 0.3, aimWalk: 0.6, stops: 60, through: 0, blast: 1, knock: 6, glass: { cracks: [3, 7, 12] }, marks: 24,

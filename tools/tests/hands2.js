@@ -187,7 +187,7 @@ export async function gridFit(what, fingers = ['mid', 'rng', 'pnk'], o = {}) {
   const Hd = await H.hold(what), { fparms } = await import('../../js/units/v2/fparms.js'), arms = Hd.arms, s = Hd.s, tg = arms.userData.fp.sides[s].tgt, D = Math.PI / 180, sc = Hd.fp.scene, res = { gaps: {} };
   for (const f of fingers) {
     const i0 = ['idx', 'mid', 'rng', 'pnk'].indexOf(f) * 4, was = [tg[i0] / D, tg[i0 + 1] / D, tg[i0 + 2] / D]; let best = null;
-    for (let k = o.k0 || 40; k <= 90; k += 5) for (let m = 40; m <= 105; m += 5) {
+    for (let k = o.k0 || 40; k <= (o.k1 || 90); k += o.ks || 5) for (let m = o.m0 || 40; m <= 105; m += o.ms || 5) {
       tg[i0] = k * D; tg[i0 + 1] = m * D; tg[i0 + 2] = Math.min(80, m * 0.6) * D; fparms.apply(arms, 0);
       const all = measure(arms, s, sc, [0, 1, 2])[f]; if (all < -1.5) continue; const pad = measure(arms, s, sc, [2])[f]; if (pad > 3) continue;
       const score = Math.abs(k - was[0]) + Math.abs(m - was[1]) * 0.5; if (!best || score < best.score) best = { p: [k, m, Math.round(Math.min(80, m * 0.6)), Math.round(tg[i0 + 3] / D)], all, pad, score };
@@ -224,4 +224,46 @@ export async function frameTime(n = 120, what = 'rifleR') {
   await ready(); await H.hold(what); const st = S(), r = st.gfx.renderer, gl = r.getContext(), px = new Uint8Array(4); for (let i = 0; i < 20; i++) st.app.present(1 / 60, true, false);
   const t0 = performance.now(); for (let i = 0; i < n; i++) { st.app.present(1 / 60, true, false); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
   return Math.round((performance.now() - t0) / n * 100) / 100;
+}
+/**
+ * Where on the grip the firing hand should sit: the gun's wristR moved by each offset of a small grid (metres, in the gun's
+ * frame: x across, y up, z back), the pose kept, and every finger and the thumb measured along its whole length. -> the
+ * offsets ranked by how far anything cuts in (worst first counted) and how far the pads stand off.
+ */
+export async function seatSearch(what, o = {}) {
+  await ready(); const st = S(), Hd = await H.hold(what), fp = Hd.fp; let gun = null;
+  fp.scene.traverse((m) => { if (!gun && m.userData && m.userData.wristR && m.visible) gun = m; });
+  const w0 = gun.userData.wristR.clone(), out = [];
+  for (const dx of o.x || [0]) for (const dy of o.y || [-0.006, -0.003, 0, 0.003]) for (const dz of o.z || [-0.004, 0, 0.004, 0.008, 0.012]) {
+    gun.userData.wristR.set(w0.x + dx, w0.y + dy, w0.z + dz); st.app.present(0, false, false); st.app.present(0, false, false);
+    const all = measure(Hd.arms, Hd.s, fp.scene, [0, 1, 2]), pad = measure(Hd.arms, Hd.s, fp.scene, [2]), F = o.f || ['mid', 'rng', 'pnk', 'th'];
+    const cut = F.reduce((a, f) => a + Math.max(0, -2 - all[f]), 0), air = F.reduce((a, f) => a + Math.max(0, pad[f] - 3), 0);
+    out.push({ d: [dx, dy, dz], cut, air, all, pad });
+  }
+  gun.userData.wristR.copy(w0); st.app.present(0, false, false);
+  return out.sort((a, b) => a.cut + a.air * 0.5 - b.cut - b.air * 0.5).slice(0, 4);
+}
+/** the firing hand's turn on a long gun's grip (about the gun's x, radians) and its seat along the gun, searched together */
+export async function turnSearch(what, o = {}) {
+  await ready(); const st = S(), T = st.THREE, Hd = await H.hold(what), fp = Hd.fp; let gun = null;
+  fp.scene.traverse((m) => { if (!gun && m.userData && m.userData.wristR && m.visible) gun = m; });
+  const w0 = gun.userData.wristR.clone(), q0 = gun.userData.gripQ, out = [], F = o.f || ['mid', 'rng', 'pnk', 'th'];
+  for (const rx of o.rx || [1.74, 1.83, 1.92, 2.01, 2.1]) for (const dy of o.y || [-0.004, 0, 0.004]) for (const dz of o.z || [-0.006, 0, 0.006]) {
+    gun.userData.gripQ = new T.Quaternion().setFromEuler(new T.Euler(rx, 0, 0)); gun.userData.wristR.set(w0.x, w0.y + dy, w0.z + dz); st.app.present(0, false, false); st.app.present(0, false, false);
+    const all = measure(Hd.arms, Hd.s, fp.scene, [0, 1, 2]), pad = measure(Hd.arms, Hd.s, fp.scene, [2]);
+    out.push({ rx, d: [0, dy, dz], cut: F.reduce((a, f) => a + Math.max(0, -2 - all[f]), 0), air: F.reduce((a, f) => a + Math.max(0, pad[f] - 3), 0), all, pad });
+  }
+  gun.userData.wristR.copy(w0); gun.userData.gripQ = q0; st.app.present(0, false, false);
+  return out.sort((a, b) => a.cut + a.air * 0.5 - b.cut - b.air * 0.5).slice(0, 4);
+}
+/** the left hand on a shield's handle: its turn (cfg.gripRoll) and the wrist's offset from the handle (cfg.handOff), searched */
+export async function shieldSearch(what = 'tactical', o = {}) {
+  await ready(); const st = S(), Hd = await H.hold(what), u = st.player.unit, cfg = u.shield.cfg, r0 = cfg.gripRoll, h0 = cfg.handOff, out = [];
+  for (const roll of o.roll || [0, Math.PI / 2, -Math.PI / 2]) for (const dx of o.x || [0]) for (const dy of o.y || [-0.04, -0.02, 0, 0.02, 0.04]) for (const dz of o.z || [0.03, 0.05, 0.07]) {
+    cfg.gripRoll = roll; cfg.handOff = [dx, dy, dz]; st.app.advance(0.05); st.app.present(0, false, false);
+    const all = measure(Hd.arms, Hd.s, Hd.fp.scene, [0, 1, 2]), pad = measure(Hd.arms, Hd.s, Hd.fp.scene, [2]), F = ['idx', 'mid', 'rng', 'pnk', 'th'];
+    out.push({ roll: Math.round(roll * 100) / 100, d: [dx, dy, dz], cut: F.reduce((a, f) => a + Math.max(0, -2 - all[f]), 0), air: F.reduce((a, f) => a + Math.max(0, pad[f] - 3), 0), all, pad });
+  }
+  cfg.gripRoll = r0; cfg.handOff = h0; u.toggleShield(false); settle(1.5);
+  return out.sort((a, b) => a.cut + a.air * 0.5 - b.cut - b.air * 0.5).slice(0, 4);
 }
