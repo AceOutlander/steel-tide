@@ -97,6 +97,7 @@ const B = { n: 0, tg: new Array(MAXB), pos: new Float32Array(MAXB * 3), vel: new
 // glowing streak behind the round. The streak is never longer than the way the round has come from the muzzle (in the
 // shooter's own moving frame), so it can never reach back into the gun, the jet or the marine that fired it.
 const FADE = 20, STREAK = 0.012, STREAK_MAX = 16, TRACER_EVERY = 4;
+const YOUNG = 0.025;   // PLACEHOLDER: seconds; a tracer younger than this (its first step) is drawn from just ahead of the muzzle
 let tracerMesh = null, shellMesh = null, missileGeo = null, bombGeo = null, torpGeo = null, samGeo = null, agmGeo = null;
 
 export const weapons = {
@@ -258,7 +259,7 @@ export const weapons = {
         // how far the round has come from the muzzle, seen from the shooter (who may be a jet flying almost as fast)
         const rel = def.speed * (def.life - B.life[i]), k = rel < FADE ? 1 - rel / FADE : 0;
         _d.set(_b.x + B.off[i3] * k, _b.y + B.off[i3 + 1] * k, _b.z + B.off[i3 + 2] * k);   // drawn from the gun's muzzle at first
-        const len = Math.min(B.tr[i] === 2 ? Math.min(sp * 0.035, 60) * 0.5 : Math.min(sp * STREAK, STREAK_MAX), rel - 0.5);
+        const full = B.tr[i] === 2 ? Math.min(sp * 0.035, 60) * 0.5 : Math.min(sp * STREAK, STREAK_MAX), len = def.life - B.life[i] < YOUNG ? rel - 0.5 : Math.min(full, rel - 0.5);   // (young: from just ahead of the muzzle)
         if (len > 0.25) {
           const dcam = _d.distanceTo(cam), w = Math.max((B.tr[i] === 2 ? (def.key === 'heavy' ? 0.5 : 0.22) : 0.09) * Math.max(1, dcam * 0.004), dcam * 0.0024); // never thinner than about a pixel and a half
           _q.setFromUnitVectors(ZAX, _c.negate());

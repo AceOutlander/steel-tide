@@ -510,6 +510,11 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   `CUES` (made into `SOUNDS` entries): `magOut` / `magIn` / `charge` at `GUN_SOUND_RULES.reload` shares of a reload
   (soldier update), `equip` on a gun change, `dryFire` on an empty trigger, and the player's `hitTick` (a hit with a
   marine's weapon) and `kill` (`unit.damage`).
+- **Tracers (re-checked in run 6C):** `weapons.update` draws each streak back from the round along its velocity, never
+  past the muzzle; a round younger than `YOUNG` (its first step) is drawn from just ahead of the muzzle so the streak
+  starts there and not metres out. `tools/tests/tracershots.js` (`marines`, `vehicle(type)`, `sheet`) forces tracers,
+  fires and measures each streak against the muzzle, the gun's line and the shooter's body (first and third person,
+  a ship's turret, the helicopter and the jet).
 - **Sounds:** `swish`, `meleeBody`, `meleeHard`, `knifeDraw`, `ringSpin`, `knifeCatch`, `baliTick`, `baliClack` in
   `js/audio/audio.js`, all made in code. No gore: a struck marine falls like any other.
 - **To look and to check:** `tools/tests/meleeshots.js` (`strip`, `held`, `sheet`, `outside`: pictures through the test
