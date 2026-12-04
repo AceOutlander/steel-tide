@@ -24,6 +24,7 @@ import { save } from '../../core/save.js';
 import { kit } from '../../units/v2/humankit.js';
 import { fparms } from '../../units/v2/fparms.js';
 import { gunHands, SHIELD_HANDS } from './handposes.js';
+import { weapons } from '../weapons.js';
 
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 0.02, 8);
 const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.7), flashLight = new THREE.PointLight(0xffb060, 0, 2.5, 2);
@@ -35,6 +36,17 @@ const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.P
 const QGRIP_R = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.92, 0, 0)), GRIP_IN = 0.03;   // (the right hand's turn on a long gun's grip, as human.js QGR)
 let arms = null, rifle = null, flash = null, built = '', gunOf = null, retOf = '', verOf = -1, show = false, fast = false, torch = null;
 const casings = []; let casingN = 0;
+// Where the muzzle of the gun in view is, as a point in the world: on the same spot of the screen and at the same
+// distance from the eye. The player's rounds are drawn leaving it (js/sim/soldier.js muzzleAt, js/sim/weapons.js), so a
+// tracer comes out of the barrel in the picture, never out of the middle of the screen or the marine's chest.
+let gfxRef = null; const _mz = new THREE.Vector3();
+weapons.fpMuzzle = (out) => {
+  if (!show || !rifle || !rifle.visible || !gfxRef || !rifle.userData.muzzle) return null;
+  rifle.updateWorldMatrix(true, false); _mz.copy(rifle.userData.muzzle).applyMatrix4(rifle.matrixWorld);
+  cam.updateMatrixWorld(); const dist = _mz.distanceTo(cam.position); _mz.project(cam);
+  const wc = gfxRef.camera; wc.updateMatrixWorld();
+  return out.set(_mz.x, _mz.y, 0.5).unproject(wc).sub(wc.position).normalize().multiplyScalar(dist).add(wc.position);
+};
 const S = { vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, fireT: -9, deck: 0, tilt: 0, ads: 0, gun: '' };
 
 function build(u, isFast) {
@@ -154,7 +166,7 @@ export const fpview = {
   get shield() { return shieldG; },
   get torch() { return torch; },
   update(dt, player, gfx) {
-    const pu = player.unit, u = pu && pu.kind === 'soldier' ? pu : null;
+    const pu = player.unit, u = pu && pu.kind === 'soldier' ? pu : null; gfxRef = gfx;
     reticleClock.value += dt;
     if (pu) guns.live = true; if (u) guns.need();   // gun model files are fetched from the first real need on (js/units/v2/guns.js)
     if (!guns.warm) guns.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };   // a new gun file's textures go to the graphics card when it arrives, not on its first frame

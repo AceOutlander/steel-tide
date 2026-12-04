@@ -164,7 +164,12 @@ export class Jet extends Unit {
   fire(key = this.selKey) {
     const w = this.fw[key]; if (!w || w.cd > 0 || w.ammo <= 0 || this.state !== 'fly') return false;
     const def = w.def; this.fwd(_f);
-    if (def.type === 'gun') { _a.copy(this.pos).addScaledVector(_f, this.dims.length * 0.5); weapons.fireGun(this, def, _a, _f, this.vel, w.n++ % 3 === 0); w.cd = 1 / def.rof; w.ammo--; return true; }
+    // the gun's own muzzle on the model (model.guns: the fighter's port in the starboard wing root), taking turns if there
+    // are several; the round keeps the jet's speed. A flash at the muzzle every round; the sound every third (it is 30 a second).
+    if (def.type === 'gun') {
+      const g = this.model.guns; if (g && g.length) this.toWorld(g[w.n % g.length], _a); else _a.copy(this.pos).addScaledVector(_f, this.dims.length * 0.5);
+      weapons.fireGun(this, def, _a, _f, this.vel, w.n++ % 3 === 0 ? true : 'flash'); w.cd = 1 / def.rof; w.ammo--; return true;
+    }
     if (def.type === 'missile') {
       if (!this.locked || !this.lockTarget) return false;
       const py = this.model.pylons; if (py.length) this.toWorld(py[w.n++ % py.length], _a); else _a.copy(this.pos); _a.y -= 0.6;

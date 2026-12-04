@@ -67,6 +67,7 @@ export class Mount {
       weapons.fireMissile(u, def, _a, _c, target); this.cd = def.reload; this.spend(); return true;
     }
     const n = def.salvo ? t.muzzles.length : 1;
+    u.sync();   // the model where the ship is now (not where it was last drawn), so the round leaves the barrel's tip
     for (let i = 0; i < n; i++) {
       const mz = t.muzzles[this.barrel++ % t.muzzles.length];
       // a multi-barrel heavy turret fires as a ripple: its barrels go one after another, a fraction of a second apart
@@ -88,14 +89,21 @@ export class Mount {
 }
 
 // ---- projectile pool -------------------------------------------------------------------------------------------------------
-const B = { n: 0, tg: new Array(MAXB), pos: new Float32Array(MAXB * 3), vel: new Float32Array(MAXB * 3), life: new Float32Array(MAXB), def: new Array(MAXB), owner: new Array(MAXB), tr: new Uint8Array(MAXB) };
+// off: where the round is DRAWN relative to where it really flies, for its first metres. A marine's round flies the
+// line from his eye (so it goes where the crosshair is), but it is drawn leaving his gun's muzzle; the gap melts away
+// over FADE metres, so the tracer comes out of the barrel and joins the line of fire.
+const B = { n: 0, tg: new Array(MAXB), pos: new Float32Array(MAXB * 3), vel: new Float32Array(MAXB * 3), off: new Float32Array(MAXB * 3), life: new Float32Array(MAXB), def: new Array(MAXB), owner: new Array(MAXB), tr: new Uint8Array(MAXB) };
+// Tracers: one round in every few is a tracer (TRACER_EVERY, or 3 for a gun that had only some tracers), drawn as a short
+// glowing streak behind the round. The streak is never longer than the way the round has come from the muzzle (in the
+// shooter's own moving frame), so it can never reach back into the gun, the jet or the marine that fired it.
+const FADE = 20, STREAK = 0.012, STREAK_MAX = 16, TRACER_EVERY = 4;
 let tracerMesh = null, shellMesh = null, missileGeo = null, bombGeo = null, torpGeo = null, samGeo = null, agmGeo = null;
 
 export const weapons = {
   missiles: [], bombs: [], torps: [], flares: [], ripple: [],
   init() {
     const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0, 0.5);
-    MAT.tracer.color.setRGB(9, 5.5, 1.8); MAT.tracer.toneMapped = true; if (MAT.afterburner.color) MAT.afterburner.color.setScalar(4);
+    MAT.tracer.color.setRGB(9, 3.6, 0.9); MAT.tracer.toneMapped = true; if (MAT.afterburner.color) MAT.afterburner.color.setScalar(4);
     tracerMesh = new THREE.InstancedMesh(g, MAT.tracer, MAXB); tracerMesh.frustumCulled = false; tracerMesh.count = 0; tracerMesh.renderOrder = 9;
     gfx.scene.add(tracerMesh);
     let b = new PartBuilder(0);
@@ -112,13 +120,22 @@ export const weapons = {
   mesh(parts, scale = 1) { const g = new THREE.Group(); for (const p of parts) g.add(new THREE.Mesh(p.geo, p.mat)); g.scale.setScalar(scale); gfx.scene.add(g); return g; },
   clear() { B.n = 0; this.ripple.length = 0; for (const l of [this.missiles, this.bombs, this.torps]) { for (const o of l) gfx.scene.remove(o.mesh); l.length = 0; } this.flares.length = 0; },
 
-  fireGun(owner, def, pos, dir, inherit, sound = true) {
+  // pos/dir: where the round starts and where it goes. inherit: the shooter's velocity (a jet's rounds keep its speed).
+  // sound: true, 'lite' (a ship's lesser barrel), 'flash' (muzzle flash only: a fast gun is heard every few rounds), false.
+  // from: where the round is seen to leave the gun, if that is not pos (a marine: his gun's muzzle). flash: false when
+  // the flash is drawn elsewhere (the player's own first-person gun draws its own).
+  fireGun(owner, def, pos, dir, inherit, sound = true, from = null, flash = true) {
     if (B.n >= MAXB) return;
     const i = B.n++, i3 = i * 3, sp = def.spread * (owner.isPlayer ? 1 : save.diff.spread); B.tg[i] = owner.isPlayer && def.type === 'shell' ? owner.fireTarget || null : null;
     _d.copy(dir); _d.x += rand(-sp, sp); _d.y += rand(-sp, sp); _d.z += rand(-sp, sp); _d.normalize();
     B.pos[i3] = pos.x; B.pos[i3 + 1] = pos.y; B.pos[i3 + 2] = pos.z;
+    if (from) { B.off[i3] = from.x - pos.x; B.off[i3 + 1] = from.y - pos.y; B.off[i3 + 2] = from.z - pos.z; } else B.off[i3] = B.off[i3 + 1] = B.off[i3 + 2] = 0;
     B.vel[i3] = _d.x * def.speed + (inherit ? inherit.x : 0); B.vel[i3 + 1] = _d.y * def.speed + (inherit ? inherit.y : 0); B.vel[i3 + 2] = _d.z * def.speed + (inherit ? inherit.z : 0);
-    B.life[i] = def.life; B.def[i] = def; B.owner[i] = owner; B.tr[i] = def.type === 'shell' ? 2 : Math.random() < (def.tracer || 0) ? 1 : 0;
+    // every few rounds a tracer, counted per shooter and gun (not by chance: a steady rhythm of streaks, never a solid line)
+    let tr = 0;
+    if (def.type === 'shell') tr = 2;
+    else if (def.tracer) { const c = owner._tracers || (owner._tracers = {}), every = def.tracerEvery || (def.tracer >= 1 ? TRACER_EVERY : 3); c[def.key] = ((c[def.key] || 0) + 1) % every; tr = c[def.key] === 1 % every ? 1 : 0; }
+    B.life[i] = def.life; B.def[i] = def; B.owner[i] = owner; B.tr[i] = tr;
     if (sound) {
       if (def.key === 'heavy' || def.key === 'deckgun') {   // a ship's gun: layered boom, muzzle blast, and a kick you feel
         const big = def.key === 'heavy', lite = sound === 'lite', own = !!owner.isPlayer;
@@ -126,7 +143,10 @@ export const weapons = {
         audio.gun(big ? 'heavy' : 'deck', { pos, own, lite, pitch: owner.def && owner.def.key === 'superdestroyer' ? 0.92 : 1 });
         const cd = own ? 0 : gfx.camera.position.distanceTo(pos), reach = big ? 260 : 70;   // your own guns kick hardest, a gun near you less
         if (cd < reach) gfx.shake((big ? (lite ? 0.16 : 0.5) : 0.14) * (1 - cd / reach));
-      } else { const fl = def.flash ?? 1; if (fl > 0) fx.muzzle(pos, _d, 0.6 * fl); audio.play(def.sound, { pos, vol: owner.isPlayer ? 1 : 0.8 }); }   // (a suppressor shows no flash)
+      } else {   // (a suppressor shows no flash)
+        const fl = def.flash ?? 1; if (fl > 0 && flash) fx.muzzle(from || pos, _d, (def.key === 'small' ? 0.28 : 0.6) * fl);   // a rifle's flash is hand-sized, a cannon's bigger
+        if (sound !== 'flash') audio.play(def.sound, { pos: from || pos, vol: owner.isPlayer ? 1 : 0.8 });
+      }
     }
   },
 
@@ -179,7 +199,7 @@ export const weapons = {
     for (let i = this.ripple.length - 1; i >= 0; i--) {
       const r = this.ripple[i]; if (r.at > world.t) continue;
       this.ripple.splice(i, 1); const u = r.m.unit; if (!u.alive) continue;
-      r.mz.getWorldPosition(_a); r.m.dir(_c); this.fireGun(u, r.m.def, _a, _c, u.vel, r.lite ? 'lite' : true);
+      u.sync(); r.mz.getWorldPosition(_a); r.m.dir(_c); this.fireGun(u, r.m.def, _a, _c, u.vel, r.lite ? 'lite' : true);
     }
     this.updateBullets(dt); this.updateMissiles(dt); this.updateBombs(dt); this.updateTorps(dt);
     for (let i = this.flares.length - 1; i >= 0; i--) { const f = this.flares[i]; f.life -= dt; f.vel.y -= 6 * dt; f.pos.addScaledVector(f.vel, dt); if (f.life <= 0) this.flares.splice(i, 1); }
@@ -228,16 +248,22 @@ export const weapons = {
         if (gy > -1 && _b.y < gy) { dead = true; _b.y = gy; if (def.type === 'shell') { fx.explosion(_b, def.key === 'heavy' ? 14 : 5); if (def.splash) this.blast(_b, def.splash, def.dmg * 0.5, def, owner); } else fx.puff(_b, 0, 2, 0, 1.2, 0.6, 0.5, 1.2, 2); }
       }
       if (dead) { // swap-remove
-        const n = --B.n; if (i !== n) { const n3 = n * 3; B.pos[i3] = B.pos[n3]; B.pos[i3 + 1] = B.pos[n3 + 1]; B.pos[i3 + 2] = B.pos[n3 + 2]; B.vel[i3] = B.vel[n3]; B.vel[i3 + 1] = B.vel[n3 + 1]; B.vel[i3 + 2] = B.vel[n3 + 2]; B.life[i] = B.life[n]; B.def[i] = B.def[n]; B.owner[i] = B.owner[n]; B.tr[i] = B.tr[n]; B.tg[i] = B.tg[n]; }
+        const n = --B.n; if (i !== n) { const n3 = n * 3; B.pos[i3] = B.pos[n3]; B.pos[i3 + 1] = B.pos[n3 + 1]; B.pos[i3 + 2] = B.pos[n3 + 2]; B.vel[i3] = B.vel[n3]; B.vel[i3 + 1] = B.vel[n3 + 1]; B.vel[i3 + 2] = B.vel[n3 + 2]; B.off[i3] = B.off[n3]; B.off[i3 + 1] = B.off[n3 + 1]; B.off[i3 + 2] = B.off[n3 + 2]; B.life[i] = B.life[n]; B.def[i] = B.def[n]; B.owner[i] = B.owner[n]; B.tr[i] = B.tr[n]; B.tg[i] = B.tg[n]; }
         i--; continue;
       }
       B.pos[i3] = _b.x; B.pos[i3 + 1] = _b.y; B.pos[i3 + 2] = _b.z;
       if (B.tr[i]) {
         _c.set(B.vel[i3], B.vel[i3 + 1], B.vel[i3 + 2]); const sp = _c.length(); _c.multiplyScalar(1 / sp);
-        const dcam = _b.distanceTo(cam), w = (B.tr[i] === 2 ? (def.key === 'heavy' ? 0.5 : 0.22) : 0.07) * Math.max(1, dcam * 0.004);
-        _q.setFromUnitVectors(ZAX, _c.negate());
-        _m.compose(_b, _q, _s.set(w, w, Math.min(sp * 0.035, 60) * (B.tr[i] === 2 ? 0.5 : 1)));
-        tracerMesh.setMatrixAt(vis++, _m);
+        // how far the round has come from the muzzle, seen from the shooter (who may be a jet flying almost as fast)
+        const rel = def.speed * (def.life - B.life[i]), k = rel < FADE ? 1 - rel / FADE : 0;
+        _d.set(_b.x + B.off[i3] * k, _b.y + B.off[i3 + 1] * k, _b.z + B.off[i3 + 2] * k);   // drawn from the gun's muzzle at first
+        const len = Math.min(B.tr[i] === 2 ? Math.min(sp * 0.035, 60) * 0.5 : Math.min(sp * STREAK, STREAK_MAX), rel - 0.5);
+        if (len > 0.25) {
+          const dcam = _d.distanceTo(cam), w = Math.max((B.tr[i] === 2 ? (def.key === 'heavy' ? 0.5 : 0.22) : 0.09) * Math.max(1, dcam * 0.004), dcam * 0.0024); // never thinner than about a pixel and a half
+          _q.setFromUnitVectors(ZAX, _c.negate());
+          _m.compose(_d, _q, _s.set(w, w, len));
+          tracerMesh.setMatrixAt(vis++, _m);
+        }
       }
     }
     tracerMesh.count = vis; tracerMesh.instanceMatrix.needsUpdate = true;

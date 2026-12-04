@@ -1,5 +1,15 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.4 (bullets leave the gun)
+
+- **Gunfire starts at the gun.** A jet's cannon fires from its port in the wing root, with a flash there on every
+  round; the rounds keep the jet's speed and never pass through it. A marine's rounds and flash start at the rifle's
+  muzzle: the one in your hands in first person, the one on your character in third person. Ship and helicopter guns
+  read their barrel tips where the ship is now, not where it was drawn a frame ago.
+- **Tracers are short orange streaks** on about every fourth round, one apart from the next, instead of one long
+  white line from the nose. They stay at least a pixel and a half wide, so they show far away and on a phone.
+- A rifle's muzzle flash is hand-sized; it used to be a glowing disc around the marine's head.
+
 ## Beta 0.19.3 (the store is open)
 
 - **Every signed-in player can buy Credit packs** in the game and at hunteracedev.com/shop, with real payments

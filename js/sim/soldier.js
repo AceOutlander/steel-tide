@@ -251,6 +251,14 @@ export class Soldier extends Unit {
   updateLod(cam) { this.camDist = this.pos.distanceTo(cam); this.root.visible = !this.aboard && this.camDist < this.lodDist * 1.5 && !this.hideBody; }
   eye(out) { return out.set(this.pos.x, this.pos.y + (this.swim ? 0.25 : this.ctl.crouch ? 1.15 : 1.68), this.pos.z); }
   aimDir(out) { const cp = Math.cos(this.lookPitch); return out.set(-Math.sin(this.look) * cp, Math.sin(this.lookPitch), -Math.cos(this.look) * cp); }
+  // Where a round is seen to leave this marine's gun, in the world: the player in first person, the muzzle of the gun in
+  // his view (js/sim/v2/fpview.js); anyone else, the muzzle of the gun in the figure's hands. null: not known (then the
+  // round is drawn from where it really starts).
+  muzzleAt(out) {
+    if (this.hideBody) return this.isPlayer && weapons.fpMuzzle ? weapons.fpMuzzle(out) : null;
+    const r = this.lod0 && this.lod0.userData.rifle, m = r && r.userData && r.userData.muzzle; if (!m) return null;
+    this.sync(); r.updateWorldMatrix(true, false); return out.copy(m).applyMatrix4(r.matrixWorld);
+  }
   placeOn(ship, local) { this.on = ship; this.local.copy(local); this.vy = 0; ship.toWorld(this.local, this.pos); }
   placeAt(x, y, z) { this.on = null; this.pos.set(x, y, z); this.vy = 0; }
   board(heli, asPilot) { this.leaveGun(); this.aboard = heli; this.on = null; if (asPilot) heli.pilot = this; else heli.passengers.push(this); }
@@ -402,7 +410,10 @@ export class Soldier extends Unit {
     // through). The simulation steps in whole 1/60 s, so without the carry every gun fired slower than its stated rate
     // (9 a second as 8.57, 12 as 10). After a pause nothing is carried: no faster first round, no faster tapping.
     const iv = (1 / st.rof) * (!st.auto && !this.isPlayer ? 1.6 : 1);
-    weapons.fireGun(this, w.def, _a, _b, null, true); this.cd = iv + (this.cd > -(this.stepDt || 0) ? this.cd : 0); w.mag--; this.shots++; this.shotT = this.t; w.shotAds = this.ads > 0.5;
+    // The round flies the line from the eye (it goes where the crosshair is) but is drawn leaving the gun's muzzle, and
+    // never touches this marine: it starts ahead of him and his own rounds pass him by (js/sim/weapons.js).
+    const from = this.muzzleAt(_l), fpv = this.isPlayer && this.hideBody;
+    weapons.fireGun(this, w.def, _a, _b, null, true, from, !fpv); this.cd = iv + (this.cd > -(this.stepDt || 0) ? this.cd : 0); w.mag--; this.shots++; this.shotT = this.t; w.shotAds = this.ads > 0.5;
     // the report: computer-controlled marines within the gun's noise radius know where it came from, and (unless it is
     // suppressed) the shooter flashes on enemy radar
     this.noiseT = world.t; this.noiseR = st.noise;
