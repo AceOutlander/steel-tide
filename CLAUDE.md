@@ -234,6 +234,29 @@ the carrier's pad 0, fly to its side's island pad, unload, fly back, load again.
 a deck) near the pad. `dev.shuttleLog()` switches on a log of every leg (takeoff, landed at the island, leaving the
 island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog()` is the landing log.
 
+## Marine movement
+
+- **Numbers:** `js/core/movecfg.js` (imports nothing; `placeholder: true` until the owner sets them): `MOVE` (speeding up,
+  slowing down, air and water control, how much a heavier gun slows both, the sprint-out delay, the crouch's eye ease, the
+  jump scatter) and `GAIT` (the third-person stride per gait). The top speeds are the old ones (walk 2.6, crouch 1.4, swim
+  1.6 m/s, run `def.speed`) times the gun's `move` and the aiming (`HANDLING.adsMove`) / shield factors.
+- **Momentum:** `Soldier.update` (`js/sim/soldier.js`) eases his own velocity over the deck or ground (`mvx`, `mvz`,
+  `ownV`) toward the wanted one; `moving` is `ownV` over the wanted top speed. Computer-controlled marines move the same way.
+  Off the ground he can hardly steer (`MOVE.airAccel`): a jump keeps the speed it was taken at.
+- **Sprint-out:** `sprintT` (no firing until the gun is back up) is `MOVE.sprintOut`, longer with a heavier gun.
+- **Crouch:** `crouchK` eases 0..1; `eye()` (the first-person camera, the third-person camera's target and where rounds
+  start) goes smoothly between 1.68 and 1.15 m.
+- **Jumping:** each jump adds `MOVE.jumpAdd` to `jumpPen` (up to `jumpMax`), which widens `spread()` and dies away on the
+  ground: no accurate spam-jumping. The landing dips the first-person gun (fpview, as before) and the figure's hips.
+- **Third-person stride (the old bounce is gone):** `animateSoldier` (`js/units/v2/human.js`) gets the marine's real speed
+  (`ex.speed`, `ex.vx`, `ex.vf`); for walk, run and crouch-walk (`GAIT`) the hips stay at one height and `strideLegs` reaches
+  both legs (thigh, shin, a level foot) to feet that are put down and stay put on the deck while the body passes over them;
+  the cadence is the speed over the stride's length, so they do not slide. Blends with standing and the other poses as
+  before (`rig.gait.w`). Crew figures without a gun (patrol, jog) and baked crowds keep the old clock-driven legs.
+- **Check:** `tools/tests/moveshots.js`: `await gait('walk' | 'run' | 'crouch')` gives the hips' rise and fall (cm, 0 now;
+  was 10 / 30 / 9) and a planted foot's slide (cm/s, under 2 now; was 139 / 236 / 69); `tpStrip` and `fpStrip` make the
+  pictures, `pair` a before / after pair.
+
 ## Marine weapons
 
 - **One config file:** `js/core/arsenal.js` (imports nothing). Every gun (`GUNS`: id, display `name`, nation, class,

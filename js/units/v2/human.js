@@ -19,6 +19,7 @@ import { gear, GEAR_ITEMS, accFiles } from './gear.js';
 import { buildGun, defaultGunOpt, guns } from './guns.js';
 import { buildShield, shields, shieldDamage } from './shields.js';
 import { shieldRect } from '../../core/arsenal.js';
+import { GAIT } from '../../core/movecfg.js';
 import { buildMelee, melee, seatMelee, stowMelee } from './melee.js';
 import { sampleMelee } from '../../sim/v2/meleeanim.js';
 import { kit, uniformDef, helmetColor, ROLES, SKIN, hairline, blobGeometry, UNIFORM_ALIAS, HELMET_ALIAS, HELMETS, UNIFORMS, ACCESSORIES } from './humankit.js';
@@ -1136,7 +1137,10 @@ function solve(rig, P) {
     for (const p of FOOT_PTS) { const y = _t.set(p[0], p[1], p[2]).applyMatrix4(F).y; if (y < low) low = y; }
     const ky = M[lb + 1].elements[13] - 0.062; if (ky < low) low = ky;
   }
-  const dy = lerp(P.hy, -low, clamp(P.gnd, 0, 1));
+  let dy = lerp(P.hy, -low, clamp(P.gnd, 0, 1));
+  // walking, running, crouch-walking: the hips stay at the gait's height and the legs reach the feet where they are put down
+  // (strideLegs); the planting above is then only what is blended away from
+  const G = rig.gait; if (G && G.w > 0.001) { strideLegs(rig, G); dy = lerp(dy, G.dy, G.w); }
   b[HIPS].position.y = BASE + dy; for (let i = 0; i < NB; i++) M[i].elements[13] += dy;
   // rifle and hands
   const rf = rig.rifle;
@@ -1171,6 +1175,43 @@ function solve(rig, P) {
 const IKP = new THREE.Vector3(), IKQ = new THREE.Quaternion();
 KEYS.push('mgx', 'mgy', 'mgz');
 
+/* ============================================================ the stride */
+// Walking, running and crouch-walking (GAIT in js/core/movecfg.js): the hips stay level at the gait's height and each foot
+// is put down `front` metres ahead of its hip along the way he is going, stays where it is on the deck while the body
+// passes over it (it moves back at exactly his speed: animateSoldier sets the cadence from it), its heel peels up at the
+// end, and it swings forward again. Both legs are reached in three dimensions (thigh and shin, the knee ahead), the foot
+// turned level (toes up as it lands, down as it leaves). rig.gait: { w (how much of the pose is a gait), ph, dx, dz (the
+// way he is going in the model's space), dy (the hips' height against standing), front, back, stance, lift, heel }.
+const LT = SK[LEG_R][3] - SK[LEG_R + 1][3], LS = SK[LEG_R + 1][3] - SK[LEG_R + 2][3];
+const _g1 = new THREE.Vector3(), _g2 = new THREE.Vector3(), _g3 = new THREE.Vector3(), _g4 = new THREE.Vector3(), _g5 = new THREE.Vector3(), _g6 = new THREE.Vector3(), _g7 = new THREE.Vector3();
+const _gm = new THREE.Matrix4(), _gH = new THREE.Quaternion(), _gT = new THREE.Quaternion(), _gS = new THREE.Quaternion(), _gF = new THREE.Quaternion(), _gL = new THREE.Quaternion(), _ge = new THREE.Euler();
+function strideLegs(rig, G) {
+  const b = rig.bones, M = rig.M, S = G.front + G.back, w = Math.min(1, G.w), toe = 0.16;
+  _gH.setFromRotationMatrix(M[HIPS]);
+  for (const s of [1, -1]) {
+    const lb = legBase(s), f = G.ph + (s > 0 ? PI : 0), u = (((f / (2 * PI)) % 1) + 1) % 1;
+    let a, y, pitch;
+    if (u < G.stance) { const k = u / G.stance, e = G.heel * sm((k - 0.6) / 0.4); a = G.front - S * k; y = e; pitch = -Math.asin(Math.min(1, e / toe)) + 0.18 * (1 - sm(k / 0.12)); }
+    else { const q = (u - G.stance) / (1 - G.stance), p0 = -Math.asin(Math.min(1, G.heel / toe)); const m1 = -0.6 * S * (1 - G.stance) / G.stance;   // at the end of the swing the foot already moves back under him (60% of the stance speed): it lands softly
+      a = -G.back + S * (q * q * (3 - 2 * q)) + m1 * (q * q * q - q * q); y = G.lift * Math.sin(PI * q) + G.heel * (1 - sm(q / 0.35)); pitch = lerp(p0, 0.18, sm(q)); }
+    // the ankle's target in the model's space as it is before the hips are set at their height (G.dy is added after)
+    const hj = _g1.setFromMatrixPosition(M[lb]), tg = _g2.set(s * 0.1 + G.dx * a, SOLE + y - G.dy, G.dz * a);
+    const d = _g3.copy(tg).sub(hj); const dist = clamp(d.length(), 0.05, LT + LS - 0.002); d.normalize();
+    const cA = clamp((LT * LT + dist * dist - LS * LS) / (2 * LT * dist), -1, 1), sA = Math.sqrt(1 - cA * cA);
+    const p = _g4.set(0.08 * s, 0, -1); p.addScaledVector(d, -p.dot(d)); if (p.lengthSq() < 1e-6) p.set(0, 0, -1); p.normalize();   // the knee points ahead
+    const x = _g5.crossVectors(d, p).normalize(), t = _g6.copy(d).multiplyScalar(cA).addScaledVector(p, sA), yv = _g7;
+    yv.copy(t).negate(); _gm.makeBasis(x, yv, _g2.crossVectors(x, yv)); _gT.setFromRotationMatrix(_gm);   // thigh, model space
+    // the shin: from the knee (hip + thigh) to the ankle actually reached (hip + d x dist), i.e. d x dist - t x LT
+    const sh = _g3.multiplyScalar(dist).addScaledVector(t, -LT).normalize();
+    yv.copy(sh).negate(); _gm.makeBasis(x, yv, _g2.crossVectors(x, yv)); _gS.setFromRotationMatrix(_gm);  // shin, model space
+    _gF.setFromEuler(_ge.set(pitch, 0, 0));
+    _gL.copy(_gH).invert().multiply(_gT); b[lb].quaternion.slerp(_gL, w);
+    _gL.copy(_gT).invert().multiply(_gS); b[lb + 1].quaternion.slerp(_gL, w);
+    _gL.copy(_gS).invert().multiply(_gF); b[lb + 2].quaternion.slerp(_gL, w);
+  }
+  fk(rig, LEG_R, LEG_L + 3);
+}
+
 // The reload, as fractions of its length: the left hand leaves the handguard, pulls the magazine, takes a fresh one from the
 // belt, seats it and returns. Shared by the third-person figure and the first-person view so both match the reload time.
 // out: lx, ly, lz = left wrist offset from its hold on the handguard (rifle space); mx, my, mz = magazine offset from the
@@ -1202,7 +1243,22 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
   if (snap) { for (const k in W) delete W[k]; W[st] = 1; }
   else { const step = dt / (st === 'air' || rig.cur === 'air' ? 0.11 : st === 'dead' ? 0.14 : 0.2); if (W[st] === undefined) W[st] = 0; for (const k in W) { W[k] = k === st ? Math.min(1, W[k] + step) : W[k] - step; if (W[k] <= 0 && k !== st) delete W[k]; } }
   rig.cur = st;
-  if (ex.phase !== undefined) rig.ph = ex.phase; else rig.ph += dt * (RATE[st] || 9) * (ex.back ? -1 : 1) * (st === 'patrol' ? 1 : clamp(moving * 1.2, 0.35, 1));
+  // the stride (strideLegs): only for a marine whose speed is known (ex.speed, m/s, and ex.vx / ex.vf, his velocity to his
+  // right and ahead); the cadence is then his speed over the stride's length, so a foot that is down stays still
+  const G = rig.gait || (rig.gait = { w: 0, ph: 0, dx: 0, dz: -1, dy: 0, front: 0, back: 0, stance: 0.5, lift: 0, heel: 0 });
+  G.w = 0;
+  if (ex.speed !== undefined && rf) {
+    let all = 0, gw = 0; for (const k in W) { const v = sm(W[k]); all += v; if (GAIT[k]) gw += v; }
+    if (gw > 0) {
+      G.front = G.back = G.stance = G.lift = G.heel = G.dy = 0;
+      for (const k in W) { const c = GAIT[k]; if (!c) continue; const v = sm(W[k]) / gw; G.front += c.front * v; G.back += c.back * v; G.stance += c.stance * v; G.lift += c.lift * v; G.heel += c.heel * v; G.dy -= c.drop * v; }
+      G.w = gw / all; G.dy -= 0.09 * Math.min(1, ex.land || 0);   // a landing dips the hips
+      const sp = ex.speed; if (sp > 0.05) { G.dx = (ex.vx || 0) / sp; G.dz = -(ex.vf || 0) / sp; }
+      if (ex.phase === undefined) G.ph += dt * 2 * PI * sp * G.stance / (G.front + G.back);
+    }
+  }
+  if (ex.phase !== undefined) rig.ph = ex.phase; else if (G.w > 0) rig.ph = G.ph; else rig.ph += dt * (RATE[st] || 9) * (ex.back ? -1 : 1) * (st === 'patrol' ? 1 : clamp(moving * 1.2, 0.35, 1));
+  if (G.w <= 0) G.ph = rig.ph;
   CTX.t = t; CTX.ph = rig.ph; CTX.moving = moving; CTX.pitch = pitch || 0; CTX.ex = ex; CTX.seed = rig.seed; CTX.rifle = rf; CTX.role = rig.role; CTX.strafe = ex.strafe || 0;
   let sum = 0, n = 0, only = null; for (const k in W) { sum += W[k]; n++; only = k; }
   let P;

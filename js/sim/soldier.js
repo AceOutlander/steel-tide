@@ -7,6 +7,7 @@ import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
 import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
+import { MOVE } from '../core/movecfg.js';
 import { animOf, strikeArc } from './v2/meleeanim.js';
 import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
@@ -50,6 +51,9 @@ export class Soldier extends Unit {
     this.aboard = null; this.gun = null; this.cd = 0; this.moving = 0;
     // shots: rounds fired so far. shotT: own clock at the last shot. landN / landV: landings so far and the speed of the last one (m/s).
     // sprintT > 0: sprinting or still bringing the rifle back up (no firing). airT: seconds off the ground. land: 0..1 knee dip.
+    // mvx / mvz: his own velocity over what he stands on (m/s, world axes; movement eases toward the wanted one), ownV its size.
+    // crouchK: 0 standing .. 1 crouched, eased (the eye goes down and up smoothly). jumpPen: the scatter a jump leaves, dying away.
+    this.mvx = 0; this.mvz = 0; this.ownV = 0; this.crouchK = 0; this.jumpPen = 0;
     this.shots = 0; this.shotT = -9; this.landN = 0; this.landV = 0; this.sprintT = 0; this.airT = 0; this.land = 0; this._ex = { fire: 9, reload: -1, vy: 0, land: 0, dead: 0, dist: 0, back: false, strafe: 0 };
   }
   // ---- the guns ----
@@ -249,7 +253,8 @@ export class Soldier extends Unit {
     if (this.melee) setFigureMelee(this.lod0, { id: this.melee.id });
   }
   updateLod(cam) { this.camDist = this.pos.distanceTo(cam); this.root.visible = !this.aboard && this.camDist < this.lodDist * 1.5 && !this.hideBody; }
-  eye(out) { return out.set(this.pos.x, this.pos.y + (this.swim ? 0.25 : this.ctl.crouch ? 1.15 : 1.68), this.pos.z); }
+  eye(out) { const k = this.crouchK, e = k * k * (3 - 2 * k); return out.set(this.pos.x, this.pos.y + (this.swim ? 0.25 : 1.68 - (1.68 - 1.15) * e), this.pos.z); }   // crouching and standing up ease the eye down and up (crouchK)
+  jumped() { this.jumpPen = Math.min(MOVE.jumpMax, this.jumpPen + MOVE.jumpAdd); }   // each jump widens the scatter a little more (no accurate spam-jumping)
   aimDir(out) { const cp = Math.cos(this.lookPitch); return out.set(-Math.sin(this.look) * cp, Math.sin(this.lookPitch), -Math.cos(this.look) * cp); }
   // Where a round is seen to leave this marine's gun, in the world: the player in first person, the muzzle of the gun in
   // his view (js/sim/v2/fpview.js); anyone else, the muzzle of the gun in the figure's hands. null: not known (then the
@@ -259,10 +264,11 @@ export class Soldier extends Unit {
     const r = this.lod0 && this.lod0.userData.rifle, m = r && r.userData && r.userData.muzzle; if (!m) return null;
     this.sync(); r.updateWorldMatrix(true, false); return out.copy(m).applyMatrix4(r.matrixWorld);
   }
-  placeOn(ship, local) { this.on = ship; this.local.copy(local); this.vy = 0; ship.toWorld(this.local, this.pos); }
-  placeAt(x, y, z) { this.on = null; this.pos.set(x, y, z); this.vy = 0; }
+  placeOn(ship, local) { this.on = ship; this.local.copy(local); this.vy = 0; this.mvx = this.mvz = 0; ship.toWorld(this.local, this.pos); }
+  placeAt(x, y, z) { this.on = null; this.pos.set(x, y, z); this.vy = 0; this.mvx = this.mvz = 0; }
   board(heli, asPilot) { this.leaveGun(); this.aboard = heli; this.on = null; if (asPilot) heli.pilot = this; else heli.passengers.push(this); }
   alight(heli) {
+    this.mvx = this.mvz = 0;
     if (heli.pilot === this) heli.pilot = null; else { const i = heli.passengers.indexOf(this); if (i >= 0) heli.passengers.splice(i, 1); }
     this.aboard = null; this.look = heli.yaw;
     _a.copy(heli.model.door || _b.set(2.5, -heli.model.gearHeight, 0)); _a.y = -heli.model.gearHeight + 0.05; heli.toWorld(_a, this.pos);
@@ -271,7 +277,7 @@ export class Soldier extends Unit {
   }
   takeGun(m) { this.gun = m; m.manned = this; this.on = m.unit; }
   leaveGun() {
-    if (!this.gun) return; const m = this.gun; m.manned = null; this.gun = null; const u = m.unit; _a.copy(m.t.node.position); _a.z += 1.4; this.local.copy(_a); const d = deckUnder(u, this.local, 2.5); if (d) this.local.y = d.y; this.on = u;
+    if (!this.gun) return; this.mvx = this.mvz = 0; const m = this.gun; m.manned = null; this.gun = null; const u = m.unit; _a.copy(m.t.node.position); _a.z += 1.4; this.local.copy(_a); const d = deckUnder(u, this.local, 2.5); if (d) this.local.y = d.y; this.on = u;
     if (!blocked(u, this.local.x, this.local.y, this.local.z)) return;
     // that spot is inside the mount or something beside it: step off on the first clear side, a body's width outside the mount
     const p = m.t.node.position, ring = (u.model.rings || []).find((r) => u.model.turrets[r.ti] === m.t), r0 = (ring ? ring.r : 1) + 0.5;
@@ -313,13 +319,23 @@ export class Soldier extends Unit {
       }
     }
     const S = this.shield; if (S) this.shieldStep(dt, c);
+    this.crouchK = clamp(this.crouchK + (c.crouch && !this.swim ? 1 : -1) * dt / MOVE.crouchTime, 0, 1);
+    if (this.grounded) this.jumpPen = Math.max(0, this.jumpPen - dt * MOVE.jumpDecay);
     // movement in the horizontal plane, relative to where the soldier is looking
     const sp = (this.swim ? 1.6 : c.crouch ? 1.4 : c.run ? this.def.speed : 2.6) * (this.swim ? 1 : (this.slot === 2 ? MELEE_RULES.move : w.st.move) * (S && S.k > 0 ? S.cfg.walk * (S.aim > 0.5 ? S.cfg.aimWalk : 1) : this.ads > 0.5 && !c.run ? HANDLING.adsMove : 1));
     const len = Math.hypot(c.mx, c.mz) || 1, mx = (c.mx / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0), mz = (c.mz / len) * (Math.abs(c.mx) > 0 || Math.abs(c.mz) > 0 ? 1 : 0);
     const s = Math.sin(this.look), co = Math.cos(this.look);
-    let wx = (-s * mz + co * mx) * sp, wz = (-co * mz - s * mx) * sp; // mz forward, mx right
+    // the wanted velocity (mz forward, mx right) is reached over a short time (MOVE in js/core/movecfg.js): a little
+    // momentum, lazier with a heavier gun, hardly any steering in the air. mvx / mvz: his own velocity over the deck or ground.
+    const tx = (-s * mz + co * mx) * sp, tz = (-co * mz - s * mx) * sp, ws = Math.hypot(tx, tz), hs = Math.hypot(this.mvx, this.mvz);
+    const heavy = 1 - Math.max(0, 1 - (this.slot === 2 ? 1 : w.st.move)) * MOVE.heavy;
+    const rate = (this.swim ? MOVE.swimAccel : !this.grounded && this.airT > 0.09 ? MOVE.airAccel : (ws >= hs - 1e-6 ? (c.run ? MOVE.sprintAccel : MOVE.accel) : MOVE.decel) * heavy) * dt;
+    const dvx = tx - this.mvx, dvz = tz - this.mvz, dv = Math.hypot(dvx, dvz);
+    if (dv <= rate) { this.mvx = tx; this.mvz = tz; } else { this.mvx += (dvx / dv) * rate; this.mvz += (dvz / dv) * rate; }
+    let wx = this.mvx, wz = this.mvz;
+    this.ownV = Math.hypot(wx, wz);
     if (this.kx || this.kz) { wx += this.kx; wz += this.kz; const kd = Math.exp(-5 * dt); this.kx *= kd; this.kz *= kd; if (Math.abs(this.kx) + Math.abs(this.kz) < 0.05) this.kx = this.kz = 0; }   // shoved by an explosion
-    this.moving = Math.hypot(wx, wz) / sp || 0;
+    this.moving = Math.min(1, this.ownV / sp) || 0;
     if (this.on) {
       const ship = this.on;
       if (!ship.alive && ship.sinkT > 6) { this.on = null; } else {
@@ -328,7 +344,7 @@ export class Soldier extends Unit {
         // walls, turrets and the rest (js/sim/surface.js): slide along them; bumped = the step was cut short (marines steer round)
         _test.ship = ship;
         if (lx || lz) { if (!slide(_test.fn, this.local.x, this.local.z, this.local.x + lx * dt, this.local.z + lz * dt, this.local.y, _mv)) this.bumpT = this.t; this.local.x = _mv.x; this.local.z = _mv.z; }
-        if (c.jump && this.grounded) { this.vy = 4.6; this.grounded = false; }
+        if (c.jump && this.grounded) { this.vy = 4.6; this.grounded = false; this.jumped(); }
         this.vy -= 9.81 * dt; this.local.y += this.vy * dt;
         _l.copy(this.local); const d = deckUnder(ship, _l, 0.7);
         if (d && this.local.y <= d.y) { if (!this.grounded) this.landed(-this.vy); this.local.y = d.y; this.vy = 0; this.grounded = true; }
@@ -343,7 +359,7 @@ export class Soldier extends Unit {
       // on an island: bunkers and trees stop people too (swimmers and those standing still need no test)
       if (this.swim || (!wx && !wz)) { this.pos.x += wx * dt; this.pos.z += wz * dt; }
       else { if (!slide(blockedWorld, this.pos.x, this.pos.z, this.pos.x + wx * dt, this.pos.z + wz * dt, this.pos.y, _mv)) this.bumpT = this.t; this.pos.x = _mv.x; this.pos.z = _mv.z; }
-      if (c.jump && this.grounded && !this.swim) { this.vy = 4.6; this.grounded = false; }
+      if (c.jump && this.grounded && !this.swim) { this.vy = 4.6; this.grounded = false; this.jumped(); }
       this.vy -= 9.81 * dt; this.pos.y += this.vy * dt;
       surfaceBelow(this.pos, surf, 0.7);
       const wy = waveHeight(this.pos.x, this.pos.z);
@@ -368,11 +384,11 @@ export class Soldier extends Unit {
     if (V2) {
       // sprinting carries the rifle low: no firing until it has come back up. Off the ground for a moment = jumping or falling.
       this.airT = this.grounded || this.swim ? 0 : this.airT + dt; this.land = Math.max(0, this.land - dt * 3.2);
-      if (this.state === 'run') this.sprintT = 0.24; else this.sprintT = Math.max(0, this.sprintT - dt);
+      if (this.state === 'run') this.sprintT = MOVE.sprintOut * (1 + Math.max(0, 1 - w.st.move) * MOVE.sprintOutHeavy); else this.sprintT = Math.max(0, this.sprintT - dt);
       if (this.airT > 0.09 && !this.swim) this.state = 'air';
       if ((this.camDist || 0) < 500) {
         const e = this._ex; e.fire = this.t - this.shotT; e.reload = w.reloadT > 0 ? 1 - w.reloadT / w.st.reload : -1; e.vy = this.vy; e.land = this.land; e.dist = this.camDist || 0;
-        e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1); e.shield = S; e.melee = this.melee;
+        e.speed = this.ownV; e.vx = co * this.mvx - s * this.mvz; e.vf = -s * this.mvx - co * this.mvz; e.back = c.mz < -0.3; e.strafe = e.back ? 0 : clamp(c.mx, -1, 1) * (Math.abs(c.mz) > 0.3 ? 0.6 : 1); e.shield = S; e.melee = this.melee;
         animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch, e); this.groundShadow();
       }
     } else if ((this.camDist || 0) < 500) animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch);
@@ -394,6 +410,7 @@ export class Soldier extends Unit {
     if (!this.isPlayer) return (st.ads / 1000) * HANDLING.aiSpread * (this.dazzT > world.t ? LIGHT.dazzleSpread : 1) * (sh ? lerp(sh.hip, sh.aimSpread, S.aim) : 1);
     let s = lerp(st.hip * (sh ? sh.hip : 1), st.ads * bip * (sh ? sh.aimSpread : 1), a) / 1000;
     s *= 1 + (1 - a) * HANDLING.moveSpread * this.moving * (c.run || !this.grounded ? 2 : 1); if (c.crouch) s *= HANDLING.crouchSpread;
+    s *= 1 + this.jumpPen;
     return s;
   }
   shoot() {
