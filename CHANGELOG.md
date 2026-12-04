@@ -1,5 +1,12 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.12 (M4A1 and MP5 to real size)
+
+- **The M4A1 and MP5 are rebuilt to the real guns' dimensions** (M4A1 838 mm, MP5 700 mm with the stock out).
+  The M4A1 gains an A2 flash hider, a collapsible M4 stock with a rubber pad, an angled A2 grip and a flared
+  magazine well; the MP5 a rounded pressed-steel receiver and a slim grip. Each finish (anodized aluminium,
+  polymer, parkerized steel, rubber) has its own sheen, with light edge wear.
+
 ## Beta 0.19.11 (guns that sound like guns)
 
 - **Gunshots are louder and punchier:** each shot is a punch, a mechanical click and an echo, and every gun has its
