@@ -73,12 +73,12 @@ const plain = (idle, big = 1, second = 'stab', toss = false) => {
       blur: [[0.1, 0], [0.17, 1, 'in'], [0.26, 0, 'out']],
     } },
     second: second === 'chop' ? { len: 0.68, hit: 0.26, sounds: [[0.2, 'swish', 0.82, 1]], tracks: {   // overhead: up beside the head, straight down, home
-      'hand.pos': [[0, [hx, hy, hz]], [0.2, [hx - 0.03, hy + 0.2, hz + 0.1], 'out'], [0.3, [hx - 0.08, hy + 0.01, hz - 0.2 * B], 'in'], [0.42, [hx - 0.08, hy - 0.07, hz - 0.14], 'out'], [0.68, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.2, [rp + 62, ry + 4, rr], 'out'], [0.3, [rp - 58, ry + 10, rr + 4], 'in'], [0.42, [rp - 74, ry + 12, rr + 6], 'out'], [0.68, [rp, ry, rr], 'io']],
+      'hand.pos': [[0, [hx, hy, hz]], [0.2, [hx - 0.03, hy + 0.2, hz + 0.1], 'out'], [0.3, [hx - 0.08, hy + 0.06, hz - 0.2 * B], 'in'], [0.42, [hx - 0.08, hy + 0.0, hz - 0.15], 'out'], [0.68, [hx, hy, hz], 'io']],
+      'hand.rot': [[0, [rp, ry, rr]], [0.2, [rp + 62, ry + 4, rr], 'out'], [0.3, [rp - 58, ry + 10, rr + 4], 'in'], [0.42, [rp - 62, ry + 12, rr + 6], 'out'], [0.68, [rp, ry, rr], 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.2, [1.2, 0, 0], 'out'], [0.31, [-2.2, 0.3, 0], 'in'], [0.68, [0, 0, 0], 'out']],
       blur: [[0.2, 0], [0.27, 1, 'in'], [0.36, 0, 'out']],
     } } : { len: 0.58, hit: 0.2, sounds: [[0.15, 'swish', 1.3, 0.8]], tracks: {                           // the stab: drawn back to the hip, driven straight out, home
-      'hand.pos': [[0, [hx, hy, hz]], [0.15, [hx + 0.03, hy + 0.0, hz + 0.08], 'out'], [0.24, [hx - 0.13, hy + 0.07, hz - 0.2], 'in'], [0.34, [hx - 0.13, hy + 0.06, hz - 0.17], 'out'], [0.58, [hx, hy, hz], 'io']],
+      'hand.pos': [[0, [hx, hy, hz]], [0.15, [hx - 0.01, hy + 0.03, hz + 0.05], 'out'], [0.24, [hx - 0.13, hy + 0.07, hz - 0.2], 'in'], [0.34, [hx - 0.13, hy + 0.06, hz - 0.17], 'out'], [0.58, [hx, hy, hz], 'io']],
       'hand.rot': [[0, [rp, ry, rr]], [0.15, [rp - 20, ry + 4, rr - 8], 'out'], [0.24, [rp - 46, ry + 24, rr + 12], 'in'], [0.34, [rp - 44, ry + 24, rr + 12], 'out'], [0.58, [rp, ry, rr], 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.15, [0, 0, 0.3], 'out'], [0.25, [-0.9, 0.5, -0.4], 'in'], [0.58, [0, 0, 0], 'out']],
     } },
