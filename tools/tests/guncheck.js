@@ -472,6 +472,8 @@ export async function armory() {
     // a locked page says "Buy for ..." only when the price can be paid ("Need ... more" otherwise, since Beta 0.19.1),
     // so the check holds enough Credits; the save is put back at the end
     S.save.data.econ.credits = Math.max(S.save.data.econ.credits || 0, 50000);
+    // and it starts from each nation's default guns (a save carrying the MP5 has no magnifying sights to list)
+    { const L = S.save.data.econ.guns && S.save.data.econ.guns.load; if (L) for (const n in L) if (L[n]) { delete L[n].main; delete L[n].side; } }
     menus.show('title');
     const hb = q('[data-go="hangar"]'), ab = q('[data-go="armory"]');
     ok('the title screen has Hangar and Armory side by side', !!hb && !!ab && Math.abs(hb.getBoundingClientRect().top - ab.getBoundingClientRect().top) < 2 && ab.getBoundingClientRect().left >= hb.getBoundingClientRect().right, hb && ab ? `${Math.round(hb.getBoundingClientRect().right)} | ${Math.round(ab.getBoundingClientRect().left)}` : 'missing');

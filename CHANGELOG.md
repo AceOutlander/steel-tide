@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.7 (a real Karambit)
+
+- **The Karambit is small and held the real way.** A new model about 16 cm long: a short curved black handle with
+  four finger grooves, a steel ring at the back and a short claw blade in dark satin steel. The index finger goes
+  through the ring and the blade hooks down out of the bottom of the fist, edge forward.
+- **New swings:** fast diagonal slashes that alternate right-to-left and left-to-right, and a heavy wind-up with a
+  downward hook. No finger sticks out, and the hand stays lit and sharp (no more dark, smeared fist).
+- **Hits follow the blade:** a Karambit strike reaches what its blade actually sweeps through.
+
 ## Beta 0.19.6 (hands that grip)
 
 - **The first-person hands hold what they carry.** With the Navy Knife, Machete, Hatchet and Butterfly Knife all four
