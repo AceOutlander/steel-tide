@@ -1,5 +1,10 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.5 (Armory buying checked)
+
+- Gun buying in the Armory checked end to end, signed out and signed in (guns and attachments; the server takes the
+  Credits, and buying something you own again costs nothing). One fix: "You need 7000 more" now reads "7,000".
+
 ## Beta 0.19.4 (bullets leave the gun)
 
 - **Gunfire starts at the gun.** A jet's cannon fires from its port in the wing root, with a flash there on every

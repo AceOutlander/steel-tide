@@ -118,7 +118,7 @@ export const store = {
     if (!r || r.ok) return '';
     if (r.error === 'offline') return 'The server cannot be reached. Check your connection and try again.';
     if (r.status === 401 || r.error === 'signed_out') return 'You have been signed out. Sign in again, then buy it.';
-    if (r.error === 'short') return r.message || 'Not enough Credits.';
+    if (r.error === 'short') return (r.message || 'Not enough Credits.').replace(/\d{4,}/g, (n) => Number(n).toLocaleString('en-US'));   // 7000 -> 7,000
     if (r.error === 'no_item') return 'The server does not sell this yet. Reload the game and try again.';
     if (r.status === 429 || r.status >= 500) return 'Server busy, try again in a moment.';
     return r.message || 'The server did not accept that. Reload the game and try again.';
