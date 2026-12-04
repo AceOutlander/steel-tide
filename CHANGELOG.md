@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.13 (sunset, rain and a better-lit gun)
+
+- **New in Settings: Time of day (Midday / Sunset) and Weather (Clear / Rain).** Sunset brings warm haze and god
+  rays through the masts and rotors; rain brings streaks, a grey sky and denser fog, and on High and Ultra a wet,
+  darker deck with puddles and ripples.
+- **The gun in your hands has its own key and rim light,** so it stays sharp and lit with the sun behind you.
+- On High and Ultra: ambient occlusion and a slight blur of the background when aiming down sights. Light film
+  grain and a vignette from Medium up.
+
 ## Beta 0.19.12 (M4A1 and MP5 to real size)
 
 - **The M4A1 and MP5 are rebuilt to the real guns' dimensions** (M4A1 838 mm, MP5 700 mm with the stock out).
