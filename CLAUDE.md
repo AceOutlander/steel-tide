@@ -67,6 +67,7 @@ transport, attackheli, marine; add `&dock=1` to start a submarine in the battlec
 3. `git push origin main`.
    Sound: test pages must be silent (`?devtest=1` mutes the game). To check a sound, measure it with
    `await __steelTide.dev.listen(() => __steelTide.audio.gun('heavy', { pos, own: true }), 6)` instead of playing it.
+   The marines' guns: `tools/tests/soundshots.js` (`measure`, `sheet` of waveforms and spectrograms, `mix` against the music).
 4. The push starts the `Deploy to GitHub Pages` workflow (`.github/workflows/pages.yml`), which publishes exactly
    that commit. Wait for it: `gh run list -R AceOutlander/steel-tide -L 1` until it says `completed success`.
    (Pages is set to deploy from GitHub Actions, not from a branch: the branch build skipped or mis-built pushes.)
@@ -500,6 +501,15 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   Armory preview's own pair, in `menus.js`); `meleeFigure` in `js/units/v2/human.js` plays the same tracks on a figure
   seen from outside. The Karambit hangs on the first-person right index finger's own bone (`idxR`, `idx2R`: two bones
   added to the first-person arms only, `indexGeo` in human.js), so its spin is always about the ring on the finger.
+- **Gun sound (run 6C, our own synthesis, every number a placeholder in `js/core/soundcfg.js`):** `audio.small(gunId, { pos,
+  own, sup, inside, n })` from `weapons.fireGun` for every marine gun (`def.key === 'small'`): four layers per `GUN_SOUND[id]`
+  (punch, crack, mech, tail), through the gun bus like the ships' guns (round the compressor, the Effects slider scales it).
+  The tail is the shooter's place: `GUN_SOUND_RULES.deck` (slaps and a long wash) or `.inside` (close reflections, a short
+  boxy ring) by `soldier.inside`. Beyond `farFrom` m: a distant crack (`far`) and a dull boom, late by the speed of sound.
+  Suppressed: `sup` (quieter, duller, never silent). The player's spent case every `casing.every` rounds. The cues are
+  `CUES` (made into `SOUNDS` entries): `magOut` / `magIn` / `charge` at `GUN_SOUND_RULES.reload` shares of a reload
+  (soldier update), `equip` on a gun change, `dryFire` on an empty trigger, and the player's `hitTick` (a hit with a
+  marine's weapon) and `kill` (`unit.damage`).
 - **Sounds:** `swish`, `meleeBody`, `meleeHard`, `knifeDraw`, `ringSpin`, `knifeCatch`, `baliTick`, `baliClack` in
   `js/audio/audio.js`, all made in code. No gore: a struck marine falls like any other.
 - **To look and to check:** `tools/tests/meleeshots.js` (`strip`, `held`, `sheet`, `outside`: pictures through the test

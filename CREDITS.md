@@ -18,6 +18,11 @@ them, unchanged; the game pitches, filters and fades them as it plays them.
 CC0 asks for no credit; these are listed so anyone can see where each file came from. Only CC0 recordings may be
 added here.
 
+The marines' guns (every gun its own layered shot: blast, crack, action, and the echo of an open deck or of a room
+inside the ship; the distant crack; the suppressed shot), the spent cases, the reload, drawing a gun, the empty click,
+the hit tick and the kill sound are all our own Web Audio synthesis (`js/audio/audio.js`, numbers in
+`js/core/soundcfg.js`). No recording is used for them.
+
 ## People
 
 Every person in the game (marines, sailors, officers, pilots, flight-deck crew) is built on the **MakeHuman** human:

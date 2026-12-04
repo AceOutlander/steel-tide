@@ -9,6 +9,8 @@
 // comp glues the mix. The big guns go round it, so a gun beside you really is far louder than one on the horizon; the
 // limiter catches the peaks of many guns at once, and clip is a soft ceiling: the output can never clip.
 
+import { GUN_SOUND, GUN_SOUND_DEFAULT, GUN_SOUND_RULES, CUES } from '../core/soundcfg.js';
+
 let ctx = null;
 let master = null, comp = null, limiter = null, clip = null, sfxBus = null, sfxLP = null, musicBus = null, musicGate = null, musicDuck = null;
 let duckBus = null, gunBus = null;   // the player's own heavy guns briefly turn duckBus and the music down
@@ -378,6 +380,9 @@ const SOUNDS = {
   }],
 };
 
+// the marines' cues (CUES in js/core/soundcfg.js): reload steps, drawing a gun, the empty click, the hit tick and the kill
+for (const k in CUES) { const q = CUES[k]; if (q && q.layers) SOUNDS[k] = [q.ref, q.d, (o, t, p) => { for (const l of q.layers) (l.k === 'tn' ? tn : nz)(o, t + (l.at || 0), { ...l, k: '', f0: l.f0 * p, f1: l.f1 ? l.f1 * p : 0 }); }]; }
+
 function play(name, opts) {
   if (!ctx) return;
   try {
@@ -546,6 +551,74 @@ function gun(cls, opts) {
     else build(delay);
   } catch (e) { /* never throw */ }
 }
+
+// ---------- the marines' guns (run 6C: GUN_SOUND in js/core/soundcfg.js) ----------
+// One round of a small arm, in four layers: punch (the blast), crack (the muzzle crack; it fades with distance), mech (the
+// gun's own action, and for the player the spent case landing) and tail (the place: slaps and a long wash on an open deck,
+// close hard reflections and a short boxy ring inside the ship). Far off, only a distant crack over a dull boom arrives,
+// late by the speed of sound. A suppressor makes it quieter and duller, never silent. All through the gun bus (round the
+// compressor, as the ships' guns), so a shot beside you is loud and sharp; the Effects slider scales it.
+// o = { pos, own, sup, inside, n (the shooter's round count: every nth leaves a case you hear), vol, at, layer (checks:
+// build only 'punch' | 'crack' | 'mech' | 'tail') }
+let smallN = 0;
+function small(id, opts) {
+  if (!ctx || scene !== 'battle') return;
+  try {
+    const o = opts || {}, R = GUN_SOUND_RULES, G = GUN_SOUND[id] || GUN_SOUND_DEFAULT, own = !!o.own, sup = !!o.sup, only = o.layer || '';
+    const s = o.pos ? spatial(o.pos, 1) : { dist: 0, pan: 0 }, d = own ? Math.min(s.dist, 2) : s.dist;
+    if (d > 4000) return;
+    const ref = sup ? R.supRef : R.ref, g = (o.vol === undefined ? 1 : o.vol) * (own ? 1 : ref / (ref + d)) * R.trim * (sup ? R.sup.gain : 1);
+    if (g < 0.002) return;
+    const far = d > R.farFrom, near = Math.exp(-d / R.crackFade), delay = (d > 12 ? d / SOUND_SPEED : 0) + (o.at || 0), c = ctx, inside = !!o.inside;
+    const build = (wait) => {
+      if (!own && smallN >= R.cap) return;
+      const t = ctx.currentTime + 0.004 + wait, p = (G.pitch || 1) * (1 + (Math.random() * 2 - 1) * R.vary), on = (n) => !only || only === n;
+      const out = ctx.createGain(); out.gain.value = g; let node = out;
+      const cut = sup ? R.sup.cut : clamp(18000 / (1 + Math.pow(d / R.cut, 1.2)), 400, 18000);
+      if (cut < 16000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.5; node.connect(f); node = f; }
+      const pan = own ? s.pan * 0.3 : s.pan;
+      if (pan && ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; node.connect(pn); node = pn; }
+      node.connect(gunBus);
+      const grit = ctx.createWaveShaper(), gg = ctx.createGain(); grit.curve = GRIT; gg.gain.value = 0.7; grit.connect(gg); gg.connect(out);
+      const soft = far ? 0.01 + Math.min(0.05, d / 20000) : 0.0015;   // far away the attack is smeared
+      if (on('punch')) {
+        const [f0, f1, pg, pd, nf, ng] = G.punch, k = far ? 2 : 1;
+        tn(out, t, { f0: f0 * p, f1: f1 * p, g: pg, a: soft, d: pd * k });
+        nz(grit, t, { ft: 'lowpass', f0: nf * p, f1: nf * p * 0.3, g: ng, a: soft, d: pd * 1.4 * k });
+      }
+      if (on('crack')) {
+        const [cf, cq, cg, cd] = G.crack;
+        if (!far) { const k = near * (sup ? R.sup.crack : 1); if (k > 0.01) { nz(out, t, { ft: 'highpass', f0: cf * 1.6 * p, g: cg * 0.8 * k, a: 0.001, d: cd * 0.6 }); nz(out, t, { ft: 'bandpass', f0: cf * p, f1: cf * 0.4 * p, q: cq, g: cg * k, a: 0.001, d: cd }); } }
+        else { const [ff, fg] = G.far; nz(out, t, { ft: 'bandpass', f0: ff * p, f1: ff * 0.6 * p, q: 1.2, g: fg * (sup ? R.sup.crack : 1), a: 0.006, d: 0.09 }); }   // a distant crack
+      }
+      if (on('mech') && d < R.mechNear) {
+        for (const [md, mf, mq, mg, mdur] of G.mech) nz(out, t + md, { ft: 'bandpass', f0: mf * p, q: mq, g: mg * (own ? 1 : 0.6) / (sup ? R.sup.gain : 1) * (sup ? 0.6 : 1), a: 0.001, d: mdur });
+        const C = R.casing;
+        if (own && ((o.n || 0) % C.every === 0)) { const ct = t + C.at[0] + Math.random() * (C.at[1] - C.at[0]); for (const [tf, tg, td] of C.tink) tn(out, ct, { f0: tf * (0.95 + Math.random() * 0.1), g: tg / (sup ? R.sup.gain : 1), a: 0.003, d: td }); }
+      }
+      if (on('tail')) {
+        const tk = (G.tail || 1) * (sup ? R.sup.tail : 1);
+        if (inside) {
+          const I = R.inside;
+          for (const [dt, tg] of I.taps) nz(out, t + dt, { ft: 'bandpass', f0: 1700 * p, q: 0.7, g: tg * tk, a: 0.001, d: 0.045 });
+          const [rf, rq, rg, rd] = I.ring, [wd, wg, w0, w1] = I.wash;
+          nz(out, t, { ft: 'bandpass', f0: rf, q: rq, g: rg * tk, a: 0.002, d: rd });
+          nz(out, t + 0.01, { ft: 'lowpass', f0: w0, f1: w1, g: wg * tk, a: 0.01, d: wd });
+        } else {
+          const D = R.deck, [wd, wg, w0, w1] = D.wash;
+          for (const [dt, sg, sf] of D.slaps) nz(out, t + dt * (0.92 + Math.random() * 0.16), { ft: 'bandpass', f0: sf * p, q: 0.9, g: sg * tk, a: 0.004, d: 0.09 });
+          nz(out, t + 0.02, { k: 'brown', ft: 'lowpass', f0: w0, f1: w1, g: wg * tk * (far ? 1.6 : 1), a: 0.03, d: wd * (far ? 1.5 : 1) });
+        }
+      }
+      smallN++;
+      if (rendering) return;
+      setTimeout(() => { smallN--; try { out.disconnect(); gg.disconnect(); if (node !== out) node.disconnect(); } catch (e) { /* gone */ } }, (wait + 1.8) * 1000);
+    };
+    if (delay > 0.25 && !rendering) setTimeout(() => { try { if (ctx === c && scene === 'battle') build(0); } catch (e) { /* never throw */ } }, delay * 1000);
+    else build(delay);
+  } catch (e) { /* never throw */ }
+}
+
 
 // ---------- persistent loops ----------
 // type: [refDistance, baseGain, builder(loopCtx)]
@@ -915,7 +988,13 @@ export const audio = {
     } catch (e) { amb = null; }
   },
   play,
+  cue: play,
+  small,
   gun,
+  /** the Effects and Music sliders as set (0..1) */
+  volumes() { return [sfxVol, musicVol]; },
+  /** developer checks: one bar of the battle music into the current (offline) render */
+  musicBar() { if (!ctx) return; const m = musicMode; musicMode = 'battle'; try { musicGate.gain.value = 1; scheduleBar(ctx.currentTime + 0.05); } finally { musicMode = m; } },
   // Developer check (js/debug.js): renders what fn() plays through the whole output chain into a buffer, not the speakers.
   async offline(secs, fn, sr = 48000) {
     const OC = window.OfflineAudioContext;

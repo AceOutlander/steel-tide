@@ -145,7 +145,8 @@ export const weapons = {
         if (cd < reach) gfx.shake((big ? (lite ? 0.16 : 0.5) : 0.14) * (1 - cd / reach));
       } else {   // (a suppressor shows no flash)
         const fl = def.flash ?? 1; if (fl > 0 && flash) fx.muzzle(from || pos, _d, (def.key === 'small' ? 0.28 : 0.6) * fl);   // a rifle's flash is hand-sized, a cannon's bigger
-        if (sound !== 'flash') audio.play(def.sound, { pos: from || pos, vol: owner.isPlayer ? 1 : 0.8 });
+        if (sound === 'flash') { /* the flash alone */ } else if (def.key === 'small') audio.small(def.gun, { pos: from || pos, own: !!owner.isPlayer, sup: !!(def.st && def.st.suppressed), inside: !!owner.inside, n: owner.shots || 0, vol: owner.isPlayer ? 1 : 0.8 });   // a marine's gun: its own layered sound (js/core/soundcfg.js)
+        else audio.play(def.sound, { pos: from || pos, vol: owner.isPlayer ? 1 : 0.8 });
       }
     }
   },

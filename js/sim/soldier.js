@@ -5,6 +5,7 @@ import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
+import { GUN_SOUND_RULES } from '../core/soundcfg.js';
 import { GUN, ATT, gunStats, HANDLING, RECOIL_RULES, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
 import { MOVE, GAIT } from '../core/movecfg.js';
@@ -230,7 +231,7 @@ export class Soldier extends Unit {
     if (S && S.k > 0 && !forShield) { if (!S.cfg.fire) return false; if (S.cfg.pistolOnly && i === 0 && S.want) { S.want = false; S.back = 0; return false; } if (S.cfg.pistolOnly && i === 0) return false; }
     this.w.reloadT = 0; // a magazine change that was not finished starts again
     if (M) { M.held = false; M.quick = false; M.anim = ''; M.t = 0; M.hitAt = -1; }
-    this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.w); this._lamp = false;
+    this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.w); this._lamp = false; audio.play('equip', { pos: this.pos });
     return true;
   }
   toggleLight() { if (!this.w.st.light || this.meleeOn) return false; this.w.lightOn = !this.w.lightOn; return true; }
@@ -319,7 +320,7 @@ export class Soldier extends Unit {
     }
     if (this.ai) this.ai.update(dt);
     const w = this.w;
-    if (w.reloadT > 0) { w.reloadT -= dt; if (w.reloadT <= 0) w.mag = w.st.mag; }
+    if (w.reloadT > 0) { const k0 = 1 - w.reloadT / w.st.reload; w.reloadT -= dt; const k1 = 1 - w.reloadT / w.st.reload; for (const [k, cue] of GUN_SOUND_RULES.reload) if (k0 < k && k1 >= k) audio.play(cue, { pos: this.pos }); if (w.reloadT <= 0) w.mag = w.st.mag; }   // the reload's sounds: magazine out, in, the bolt or slide
     if (this.swapT > 0) this.swapT -= dt;
     if (!this.ctl.fire) this._held = false;
     if (!this.isPlayer) this.ads = this.ctl.fire ? 1 : 0;   // (the player's is set by js/sim/player.js from the aim button and the gun's aim time)
@@ -462,7 +463,7 @@ export class Soldier extends Unit {
     if (this.proneK > 0 && this.proneK < 1) return false;   // getting down or up: the gun is not on target
     const S = this.shield; if (S && S.k > 0 && (!S.cfg.fire || !S.up || (S.cfg.pistolOnly && this.slot !== 1))) return false;   // the Heavy: never; the Tactical: the pistol, once it is up
     if (!st.auto && this.isPlayer) { if (this._held) return false; this._held = true; }   // one round a press
-    if (w.mag <= 0) { if (!this._dry) { this._dry = true; audio.play('click', { pos: this.pos }); } this.reload(); return false; }
+    if (w.mag <= 0) { if (!this._dry) { this._dry = true; audio.play('dryFire', { pos: this.pos }); } this.reload(); return false; }
     this._dry = false;
     this.eye(_a); this.aimDir(_b); _a.addScaledVector(_b, 0.8);
     const burst = this.t - this.shotT <= RECOIL_RULES.rest ? this.burstN | 0 : 0;   // rounds already fired in this burst (RECOIL_RULES)
