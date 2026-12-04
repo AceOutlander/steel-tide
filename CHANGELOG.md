@@ -1,5 +1,13 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.14 (natural wrists)
+
+- **No more twisted wrists.** The hand now stays within a natural range of the forearm (about 70 degrees up and
+  down, 25 to the side), and the palm-up / palm-down turn happens along the forearm, so the glove cuff turns with
+  the hand and never pinches. This holds for every weapon and every swing, stab, inspect and reload.
+- **Knives held the right way:** Navy Knife, Machete, Hatchet and Butterfly Knife with the knuckles up and out and
+  the palm toward the other hand; the Karambit's rest pose, the pistol arms and the rifle's left hand re-posed too.
+
 ## Beta 0.19.13 (sunset, rain and a better-lit gun)
 
 - **New in Settings: Time of day (Midday / Sunset) and Weather (Clear / Rain).** Sunset brings warm haze and god
