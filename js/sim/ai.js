@@ -352,7 +352,10 @@ class HeliAI {
 // Whom a marine knows about (numbers: AWARE in js/core/arsenal.js): an enemy marine in plain sight (further if it shows a
 // laser or a lit flashlight), one whose shot was heard (inside the gun's noise radius, so a suppressor matters), or the
 // one who has just hit them.
-const knows = (u, e, d) => d < AWARE.sight * e.seenK || (world.t - e.noiseT < AWARE.heard && d < e.noiseR) || (u.lastHitBy === e && world.t - (u.lastHitT ?? -99) < 6);
+// He sees only what is ahead of him (AWARE.cone) or right beside him (AWARE.near): an enemy behind him is known by ear (footsteps,
+// a shot) or by the hit he takes, so a careful approach from behind works and a sprint is heard.
+const sees = (u, e, d) => d < AWARE.sight * e.seenK && (d < AWARE.near || (-Math.sin(u.look) * (e.pos.x - u.pos.x) - Math.cos(u.look) * (e.pos.z - u.pos.z)) > AWARE.cone * d);
+const knows = (u, e, d) => sees(u, e, d) || (world.t - e.noiseT < AWARE.heard && d < e.noiseR) || (u.lastHitBy === e && world.t - (u.lastHitT ?? -99) < 6);
 function marineTarget(u) {
   let b = null, bd = 420;
   for (const e of world.units) {
@@ -410,6 +413,11 @@ class MarineAI {
     } else if (this.goal && !u.on) {
       const dx = this.goal.x - u.pos.x, dz = this.goal.z - u.pos.z; if (Math.hypot(dx, dz) > 12) { u.look = Math.atan2(-dx, -dz); c.mz = 1; c.run = !u.swim; }
       u.lookPitch = 0;
+    } else {
+      // nobody known and nowhere to go: he looks about him, a new way every few seconds (he sees only ahead: AWARE.cone),
+      // so nobody stays unseen behind him for long
+      if (!(this.scanT > world.t)) { this.scanT = world.t + rand(1.5, 3); this.scan = wrapPi(u.look + rand(1.2, 2.4) * (Math.random() < 0.5 ? -1 : 1)); }
+      u.look = wrapPi(u.look + clamp(wrapPi(this.scan - u.look), -2.5 * dt, 2.5 * dt)); u.lookPitch = 0;
     }
     // walked into something (a bunker, a tree, a wall): sidestep round it for a moment, the other way if that side is shut too
     const bumped = u.bumpT !== undefined && u.t - u.bumpT < 0.12;

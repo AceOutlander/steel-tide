@@ -33,6 +33,19 @@ export const MOVE = {
   headBob: 0.022,     // first person: how far the eyes rise and fall with each step at full walking speed (m; x the Head bob setting) ...
   headBobRun: 0.04,   // ... and at a run
   deckRock: 0.5,      // the first-person and third-person view take this share of the deck's own roll and pitch (big waves rock the view)
+  // footsteps (js/sim/soldier.js footsteps, the sounds in js/audio/audio.js): per gait, how loud (vol) and how far enemy
+  // marines hear it (heard, metres; they see only ahead of them: AWARE.cone in arsenal.js). One step each half stride of the
+  // gait (GAIT below), or every `len` metres swimming or crawling.
+  steps: {
+    walk: { vol: 0.5, heard: 14 },
+    run: { vol: 0.95, heard: 30 },
+    crouchwalk: { vol: 0.22, heard: 5 },
+    crawl: { vol: 0.15, heard: 3, len: 0.55 },
+    swim: { vol: 0.5, heard: 10, len: 1.3 },
+  },
+  ownSteps: 0.7,      // the player's own steps, a little quieter in his ears
+  stepAudible: 45,    // metres from the camera beyond which other marines' steps are not played (they are still heard by marines)
+  sandUp: 2.5,        // on an island: sand up to this height above the sea, grass above it (m)
 };
 
 // ---- THE THIRD-PERSON STRIDE (js/units/v2/human.js) ---------------------------------------------------------------------------

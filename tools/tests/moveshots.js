@@ -146,3 +146,20 @@ export async function stances(name, list, side = [4, 0.8, 0], dir = DIR) {
   }
   return post(out, name, dir);
 }
+/**
+ * Who hears whom: an enemy marine 9 m ahead of the player, his back to him. Standing still and crouch-walking he is not
+ * noticed (he is behind the enemy and too quiet); walking and running his footsteps give him away.
+ * -> { still: false, crouch: false, walk: true, run: true } when it works
+ */
+export async function hearing() {
+  const s = S(), res = {};
+  const enemy = () => s.world.units.find((e) => e.kind === 'soldier' && e.alive && e.nation !== s.player.unit.nation && !e.aboard && e.ai);
+  for (const mode of ['still', 'crouch', 'walk', 'run']) {
+    const u = setup('first'); u.noiseT = -99; const e = enemy(); if (!e || !u.on) return { err: 'no enemy marine, or not on a deck' };
+    const ship = u.on, place = () => { e.gun = null; e.swim = false; e.placeOn(ship, _v().set(u.local.x, u.local.y, u.local.z - 9)); e.look = ship.yaw; e.ai.target = null; e.invuln = s.world.t + 99; };
+    if (mode !== 'still') hold('throttleUp', ...(mode === 'crouch' ? ['crouch'] : mode === 'run' ? ['run'] : []));
+    let heard = false; for (let i = 0; i < 40 && !heard; i++) { place(); e.ai.think = 0; s.app.advance(STEP); heard = e.ai.target === u; }
+    release(); res[mode] = heard;
+  }
+  return res;
+}

@@ -257,6 +257,15 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   off; less while aiming), the lean's tilt, and on a ship's open deck the view takes `MOVE.deckRock` of the deck's roll and
   pitch (both views). The weapon's own sway, bob and landing dip are fpview's, as before. The third-person camera follows
   `eye()` and never bobs.
+- **Footsteps:** `Soldier.footsteps`: one step each half stride of the gait (so they keep time with the figure's feet),
+  every `len` metres crawling or swimming. The sound by surface (`stepSteel` on a deck, `stepWood` on a deck whose model says
+  `woodDeck` (none yet), `stepSand` / `stepGrass` on an island below / above `MOVE.sandUp`, `stepWater` swimming;
+  synthesized in js/audio/audio.js), louder at a run (`MOVE.steps[gait].vol`). Every step sets `noiseT` / `noiseR`
+  (`MOVE.steps[gait].heard`: walk 14 m, run 30, crouch-walk 5, crawl 3) unless a louder noise is fresh, so enemy marines hear it.
+- **What computer-controlled marines notice** (`knows()` in js/sim/ai.js): they SEE only ahead of them (`AWARE.cone`, about
+  104 degrees either side) or within `AWARE.near` (4 m); behind them an enemy is known only by ear (a shot, footsteps) or
+  by a hit. With nobody known and nowhere to go they look about them (a new way every 1.5 to 3 s). Check:
+  `moveshots.js` `await hearing()` -> `{ still: false, crouch: false, walk: true, run: true }`.
 - **Jumping:** each jump adds `MOVE.jumpAdd` to `jumpPen` (up to `jumpMax`), which widens `spread()` and dies away on the
   ground: no accurate spam-jumping. The landing dips the first-person gun (fpview, as before) and the figure's hips.
 - **Third-person stride (the old bounce is gone):** `animateSoldier` (`js/units/v2/human.js`) gets the marine's real speed

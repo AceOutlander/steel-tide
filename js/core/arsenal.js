@@ -270,7 +270,9 @@ export const LIGHT = {
 };
 export const AWARE = {
   sight: 150,     // metres at which a computer-controlled marine spots an enemy marine by eye (was 400 for everyone)
-  heard: 5,       // seconds a heard shot keeps the shooter known
+  heard: 5,       // seconds a heard shot (or footstep: MOVE.steps in js/core/movecfg.js) keeps the one heard known
+  cone: -0.25,    // placeholder: a marine sees only what is ahead of him, within about 104 degrees either side (the cosine); behind him he must hear it ...
+  near: 4,        // placeholder: ... or have it this close (metres)
   radarFlash: 3,  // seconds an unsuppressed shooter flashes on enemy radar
   flashRange: 1400, // metres from which that flash is picked up (x the attachment's `reveal`)
 };

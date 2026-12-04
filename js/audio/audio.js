@@ -313,6 +313,33 @@ const SOUNDS = {
     tn(o, t, { w: 'triangle', f0: 2650 * p, g: 0.16, a: 0.001, d: 0.09 });
     tn(o, t, { w: 'square', f0: 1180 * p, g: 0.07, a: 0.001, d: 0.035 });
   }],
+  // ---- footsteps (js/sim/soldier.js footStep; MOVE.steps in js/core/movecfg.js says how loud and how far they carry) ----
+  // a boot on a steel deck: a dull knock with a short hollow ring
+  stepSteel: [4, 0.16, (o, t, p) => {
+    nz(o, t, { k: 'brown', ft: 'lowpass', f0: 700 * p, g: 0.55, a: 0.002, d: 0.06 });
+    tn(o, t, { w: 'triangle', f0: 310 * p, f1: 240 * p, g: 0.16, a: 0.002, d: 0.12 });
+    nz(o, t, { ft: 'bandpass', f0: 2300 * p, q: 1.5, g: 0.07, a: 0.001, d: 0.03 });
+  }],
+  // on planking: a warmer, woodier knock
+  stepWood: [4, 0.14, (o, t, p) => {
+    nz(o, t, { k: 'brown', ft: 'lowpass', f0: 900 * p, g: 0.5, a: 0.002, d: 0.05 });
+    tn(o, t, { w: 'sine', f0: 190 * p, f1: 150 * p, g: 0.22, a: 0.002, d: 0.08 });
+  }],
+  // on sand: a soft crunching hiss
+  stepSand: [3.5, 0.18, (o, t, p) => {
+    nz(o, t, { ft: 'bandpass', f0: 2600 * p, q: 0.7, g: 0.22, a: 0.01, d: 0.13 });
+    nz(o, t, { k: 'brown', ft: 'lowpass', f0: 400 * p, g: 0.3, a: 0.004, d: 0.05 });
+  }],
+  // on grass: a brushing rustle
+  stepGrass: [3.5, 0.2, (o, t, p) => {
+    nz(o, t, { ft: 'highpass', f0: 3200 * p, g: 0.12, a: 0.02, d: 0.15 });
+    nz(o, t, { k: 'brown', ft: 'lowpass', f0: 300 * p, g: 0.22, a: 0.004, d: 0.04 });
+  }],
+  // wading or swimming: a slosh
+  stepWater: [5, 0.32, (o, t, p) => {
+    nz(o, t, { ft: 'bandpass', f0: 900 * p, f1: 1700 * p, q: 0.9, g: 0.32, a: 0.02, d: 0.26 });
+    nz(o, t + 0.04, { ft: 'highpass', f0: 3600 * p, g: 0.08, a: 0.02, d: 0.18 });
+  }],
   hover: [1, 0.05, (o, t, p) => { tn(o, t, { f0: 1500 * p, f1: 1250 * p, g: 0.06, a: 0.002, d: 0.03 }); }],
   click: [1, 0.07, (o, t, p) => { tn(o, t, { f0: 920 * p, f1: 600 * p, g: 0.2, a: 0.002, d: 0.05 }); }],
   alarm: [200, 1.5, (o, t, p) => {

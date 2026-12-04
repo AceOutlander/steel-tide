@@ -7,7 +7,7 @@ import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
 import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
-import { MOVE } from '../core/movecfg.js';
+import { MOVE, GAIT } from '../core/movecfg.js';
 import { animOf, strikeArc } from './v2/meleeanim.js';
 import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
@@ -402,6 +402,7 @@ export class Soldier extends Unit {
       this.vel.set(wx, this.vy, wz);
     }
     if (!this.alive) return;
+    this.footsteps(dt, c);
     this.yaw = this.look; _q.setFromAxisAngle(YA, this.look); this.quat.copy(_q);
     this.state = this.swim ? 'swim' : this.proneK > 0.5 ? (this.moving > 0.1 ? 'crawl' : 'prone') : c.crouch ? 'crouch' : this.moving > 0.1 ? (c.run ? 'run' : 'walk') : c.fire || this.isPlayer ? 'aim' : 'idle';
     this.box.y1 = this.proneK > 0.5 ? MOVE.proneBox : c.crouch ? 1.25 : 1.85;
@@ -417,6 +418,21 @@ export class Soldier extends Unit {
       }
     } else if ((this.camDist || 0) < 500) animateSoldier(this.lod0, this.state, this.t, this.moving, this.lookPitch);
     if (c.fire && !this.swim) this.shoot();
+  }
+  // Footsteps (MOVE.steps in js/core/movecfg.js): one a half stride of the figure's own gait, so the sound keeps time with the
+  // feet. The sound is the surface's (a ship's deck: steel, or wood on a deck that says so; on an island sand near the water,
+  // grass above; water when swimming), louder at a run; and enemy marines within the gait's reach hear it (noiseT / noiseR,
+  // as a shot: js/sim/ai.js knows()), so a sprint gives him away and a crawl hardly does.
+  footsteps(dt, c) {
+    const k = this.swim ? 'swim' : this.proneK > 0.5 ? 'crawl' : c.crouch ? 'crouchwalk' : c.run && this.moving > 0.5 ? 'run' : 'walk', S = MOVE.steps[k], g = GAIT[k];
+    const len = g ? (g.front + g.back) / g.stance / 2 : S.len;
+    if ((!this.grounded && !this.swim) || this.ownV < 0.3) { this._stepD = len * 0.6; return; }   // (the first step after a stop comes soon)
+    this._stepD = (this._stepD || 0) + this.ownV * dt; if (this._stepD < len) return; this._stepD -= len;
+    if (!(world.t - this.noiseT < AWARE.heard && this.noiseR > S.heard)) { this.noiseT = world.t; this.noiseR = S.heard; }   // (a shot just fired still carries further)
+    if (!this.isPlayer && (this.camDist || 1e9) > MOVE.stepAudible) return;
+    let snd = 'stepWater';
+    if (!this.swim) { if (this.on) snd = this.on.model && this.on.model.woodDeck ? 'stepWood' : 'stepSteel'; else snd = this.pos.y - waveHeight(this.pos.x, this.pos.z) < MOVE.sandUp ? 'stepSand' : 'stepGrass'; }
+    audio.play(snd, { pos: this.pos, vol: S.vol * (this.isPlayer ? MOVE.ownSteps : 1), pitch: rand(0.9, 1.1) });
   }
   // a landing: how hard (m/s), for the knees of the figure and the dip of the first-person rifle
   landed(v) { if (v < 1.2) return; this.landV = v; this.landN++; this.land = clamp(v / 9, 0.15, 1); }
