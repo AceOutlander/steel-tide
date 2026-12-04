@@ -14,7 +14,7 @@
 // The flashlight is here too: ONE spot light in the world scene, the player's alone, made the first time it is switched on
 // and hidden whenever it is off.
 import * as THREE from 'three';
-import { LIGHT } from '../../core/arsenal.js';
+import { LIGHT, GUN, recoilOf, recoilSide } from '../../core/arsenal.js';
 import { buildSoldier, holdRifle, reloadPose, reachArm } from '../../units/v2/human.js';
 import { buildShield, shields, shieldDamage } from '../../units/v2/shields.js';
 import { buildGun, guns, reticleClock, scopeEye } from '../../units/v2/guns.js';
@@ -203,11 +203,15 @@ export const fpview = {
     // reload: exactly as long as the gun's reload time
     const rl = w.reloadT > 0 ? reloadPose(1 - w.reloadT / st.reload, _rl, ud.rl) : null; S.tilt = rl ? rl.tilt : d(S.tilt, 0, 14);
     const ads = S.ads = clamp(player.zoom, 0, 1) * (1 - S.sprint) * (1 - S.tilt), hip = 1 - ads, hipS = lerp(1, 0.22, ads);
-    // shots and landings since the last frame (a harder-kicking gun jumps more in the hands)
-    const sh = u.shots || 0, kick = clamp(st.recoil / 0.5, 0.6, 2.4) * (ud.pistol ? 1.3 : 1);
+    // shots and landings since the last frame. The gun kick in the hands is the gun's own (RECOIL in js/core/arsenal.js: back,
+    // rise, twist), apart from the view's: it punches back, the muzzle rises, and it turns and rolls toward the pattern's side.
+    // A fitted part that tames the recoil stat tames this by the same share.
+    const sh = u.shots || 0, rc = recoilOf(st.id), kick = st.recoil / ((GUN[st.id] && GUN[st.id].stats.recoil) || st.recoil);
     if (sh !== S.shots) {
       if (sh > S.shots) {
-        S.kz = Math.min(0.06, S.kz + 0.017 * kick * lerp(1, 0.6, ads)); S.kp = Math.min(0.1, S.kp + 0.02 * kick * lerp(1, 0.45, ads)); S.ky += (Math.random() - 0.5) * 0.014 * hipS; S.kr += (Math.random() - 0.5) * 0.035 * hipS;
+        const side = recoilSide(st.id, Math.max(0, (u.burstN | 0) - 1)), tw = rc.twist * kick * hipS;
+        S.kz = Math.min(0.08, S.kz + rc.back * kick * lerp(1, 0.6, ads)); S.kp = Math.min(0.14, S.kp + rc.rise * kick * lerp(1, 0.45, ads));
+        S.ky += (-side * 0.6 + (Math.random() - 0.5) * 0.8) * tw * 0.5; S.kr += (-side * 0.5 + (Math.random() - 0.5)) * tw;   // (to the right is a negative turn and roll)
         if (st.flash > 0) { S.flashT = 0.05; flash.rotation.z = Math.random() * 6.28; flash.scale.setScalar((0.7 + Math.random() * 0.6) * st.flash * (ud.pistol ? 0.7 : 1)); }
         if (!fast) eject();
         S.fireT = S.t;

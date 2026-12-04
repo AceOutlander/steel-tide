@@ -22,7 +22,15 @@ import { sightIcon, ironIcon } from './sighticons.js';
 export const gs = { page: 'main', gun: '', pick: null, hover: null, rpick: '', rsight: '', confirm: '', msg: '', busy: false };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const FMT = { dmg: (v) => v.toFixed(0), rof: (v) => v.toFixed(1) + '/s', rangeFar: (v) => Math.round(v) + ' m', hip: (v) => v.toFixed(1), ads: (v) => v.toFixed(1), recoil: (v) => v.toFixed(2) + '°', aim: (v) => v.toFixed(2) + ' s', move: (v) => Math.round(v * 100) + '%', noise: (v) => Math.round(v) + ' m' };
+// what a part does to the recoil, in plain amounts: "Vertical kick -20% · Side drift -10%" (a row on the part's card)
+const RECOIL_KEYS = [['recoil', 'Vertical kick'], ['drift', 'Side drift'], ['recover', 'Recovery'], ['crouch', 'crouched']];
+function recoilLine(a) {
+  const m = a.mul || {}, pc = (v) => (v > 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%';
+  const parts = RECOIL_KEYS.filter(([k]) => k !== 'crouch' && m[k] !== undefined && m[k] !== 1).map(([k, l]) => l + ' ' + pc(m[k]));
+  if (a.crouch && a.crouch.recoil) parts.push('Vertical kick ' + pc(a.crouch.recoil) + ' crouched');
+  return parts.length ? `<div class="stat gsrec"><span>Recoil</span><span>${parts.join(' · ')}</span></div>` : '';
+}
+const FMT = { dmg: (v) => v.toFixed(0), rof: (v) => v.toFixed(1) + '/s', rangeFar: (v) => Math.round(v) + ' m', hip: (v) => v.toFixed(1), ads: (v) => v.toFixed(1), recoil: (v) => v.toFixed(2) + '°', drift: (v) => v.toFixed(2) + '°', recover: (v) => Math.round(v * 100) + '%', aim: (v) => v.toFixed(2) + ' s', move: (v) => Math.round(v * 100) + '%', noise: (v) => Math.round(v) + ' m' };
 const LOCK = '<i class="lock"></i>';
 
 function sync(nation) {
@@ -124,7 +132,7 @@ export const gunsmith = {
       else {
         const own = loadout.ownsAtt(g.id, a.id), u = unlockFor(g.id, a.id), pr = u && u.challenge ? loadout.progress(u.challenge, g.id) : null, short = u ? Math.max(0, u.credits - econ.credits) : 0;
         const T = a.type ? SIGHT_TYPE[a.type] : null, wait = !!u && !!u.needs && !loadout.ownsType(g.id, u.needs), base = T ? sightBase(g.id, T.id) : '', low = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-        card = `<h3>${esc(a.name)}</h3>${T ? `<p class="gspm sgwhat">${esc(a.housing)}. Reticle: ${esc(low(a.shape))}.</p><p class="hnote" style="margin:.1em 0 .3em">A ${esc(T.name)} sight: every ${esc(T.name)} variant has the same stats. Only the housing and the reticle differ.</p>` : a.shape ? `<p class="gspm sgwhat">Reticle: ${esc(low(a.shape))}.</p>` : ''}<p class="gspm good">${esc(a.good)}</p>${a.cost ? `<p class="gspm cost">${esc(a.cost)}</p>` : ''}`;
+        card = `<h3>${esc(a.name)}</h3>${T ? `<p class="gspm sgwhat">${esc(a.housing)}. Reticle: ${esc(low(a.shape))}.</p><p class="hnote" style="margin:.1em 0 .3em">A ${esc(T.name)} sight: every ${esc(T.name)} variant has the same stats. Only the housing and the reticle differ.</p>` : a.shape ? `<p class="gspm sgwhat">Reticle: ${esc(low(a.shape))}.</p>` : ''}<p class="gspm good">${esc(a.good)}</p>${a.cost ? `<p class="gspm cost">${esc(a.cost)}</p>` : ''}${recoilLine(a)}`;
         if (wait) { const tu = typeUnlock(g.id, T.id), tp = loadout.progress(tu.challenge, g.id); card += `<div class="stat"><span>First</span><span>${esc(ATT[base].name)}: ${fmtCredits(tu.credits)} or ${tp.have}/${tp.n}</span></div>`; }
         if (!own) card += `<div class="stat"><span>Buy</span><span>${fmtCredits(u.credits)}</span></div><div class="stat"><span>Or earn</span><span>${esc(u.challenge.text)}</span></div><div class="gsprog"><u style="width:${((pr.have / pr.n) * 100).toFixed(0)}%"></u></div><p class="hnote" style="margin:0">Challenge: ${pr.have} / ${pr.n}. Either one unlocks it.${u.cosmetic ? (wait ? ` The ${esc(T.name)} sight has to be unlocked on this gun first.` : ' It is a look only.') : T ? ` It unlocks the ${esc(T.name)} sight on this gun.` : ''}</p>`;
         act = on ? (g.noEmpty && g.noEmpty.includes(p.slot) ? '' : '<button class="btn" data-gsact="unfit">Take it off</button>')

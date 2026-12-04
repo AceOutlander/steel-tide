@@ -204,9 +204,9 @@ export async function run() {
     u.guns[0].mag = 1; fire(0.6); adv(0.1); ok('an empty magazine starts a reload', u.guns[0].mag === 0 && u.reloadT > 0, r2(u.reloadT)); adv(st0.reload + 0.2);
     // aiming: the sight comes up in the gun's aim time, the scatter closes, the view closes in by the sight's power
     const fov0 = S.gfx.camera.fov; input.mrmb = true; adv(st0.aim * 0.5); const half = player.zoom; adv(st0.aim + 0.3);
-    fire(0.25); const adsSp = u.spreadNow, fov1 = S.gfx.camera.fov; input.mrmb = false; adv(st0.aim + 0.3); fire(0.25); const hipSp = u.spreadNow;
+    fire(0.25); const adsSp = u.spreadNow, adsBl = u.bloomShot, fov1 = S.gfx.camera.fov; input.mrmb = false; adv(st0.aim + 0.3); fire(0.25); const hipSp = u.spreadNow;
     ok('aiming takes the gun\'s aim time', half > 0.3 && half < 0.75 && player.zoom < 0.05, r2(half) + ' half-way');
-    ok('aimed fire scatters less than hip fire, by the gun\'s numbers', Math.abs(adsSp * 1000 - st0.ads) < 0.05 && Math.abs(hipSp * 1000 - st0.hip) < 0.05, `${r2(adsSp * 1000)} / ${r2(hipSp * 1000)} mrad`);
+    ok('aimed fire scatters less than hip fire, by the gun\'s numbers (the aimed one times the burst\'s bloom)', Math.abs(adsSp * 1000 - st0.ads * adsBl) < 0.05 && adsBl <= A.RECOIL_RULES.bloomMax && Math.abs(hipSp * 1000 - st0.hip) < 0.05, `${r2(adsSp * 1000)} (bloom ${r2(adsBl)}) / ${r2(hipSp * 1000)} mrad`);
     ok('iron sights lean in a little', Math.abs(fov0 / fov1 - A.HANDLING.adsZoom) < 0.03, r2(fov0 / fov1) + 'x');
     for (const [sight, want] of [['holo_a', A.HANDLING.adsZoom], ['acog', 1.5 * A.HANDLING.opticZoom], ['scope3', 3 * A.HANDLING.opticZoom]]) {
       giv({ sight }); input.mrmb = true; adv(u.w.st.aim + 0.4); draw(); const z = fov0 / S.gfx.camera.fov, ret = fp.scene.getObjectByName('reticle');
@@ -252,6 +252,15 @@ export async function run() {
     const kick = (fit) => { giv(fit); player.pitch = 0.6; adv(1); const p0 = player.pitch, n0 = u.shots; input.mlmb = true; adv(0.5); const k = (player.pitch - p0) / Math.max(1, u.shots - n0); input.mlmb = false; adv(1.2); return k; };   // climb per round
     const k0 = kick({}), k1 = kick({ under: 'vgrip' }), k2 = kick({ muzzle: 'brake' });
     ok('grip and muzzle brake: less recoil in the hands', k1 < k0 * 0.9 && k2 < k0 * 0.9 && k0 > 0.002, `${r2(k0 * 57.3)} deg a round bare, ${r2(k1 * 57.3)} grip, ${r2(k2 * 57.3)} brake`);
+    // ---- recoil (RECOIL in js/core/arsenal.js): the gun's own pattern, the same every burst; a tight first round; it comes back down when let go ----
+    { const R = A.RECOIL_RULES, burst = () => { giv({}); player.pitch = 0.5; adv(1); const y0 = player.yaw, p0 = player.pitch, n0 = u.shots; input.mlmb = true; adv(1.5); input.mlmb = false; const n = u.shots - n0; adv(0.05);
+        const climb = player.pitch - p0, drift = -(player.yaw - y0); adv(1.5); return { n, climb, drift, back: climb - (player.pitch - p0) }; };
+      const b1 = burst(), b2 = burst(), side = Math.sign(A.recoilSide(mainId, 4));
+      ok('recoil: a burst climbs, drifts to the pattern\'s side, and does it again the same way', b1.n >= 10 && b1.climb > 0.02 && side * b1.drift > 0.005 && Math.abs(b1.drift - b2.drift) < Math.abs(b1.drift) * 0.5 && Math.abs(b1.climb - b2.climb) < b1.climb * 0.2, `${b1.n} rounds: climb ${r2(b1.climb * 57.3)} / ${r2(b2.climb * 57.3)} deg, drift ${r2(b1.drift * 57.3)} / ${r2(b2.drift * 57.3)} deg`);
+      const want = Math.min(R.recoverMax, u.w.st.recover) - R.during;
+      ok('recoil: let go, and the gun\'s recovery share comes back down', b1.back > b1.climb * want * 0.6, `${r2(b1.back * 57.3)} of ${r2(b1.climb * 57.3)} deg back`);
+      input.mrmb = true; adv(u.w.st.aim + 0.4); fire(1 / 60); const sp1 = u.spreadNow, f1 = u.bloomShot; adv(0.5); fire(0.9); const spN = u.spreadNow; input.mrmb = false; adv(0.4);
+      ok('recoil: the first aimed round is the tightest; the scatter opens over a burst', Math.abs(f1 - R.firstShot) < 1e-6 && spN > sp1 * 1.5, `${r2(sp1 * 1000)} -> ${r2(spN * 1000)} mrad`); }
     giv({ under: 'laser' }); fire(0.2); const lasSp = u.spreadNow; ok('laser: tighter hip fire in play', lasSp < hipSp * 0.75, `${r2(hipSp * 1000)} -> ${r2(lasSp * 1000)} mrad`);
     ok('laser: computer-controlled marines spot you from further', u.seenK > 1, u.seenK);
     // the flashlight: a key and a touch button, one real light, dazzle

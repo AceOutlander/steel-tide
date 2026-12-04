@@ -282,7 +282,7 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
 - **One config file:** `js/core/arsenal.js` (imports nothing). Every gun (`GUNS`: id, display `name`, nation, class,
   slot `main` / `side`, `stats`, attachment `slots`, `defaults`, `price` / `unlock`, `ready`), every attachment
   (`ATTACHMENTS`: slot, `mul` stat changes, what it switches on, `unlock`), the reticle colours (`RETICLES`), the
-  flashlight, what marines notice (`AWARE`), handling (`HANDLING`), the Gunsmith's bars and `TRADEMARKS`. No weapon
+  flashlight, what marines notice (`AWARE`), handling (`HANDLING`), recoil (`RECOIL_RULES`, `RECOIL` per gun), the Gunsmith's bars and `TRADEMARKS`. No weapon
   number, name or price lives anywhere else. `placeholder: true` marks what the owner has not set. A gun with
   `ready: false` is hidden everywhere; today the four defaults are ready (M4A1 and USP .45 for Extro, AUG A3 and
   Glock 17 for Aethia) and the first two BUYABLE guns, the submachine guns (MP5 for Extro, MPX for Aethia: 12,000
@@ -342,6 +342,18 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   `u.lightOn`. `setLoadout(loadout.carry(nation))` for the player (`js/world/battle.js`), `loadout.crew(nation)` for
   marines worked by the computer. A shot sets `noiseT` / `noiseR` (who hears it: `knows()` in `js/sim/ai.js`) and,
   unless suppressed, `flashT` / `flashR` (`world.detects` returns `'flash'`; the radar draws a ring).
+- **Recoil (run 6B of the Mega Build, our own design, every number a placeholder):** `RECOIL_RULES` and `RECOIL` in
+  `arsenal.js`. The VIEW climbs by the `recoil` stat a round and drifts sideways by `drift` (a stat: grips change it) times
+  the gun's own pattern `side` (a knot every `knot` rounds, repeating, the same every burst so it can be learned), plus a
+  small random share; the first rounds kick `first` of a full one, growing over `build` rounds (`js/sim/player.js` foot()).
+  `during` of the climb settles while firing; once no round has come for `rest` s, the gun's `recover` share (a stat:
+  stocks change it) is back, at `rate`/s; pulling down uses it up (no overshoot). The soldier keeps `burstN` (rounds in
+  this burst); the player's aimed scatter is `firstShot` of the `ads` stat on the first round, + `bloom` a round, up to
+  `bloomMax` (`spread()`, `bloomNow`; `bloomShot` = what the last round was fired with; the HUD's cross shows it). The
+  GUN in the hands (`js/sim/v2/fpview.js`) punches `back`, rises `rise` and twists `twist` toward the pattern's side,
+  scaled by the fitted recoil against the bare gun's; a short view shake (`shake`, the Head bob setting scales it) is in
+  `footView`. The Gunsmith shows Vertical kick, Side drift and Recovery bars, and a part's card lists its recoil changes in
+  percent. `tools/tests/recoilshots.js` draws sprays at 15 m, first-shot numbers and first-person kick strips.
 - **Models:** `js/units/v2/guns.js` `buildGun(id, fit, { lod, fp, ret })`: a file from `assets/weapons/` when
   `assets/weapons/index.json` lists it (the two rifles, the two pistols and all sixteen attachment files, made by the
   Blender scripts in `tools/weapons/`), else a code-built stand-in (any file that fails to load). A pistol takes its

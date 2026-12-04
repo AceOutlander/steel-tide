@@ -5,7 +5,7 @@ import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
-import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
+import { GUN, ATT, gunStats, HANDLING, RECOIL_RULES, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
 import { MOVE, GAIT } from '../core/movecfg.js';
 import { animOf, strikeArc } from './v2/meleeanim.js';
@@ -49,14 +49,14 @@ export class Soldier extends Unit {
     this.ctl = { mx: 0, mz: 0, run: false, crouch: false, prone: false, lean: 0, jump: false, fire: false }; this.look = 0; this.lookPitch = 0;
     this.on = null; this.local = new V3(); this.vy = 0; this.grounded = false; this.state = 'idle'; this.swim = false;
     this.aboard = null; this.gun = null; this.cd = 0; this.moving = 0;
-    // shots: rounds fired so far. shotT: own clock at the last shot. landN / landV: landings so far and the speed of the last one (m/s).
+    // shots: rounds fired so far. burstN: rounds in the current burst (RECOIL_RULES.rest apart at most). shotT: own clock at the last shot. landN / landV: landings so far and the speed of the last one (m/s).
     // sprintT > 0: sprinting or still bringing the rifle back up (no firing). airT: seconds off the ground. land: 0..1 knee dip.
     // mvx / mvz: his own velocity over what he stands on (m/s, world axes; movement eases toward the wanted one), ownV its size.
     // crouchK: 0 standing .. 1 crouched, eased (the eye goes down and up smoothly). jumpPen: the scatter a jump leaves, dying away.
     this.mvx = 0; this.mvz = 0; this.ownV = 0; this.crouchK = 0; this.jumpPen = 0;
     // proneK: 0 up .. 1 lying down, eased (ctl.prone asks for it). leanK: -1 leaning left .. 1 right, eased (ctl.lean asks for it).
     this.proneK = 0; this.leanK = 0;
-    this.shots = 0; this.shotT = -9; this.landN = 0; this.landV = 0; this.sprintT = 0; this.airT = 0; this.land = 0; this._ex = { fire: 9, reload: -1, vy: 0, land: 0, dead: 0, dist: 0, back: false, strafe: 0 };
+    this.shots = 0; this.burstN = 0; this.shotT = -9; this.landN = 0; this.landV = 0; this.sprintT = 0; this.airT = 0; this.land = 0; this._ex = { fire: 9, reload: -1, vy: 0, land: 0, dead: 0, dist: 0, back: false, strafe: 0 };
   }
   // ---- the guns ----
   // lo: { main: { id, fit }, side: { id, fit }, ret, shield } (js/core/loadout.js carry / crew). Fresh guns, full magazines.
@@ -444,11 +444,13 @@ export class Soldier extends Unit {
   }
   // how wide the next round scatters, in radians: hip or aimed (by how far the sight is up), wider on the move and in the
   // air, tighter crouched. Computer-controlled marines fire shouldered but hurried, and far wider while dazzled.
+  // The player's aimed share is tight on the first round of a burst and opens round by round (RECOIL_RULES: bloomNow).
   spread() {
     const st = this.w.st, c = this.ctl, a = this.ads, bip = c.crouch && st.crouch ? st.crouch.ads || 1 : 1;
     const S = this.shield, sh = S && S.k > 0 ? S.cfg : null;   // behind the Tactical: wider from the hip beside its edge
     if (!this.isPlayer) return (st.ads / 1000) * HANDLING.aiSpread * (this.dazzT > world.t ? LIGHT.dazzleSpread : 1) * (sh ? lerp(sh.hip, sh.aimSpread, S.aim) : 1);
-    let s = lerp(st.hip * (sh ? sh.hip : 1), st.ads * bip * (sh ? sh.aimSpread : 1), a) / 1000;
+    const R = RECOIL_RULES, n = this.t - this.shotT <= R.rest ? this.burstN | 0 : 0; this.bloomNow = Math.min(R.bloomMax, R.firstShot + R.bloom * n);
+    let s = lerp(st.hip * (sh ? sh.hip : 1), st.ads * bip * (sh ? sh.aimSpread : 1) * this.bloomNow, a) / 1000;
     s *= 1 + (1 - a) * HANDLING.moveSpread * this.moving * (c.run || !this.grounded ? 2 : 1); if (c.crouch) s *= HANDLING.crouchSpread;
     s *= 1 + this.jumpPen; if (this.proneK > 0.5) s *= MOVE.proneSpread;
     return s;
@@ -463,7 +465,8 @@ export class Soldier extends Unit {
     if (w.mag <= 0) { if (!this._dry) { this._dry = true; audio.play('click', { pos: this.pos }); } this.reload(); return false; }
     this._dry = false;
     this.eye(_a); this.aimDir(_b); _a.addScaledVector(_b, 0.8);
-    w.def.spread = this.spreadNow = this.spread();
+    const burst = this.t - this.shotT <= RECOIL_RULES.rest ? this.burstN | 0 : 0;   // rounds already fired in this burst (RECOIL_RULES)
+    w.def.spread = this.spreadNow = this.spread(); this.bloomShot = this.bloomNow;   // (bloomShot: the bloom this round was fired with)
     // The cool-down: the gun's interval, plus what was left over when it ran out within this very step (the trigger held
     // through). The simulation steps in whole 1/60 s, so without the carry every gun fired slower than its stated rate
     // (9 a second as 8.57, 12 as 10). After a pause nothing is carried: no faster first round, no faster tapping.
@@ -471,7 +474,7 @@ export class Soldier extends Unit {
     // The round flies the line from the eye (it goes where the crosshair is) but is drawn leaving the gun's muzzle, and
     // never touches this marine: it starts ahead of him and his own rounds pass him by (js/sim/weapons.js).
     const from = this.muzzleAt(_l), fpv = this.isPlayer && this.hideBody;
-    weapons.fireGun(this, w.def, _a, _b, null, true, from, !fpv); this.cd = iv + (this.cd > -(this.stepDt || 0) ? this.cd : 0); w.mag--; this.shots++; this.shotT = this.t; w.shotAds = this.ads > 0.5;
+    weapons.fireGun(this, w.def, _a, _b, null, true, from, !fpv); this.cd = iv + (this.cd > -(this.stepDt || 0) ? this.cd : 0); w.mag--; this.shots++; this.burstN = burst + 1; this.shotT = this.t; w.shotAds = this.ads > 0.5;
     // the report: computer-controlled marines within the gun's noise radius know where it came from, and (unless it is
     // suppressed) the shooter flashes on enemy radar
     this.noiseT = world.t; this.noiseR = st.noise;

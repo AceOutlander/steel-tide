@@ -8,7 +8,7 @@ import { input } from '../core/input.js';
 import { save } from '../core/save.js';
 import { world } from '../world/world.js';
 import { WEAPONS, REARM } from '../core/config.js';
-import { HANDLING } from '../core/arsenal.js';
+import { GUN, HANDLING, RECOIL_RULES, recoilOf, recoilSide } from '../core/arsenal.js';
 import { MOVE } from '../core/movecfg.js';
 import { V3, clamp, damp, wrapPi, approach } from '../core/util.js';
 import { flyToward, seekLock } from './jet.js';
@@ -224,6 +224,7 @@ export const player = {
       this._bobA = (this._bobA || 0) + (amp - (this._bobA || 0)) * (1 - Math.exp(-8 * dt));
       cam.position.y += (Math.abs(Math.cos(this._bob)) - 0.64) * this._bobA;   // two dips a stride, one a step
       if (u.leanK) cam.rotateZ(-u.leanK * MOVE.leanRoll);
+      if (this._shk > 1e-5) { const k = this._shk * (save.data.settings.headBob ?? 1), t = (this._shT = (this._shT || 0) + dt); cam.rotateX(k * Math.sin(t * 83)); cam.rotateZ(k * Math.sin(t * 61 + 1)); }   // the view shake of a round (RECOIL shake)
     }
     const sh = u.on; if (!sh || !sh.quat || u.inside || !MOVE.deckRock) return;
     _re.setFromQuaternion(sh.quat, 'YXZ'); _ry.setFromAxisAngle(_f.set(0, 1, 0), _re.y).invert(); _ry.premultiply(sh.quat);   // the deck's tilt in the world, without its heading
@@ -240,13 +241,27 @@ export const player = {
       if (input.tap('takeControls')) { const i = h.passengers.indexOf(u); if (i >= 0) h.passengers.splice(i, 1); h.pilot = u; h.ai = null; u.isPlayer = false; this.setUnit(h); world.say('You have the controls', 'info'); }
       return;
     }
-    // recoil: each round lifts the muzzle (and the view with it) and nudges it sideways; part of the climb settles back by itself
-    if (this._shotU !== u) { this._shotU = u; this._shots = u.shots; this._rk = 0; }
+    // recoil (RECOIL in js/core/arsenal.js): each round lifts the view and pushes it sideways along the gun's own pattern, with a
+    // small random part, and the kick builds over the first rounds of a burst. Some of the climb settles while firing; let go
+    // and the gun's recovery share has come back down. Pulling the view down against it uses up what would have come back.
+    // Each round also gives the view a short shake (footView).
+    const R = RECOIL_RULES, rc = recoilOf(u.w && u.w.st ? u.w.st.id : '');
+    if (this._shotU !== u) { this._shotU = u; this._shots = u.shots; this._rk = this._cl = this._shk = 0; this._pl = this.pitch; }
+    { const dm = this.pitch - this._pl; if (dm < 0) { const a = Math.min(this._cl, -dm); this._cl -= a; this._rk = Math.max(0, this._rk - (-dm - a)); } }
     if (u.shots !== this._shots) {
-      const st = u.w.st, k = st.recoil * 0.01745 * (1 - (1 - HANDLING.adsRecoil) * u.ads) * (u.ctl.crouch && st.crouch ? st.crouch.recoil || 1 : 1) * (u.shots - this._shots);
-      this._shots = u.shots; this.pitch = Math.min(1.45, this.pitch + k); this.yaw = wrapPi(this.yaw + (Math.random() - 0.5) * k * 0.7); this._rk += k * HANDLING.recover;
+      const st = u.w.st, n = Math.min(4, Math.max(0, u.shots - this._shots)), rv = Math.min(R.recoverMax, st.recover), base = (GUN[st.id] && GUN[st.id].stats.recoil) || st.recoil;
+      const m = 0.01745 * (1 - (1 - HANDLING.adsRecoil) * u.ads) * (u.ctl.crouch && st.crouch ? st.crouch.recoil || 1 : 1);
+      for (let j = n - 1; j >= 0; j--) {
+        const i = Math.max(0, (u.burstN | 0) - 1 - j), ramp = i >= R.build ? 1 : R.first + (1 - R.first) * i / R.build, up = st.recoil * m * ramp, rnd = R.random * up;
+        const v = up + (Math.random() - 0.5) * 2 * rnd, h = st.drift * m * ramp * recoilSide(st.id, i) + (Math.random() - 0.5) * 2 * rnd;
+        this.pitch = Math.min(1.45, this.pitch + v); this.yaw = wrapPi(this.yaw - h);   // (a smaller yaw turns right)
+        this._rk += v * R.during; this._cl += v * Math.max(0, rv - R.during); this._shk = Math.min(0.03, this._shk + rc.shake * st.recoil / base);
+      }
+      this._shots = u.shots;
     }
-    if (this._rk > 1e-5) { const r = this._rk * (1 - Math.exp(-7 * dt)); this.pitch -= r; this._rk -= r; }
+    if (this._cl > 0 && u.t - u.shotT > R.rest) { this._rk += this._cl; this._cl = 0; }   // the trigger let go: the rest of the recovery
+    if (this._rk > 1e-5) { const r = this._rk * (1 - Math.exp(-rc.rate * dt)); this.pitch -= r; this._rk -= r; }
+    this._shk *= Math.exp(-30 * dt); this._pl = this.pitch;
     u.look = this.yaw; u.lookPitch = this.pitch;
     if (u.gun) {
       const m = u.gun; m.cd -= 0; m.aimAt(this.aimPoint, dt, this.aimTarget && this.assist === 'full' ? _a.copy(this.aimTarget.vel).sub(m.unit.vel) : null);

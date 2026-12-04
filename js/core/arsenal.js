@@ -212,11 +212,11 @@ export const ATTACHMENTS = [
   { id: 'scope4', name: '4x Marksman Scope', slot: 'sight', zoom: 4, mul: {}, reticle: 'scope', good: 'Built in', cost: '', unlock: null },
   { id: 'scope612', name: '6x / 12x Scope', slot: 'sight', zoom: 6, zoom2: 12, mul: {}, reticle: 'scope', good: 'Built in', cost: '', unlock: null },
   // under the barrel
-  { id: 'vgrip', name: 'Vertical Grip', slot: 'under', mul: { recoil: 0.8, aim: 1.08 },
-    good: 'Much less recoil', cost: 'Slower to bring the sight up',
+  { id: 'vgrip', name: 'Vertical Grip', slot: 'under', mul: { recoil: 0.8, drift: 0.9, aim: 1.08 },   // (recoil and drift: PLACEHOLDER)
+    good: 'Much less recoil: 20% less climb, 10% less side drift', cost: 'Slower to bring the sight up',
     unlock: { credits: 1500, challenge: { kind: 'kills', n: 30, text: 'Get 30 kills with this gun' }, placeholder: P } },
-  { id: 'agrip', name: 'Angled Grip', slot: 'under', mul: { recoil: 0.9, aim: 0.92, hip: 1.08 },
-    good: 'Less recoil and a faster sight', cost: 'Worse from the hip',
+  { id: 'agrip', name: 'Angled Grip', slot: 'under', mul: { recoil: 0.9, drift: 0.8, aim: 0.92, hip: 1.08 },   // (recoil and drift: PLACEHOLDER)
+    good: 'Less recoil and a faster sight: 10% less climb, 20% less side drift', cost: 'Worse from the hip',
     unlock: { credits: 2000, challenge: { kind: 'life', n: 4, text: 'Get 4 kills in one life with this gun' }, placeholder: P } },
   { id: 'laser', name: 'Laser', slot: 'under', laser: true, mul: { hip: 0.68 }, seen: 1.25,
     good: 'A visible dot: much tighter hip fire', cost: 'The beam shows: computer-controlled marines spot you from further away',
@@ -224,24 +224,24 @@ export const ATTACHMENTS = [
   { id: 'light', name: 'Flashlight', slot: 'under', light: true, mul: { aim: 1.04 },
     good: 'Lights dark interiors: it also dazzles computer-controlled marines it shines on up close', cost: 'A little slower to aim; while it is on you are spotted from further away',
     unlock: { credits: 1000, challenge: { kind: 'kills', n: 10, text: 'Get 10 kills with this gun' }, placeholder: P } },
-  { id: 'bipod', name: 'Bipod', slot: 'under', mul: { recoil: 0.85, aim: 1.1 }, crouch: { recoil: 0.6, ads: 0.75 },
-    good: 'Less recoil, much less when crouched', cost: 'Slower to bring the sight up',
+  { id: 'bipod', name: 'Bipod', slot: 'under', mul: { recoil: 0.85, drift: 0.85, aim: 1.1 }, crouch: { recoil: 0.6, ads: 0.75 },   // (drift: PLACEHOLDER)
+    good: 'Less recoil (15% less climb and side drift), much less when crouched', cost: 'Slower to bring the sight up',
     unlock: { credits: 2000, challenge: { kind: 'ads', n: 25, text: 'Get 25 aimed kills with this gun' }, placeholder: P } },
   // on the muzzle
   { id: 'fhider', name: 'Flash Hider', slot: 'muzzle', flash: 0.25, reveal: 0.5, mul: { recoil: 1.05 },
-    good: 'Hides most of the muzzle flash: it shows on enemy radar from half as far', cost: 'A little more recoil',
+    good: 'Hides most of the muzzle flash: it shows on enemy radar from half as far', cost: 'A little more recoil: 5% more climb',
     unlock: { credits: 1000, challenge: { kind: 'kills', n: 20, text: 'Get 20 kills with this gun' }, placeholder: P } },
   { id: 'supp', name: 'Suppressor', slot: 'muzzle', suppress: true, flash: 0, reveal: 0, mul: { noise: 0.22, range: 0.8, vel: 0.92, aim: 1.05 },
     good: 'Quiet, and no flash on enemy radar when firing', cost: 'Less range, a slower round, a little slower to aim',
     unlock: { credits: 4000, challenge: { kind: 'life', n: 6, text: 'Get 6 kills in one life with this gun' }, placeholder: P } },
   { id: 'brake', name: 'Muzzle Brake', slot: 'muzzle', flash: 1.3, reveal: 1.3, mul: { recoil: 0.76, noise: 1.25 },
-    good: 'Much less recoil', cost: 'Louder, and a bigger flash on enemy radar',
+    good: 'Much less recoil: 24% less climb', cost: 'Louder, and a bigger flash on enemy radar',
     unlock: { credits: 2500, challenge: { kind: 'ads', n: 25, text: 'Get 25 aimed kills with this gun' }, placeholder: P } },
   // stock, magazine, cheek rest (for guns that come later)
-  { id: 'collapsed', name: 'Stock Collapsed', slot: 'stock', mul: { aim: 0.88, move: 1.03, recoil: 1.2 },
-    good: 'Faster to aim and to move', cost: 'More recoil', unlock: { credits: 1000, challenge: { kind: 'hip', n: 15, text: 'Get 15 hip-fire kills with this gun' }, placeholder: P } },
-  { id: 'wirestock', name: 'Wire Stock', slot: 'stock', mul: { recoil: 0.78, aim: 1.15 },
-    good: 'Less recoil', cost: 'Slower to aim', unlock: { credits: 1500, challenge: { kind: 'kills', n: 25, text: 'Get 25 kills with this gun' }, placeholder: P } },
+  { id: 'collapsed', name: 'Stock Collapsed', slot: 'stock', mul: { aim: 0.88, move: 1.03, recoil: 1.2, recover: 0.85 },   // (recover: PLACEHOLDER)
+    good: 'Faster to aim and to move', cost: 'More recoil: 20% more climb, and 15% less of it comes back down', unlock: { credits: 1000, challenge: { kind: 'hip', n: 15, text: 'Get 15 hip-fire kills with this gun' }, placeholder: P } },
+  { id: 'wirestock', name: 'Wire Stock', slot: 'stock', mul: { recoil: 0.78, recover: 1.15, aim: 1.15 },   // (recover: PLACEHOLDER)
+    good: 'Less recoil: 22% less climb, and 15% more of it comes back down', cost: 'Slower to aim', unlock: { credits: 1500, challenge: { kind: 'kills', n: 25, text: 'Get 25 kills with this gun' }, placeholder: P } },
   { id: 'extmag', name: 'Extended Magazine', slot: 'mag', mul: { mag: 1.5, reload: 1.2, move: 0.97 },
     good: 'Half as many rounds again', cost: 'A slower reload, a little heavier', unlock: { credits: 3000, challenge: { kind: 'kills', n: 60, text: 'Get 60 kills with this gun' }, placeholder: P } },
   { id: 'cheekrest', name: 'Cheek Rest', slot: 'cheek', mul: { ads: 0.85, aim: 1.08 },
@@ -289,10 +289,45 @@ export const HANDLING = {
   opticZoom: 1.2,      // a magnifying sight closes in by its power times this (1.5x -> 1.8, 3x -> 3.6)
   adsMove: 0.75,       // walking speed while aiming
   adsRecoil: 0.75,     // recoil felt while aiming
-  recover: 0.55,       // share of the muzzle climb that comes back down by itself
   aiSpread: 2,         // computer-controlled marines fire shouldered but hurried: x the gun's aimed scatter
   aiPistol: 22,        // metres: with the rifle empty and an enemy this close, they draw the sidearm instead of reloading
 };
+
+// ---- RECOIL: how each gun kicks in the player's hands (the owner's "Recoil" bullets). Our own design; every number a PLACEHOLDER.
+// The VIEW (camera kick): each round lifts it by the gun's `recoil` stat (degrees, above) and pushes it sideways by `drift`
+//   (degrees) times the gun's own PATTERN `side`: the sideways direction at rounds 1, 6, 11, 16 ... (one knot every
+//   RECOIL_RULES.knot rounds, blended in between, the list repeating), -1 = full left, 1 = full right. The pattern is the same
+//   every burst, so it can be learned and pulled against; RECOIL_RULES.random of a round's climb is random on top, up and
+//   sideways. Aiming feels HANDLING.adsRecoil of all of it.
+// The burst: the first round kicks RECOIL_RULES.first of a full round, growing to full over RECOIL_RULES.build rounds. A round
+//   fired more than RECOIL_RULES.rest seconds after the last one starts a new burst. While the trigger is held, RECOIL_RULES.during
+//   of the climb settles back as it goes; let go and the gun's `recover` share of the whole climb comes back down (at `rate`,
+//   a second; at most RECOIL_RULES.recoverMax). Pulling the view down against the climb uses up what would have come back, so it
+//   never overshoots.
+// Accuracy: the first aimed round of a burst scatters RECOIL_RULES.firstShot of the gun's aimed scatter (the `ads` stat); every
+//   round after adds RECOIL_RULES.bloom, up to RECOIL_RULES.bloomMax of it. Hip fire is the hip stat throughout.
+// The GUN in the hands (first person, js/sim/v2/fpview.js), separate from the view: `back` metres straight back into the
+//   shoulder, `rise` radians of muzzle up, `twist` radians rolled and turned toward the pattern's side. The VIEW SHAKE: `shake`
+//   radians of a short jolt, gone in about a tenth of a second (the Head bob setting scales it). A fitted part that changes the
+//   recoil stat scales the kick in the hands by the same share; `drift` and `recover` are stats too (attachments multiply them).
+export const RECOIL_RULES = { knot: 5, random: 0.12, first: 0.6, build: 5, rest: 0.25, during: 0.4, recoverMax: 0.95, firstShot: 0.45, bloom: 0.08, bloomMax: 1.6, placeholder: P };
+export const RECOIL = {
+  m4a1:     { drift: 0.22, side: [0.2, 0.7, 0.9, -0.5, -0.9, 0.4, 0.6], recover: 0.7, rate: 6, back: 0.017, rise: 0.02, twist: 0.025, shake: 0.0035, placeholder: P },
+  aug:      { drift: 0.2, side: [-0.2, -0.8, -0.4, 0.8, 0.9, -0.3, -0.6], recover: 0.72, rate: 6.5, back: 0.015, rise: 0.022, twist: 0.02, shake: 0.0035, placeholder: P },
+  usp45:    { drift: 0.45, side: [0.4, -0.5, 0.6, -0.4], recover: 0.85, rate: 9, back: 0.03, rise: 0.06, twist: 0.05, shake: 0.005, placeholder: P },
+  glock17:  { drift: 0.4, side: [-0.3, 0.6, -0.5, 0.4], recover: 0.85, rate: 10, back: 0.026, rise: 0.05, twist: 0.045, shake: 0.0045, placeholder: P },
+  mp5:      { drift: 0.2, side: [0.5, -0.6, 0.7, -0.7, 0.6, -0.5], recover: 0.75, rate: 7, back: 0.012, rise: 0.015, twist: 0.02, shake: 0.003, placeholder: P },
+  mpx:      { drift: 0.19, side: [-0.5, 0.7, -0.6, 0.8, -0.6, 0.5], recover: 0.75, rate: 7.5, back: 0.012, rise: 0.015, twist: 0.02, shake: 0.003, placeholder: P },
+  tec9:     { drift: 0.45, side: [0.6, -0.8, 0.9, -0.7], recover: 0.6, rate: 6, back: 0.022, rise: 0.045, twist: 0.05, shake: 0.005, placeholder: P },
+  mac11:    { drift: 0.5, side: [-0.7, 0.9, -0.8, 0.9], recover: 0.6, rate: 6, back: 0.022, rise: 0.05, twist: 0.055, shake: 0.0055, placeholder: P },
+  m249:     { drift: 0.28, side: [0.3, 0.6, -0.4, -0.7, 0.5, 0.7, -0.5, -0.3], recover: 0.65, rate: 4.5, back: 0.02, rise: 0.022, twist: 0.03, shake: 0.005, placeholder: P },
+  rpk:      { drift: 0.3, side: [-0.3, -0.7, 0.5, 0.8, -0.4, -0.6], recover: 0.65, rate: 4.5, back: 0.021, rise: 0.024, twist: 0.03, shake: 0.0052, placeholder: P },
+  hk417:    { drift: 0.32, side: [0.5, -0.4, 0.6, -0.5], recover: 0.8, rate: 7, back: 0.028, rise: 0.05, twist: 0.03, shake: 0.006, placeholder: P },
+  dragunov: { drift: 0.36, side: [-0.5, 0.5, -0.6, 0.6], recover: 0.8, rate: 6.5, back: 0.03, rise: 0.055, twist: 0.035, shake: 0.0065, placeholder: P },
+  amr50:    { drift: 0.7, side: [0.6, -0.6], recover: 0.9, rate: 5, back: 0.06, rise: 0.1, twist: 0.04, shake: 0.012, placeholder: P },
+};
+// a gun with no row of its own kicks like this
+export const RECOIL_DEFAULT = { drift: 0.22, side: [0.4, -0.4], recover: 0.7, rate: 6, back: 0.017, rise: 0.02, twist: 0.025, shake: 0.0035, placeholder: P };
 
 // ---- RETICLE COLOURS (the owner's table: exact prices, exact descriptions) ---------------------------------------------------------
 // The colour goes to the LIT (illuminated) parts of a reticle; a scope's etched lines are always black (js/units/v2/guns.js).
@@ -496,10 +531,10 @@ const _mb = {};
 // ---- which stats the Gunsmith draws as bars: [key, label, value that fills the bar, lower is better] -------------------------------
 export const BARS = [
   ['dmg', 'Damage', 60, false], ['rof', 'Fire rate', 15, false], ['rangeFar', 'Range', 600, false], ['hip', 'Hip fire', 36, true], ['ads', 'Aimed fire', 10, true],
-  ['recoil', 'Recoil control', 2, true], ['aim', 'Aim speed', 0.6, true], ['move', 'Mobility', 1.15, false], ['noise', 'Quietness', 600, true],
+  ['recoil', 'Vertical kick', 2, true], ['drift', 'Side drift', 0.6, true], ['recover', 'Recovery', 1, false], ['aim', 'Aim speed', 0.6, true], ['move', 'Mobility', 1.15, false], ['noise', 'Quietness', 600, true],
 ];
 // For the sidegrade rule and the checks: is a bigger number better for this stat?
-export const BETTER = { dmg: 1, rof: 1, mag: 1, reload: -1, rangeFar: 1, hip: -1, ads: -1, recoil: -1, aim: -1, move: 1, noise: -1 };
+export const BETTER = { dmg: 1, rof: 1, mag: 1, reload: -1, rangeFar: 1, hip: -1, ads: -1, recoil: -1, drift: -1, recover: 1, aim: -1, move: 1, noise: -1 };
 
 // =====================================================================================================================================
 // Lookups and the sums (no numbers below this line).
@@ -530,13 +565,13 @@ export function noneName(gunId, slot) { const g = GUN[gunId]; return (g && g.non
 
 /**
  * The gun as fitted: every stat after its attachments, plus what the attachments switch on.
- * -> { dmg, rof, mag, reload, rangeNear, rangeFar, rangeMin, hip, ads, recoil, aim, move, noise, vel (stats; hip and ads still
- *      in thousandths of a radian, recoil in degrees), zoom, suppressed, laser, light, flash, reveal, seen, sight, fit, crouch }
+ * -> { dmg, rof, mag, reload, rangeNear, rangeFar, rangeMin, hip, ads, recoil, drift, recover, aim, move, noise, vel (stats; hip
+ *      and ads still in thousandths of a radian, recoil and drift in degrees a round, recover a share), zoom, suppressed, laser, light, flash, reveal, seen, sight, fit, crouch }
  */
 export function gunStats(gunId, fit) {
   const g = GUN[gunId]; if (!g) return null;
   const s = g.stats, f = cleanFit(gunId, fit);
-  const o = { id: g.id, dmg: s.dmg, rof: s.rof, mag: s.mag, reload: s.reload, rangeNear: s.range[0], rangeFar: s.range[1], rangeMin: s.range[2], hip: s.hip, ads: s.ads, recoil: s.recoil, aim: s.aim, move: s.move, noise: s.noise, vel: s.vel,
+  const o = { id: g.id, dmg: s.dmg, rof: s.rof, mag: s.mag, reload: s.reload, rangeNear: s.range[0], rangeFar: s.range[1], rangeMin: s.range[2], hip: s.hip, ads: s.ads, recoil: s.recoil, drift: (RECOIL[g.id] || RECOIL_DEFAULT).drift, recover: (RECOIL[g.id] || RECOIL_DEFAULT).recover, aim: s.aim, move: s.move, noise: s.noise, vel: s.vel,
     zoom: 1, suppressed: false, laser: false, light: false, flash: 1, reveal: 1, seen: 1, sight: f.sight || '', fit: f, crouch: null, auto: !!g.auto };
   for (const slot in f) {
     const a = ATT[f[slot]]; if (!a) continue;
@@ -544,6 +579,7 @@ export function gunStats(gunId, fit) {
     if (a.zoom) o.zoom = a.zoom; if (a.suppress) o.suppressed = true; if (a.laser) o.laser = true; if (a.light) o.light = true;
     if (a.flash !== undefined) o.flash = a.flash; if (a.reveal !== undefined) o.reveal = a.reveal; if (a.seen) o.seen *= a.seen; if (a.crouch) o.crouch = a.crouch;
   }
+  o.recover = Math.min(o.recover, RECOIL_RULES.recoverMax);
   return o;
 }
 /** damage left at a distance (1 at close range, falling to the gun's far share) */
@@ -552,6 +588,13 @@ export function falloff(st, d) { return d <= st.rangeNear ? 1 : d >= st.rangeFar
 function scaled(u, gunId) {
   const g = GUN[gunId], c = u.challenge, k = g && g.slot === 'side' ? SIDEARM_CHALLENGE : 1, n = c ? Math.max(1, Math.ceil(c.n * k)) : 0;
   return { credits: u.credits, placeholder: !!u.placeholder, challenge: c ? { ...c, n, text: c.text.replace(String(c.n), String(n)) } : null };
+}
+/** how a gun kicks (its RECOIL row, or RECOIL_DEFAULT) */
+export function recoilOf(gunId) { return RECOIL[gunId] || RECOIL_DEFAULT; }
+/** the gun's pattern for round i of a burst (0 = the first): its sideways direction, -1 full left .. 1 full right */
+export function recoilSide(gunId, i) {
+  const s = recoilOf(gunId).side, L = s.length, k = Math.max(0, i) / RECOIL_RULES.knot, a = Math.floor(k), f = k - a;
+  return s[a % L] + (s[(a + 1) % L] - s[a % L]) * f;
 }
 /** the sight type of an attachment (null for anything that is not a Red Dot, Holo or Reflex variant) */
 export const SIGHT_TYPE = Object.fromEntries(SIGHT_TYPES.map((T) => [T.id, T]));

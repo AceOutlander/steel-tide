@@ -320,6 +320,13 @@ small copies. All twenty: 3.85 MB and 1.85 MB. A battle asks only for what is ca
 about 1 MB, its pistol 0.3 MB, a sight 0.1 to 0.21 MB. Each attachment has its own small texture set (not a shared atlas), so a part
 that is not fitted costs nothing.
 
+## Recoil (run 6B; numbers in `js/core/arsenal.js` RECOIL_RULES / RECOIL, all placeholders)
+
+Nothing in a gun FILE is needed for recoil: the kick in the hands moves the whole gun (`back`, `rise`, `twist` in
+`RECOIL`), from its grip, and the view's climb, drift pattern, recovery, first-shot accuracy and shake are numbers in the
+config (see CLAUDE.md, Marine weapons). A new gun gets a `RECOIL` row of its own (else `RECOIL_DEFAULT`); its pattern
+`side` is its own, never copied from another game's.
+
 ## How a gun is put together (guns.js `buildGun`)
 
 `buildGun(id, fit, { lod, fp, ret })` returns a Group in the frame above with `userData`: `butt`, `muzzle`, `eject`,
