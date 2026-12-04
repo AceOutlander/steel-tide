@@ -27,6 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(REPO, 'assets', 'people', 'fparms.glb')
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 RENDER = argv[argv.index('--render') + 1] if '--render' in argv else None
+PREFIX = argv[argv.index('--prefix') + 1] if '--prefix' in argv else ''   # with --render: only the hand and wrist close-ups, named after it
 def log(*a): print('[fparms]', *a); sys.stdout.flush()
 def B(p): return Vector((p[0], -p[2], p[1]))          # game -> Blender
 def G(v): return (v.x, v.z, -v.y)                       # Blender -> game
@@ -44,6 +45,7 @@ PADS = [((AX + 0.0128, k + 0.003, z), (0.0042, 0.0115, 0.0092)) for _, z, k, _, 
 STRAP = (0.8605, 0.8745)
 SV, GV = (0.88, 1.47), (0.65, 0.955)      # the lengths of arm the baked maps cover: the sleeve (lower half of the image), the glove (upper half)
 TEX = 512                                 # the baked maps are TEX wide and 2 * TEX high
+GLOVE_TRIS = 9000                         # the glove's triangle budget after the remesh (hands run 3: 7,600 before the joints were shaped)
 
 BONES = [('uarmR', None, (AX, SH_Y, 0)), ('larmR', 'uarmR', (AX, EL_Y, 0)), ('handR', 'larmR', (AX, WR_Y, 0)), ('elbowR', 'uarmR', (AX, EL_Y, 0)),
          ('tw1R', 'larmR', (AX, TW1_Y, 0)), ('tw2R', 'larmR', (AX, TW2_Y, 0)), ('palmR', 'handR', (AX, 0.845, 0.012))]
@@ -115,23 +117,45 @@ def build_glove():
               (0.82, 0.0175, 0.041, -0.003), (0.795, 0.0158, 0.0445, -0.0035), (0.772, 0.0148, 0.0445, -0.0035), (0.758, 0.0125, 0.042, -0.0035), (0.750, 0.008, 0.036, -0.0035)])
     loft(bm, [(STRAP[1], 0.0262, 0.0342, 0), (STRAP[1] - 0.002, 0.0272, 0.0352, 0), (STRAP[0] + 0.002, 0.0258, 0.0345, -0.001), (STRAP[0], 0.0248, 0.0335, -0.001)])   # the wrist strap
     add_sphere(bm, (AX + 0.0262, 0.8675, 0.004), 1.0, (0.0028, 0.0085, 0.012))                                                                                    # its tab, on the back of the wrist
+    # (hands run 3) each finger: three phalanges a little narrower at their joints than in their middles, so each joint reads
+    # as a crease; a pad on the palm side of each phalanx (the grooves between them are the creases a hand folds at); the
+    # knuckle heads on the back (the big one at the root, smaller at the two outer joints), which stand out as the fist closes
     for nm, z, k, L, r in FINGERS:
-        ys = [k, k - L[0], k - L[0] - L[1], k - sum(L) + r * 0.55]; rs = [r, r * 0.95, r * 0.88, r * 0.8]
-        add_sphere(bm, (AX, k + 0.004, z), r * 1.12)
-        for i in range(3): add_cone(bm, (AX, ys[i], z), (AX, ys[i + 1], z), rs[i], rs[i + 1]); add_sphere(bm, (AX, ys[i + 1], z), rs[i + 1] * 1.03)
-    rs = [TH_R * 1.25, TH_R * 1.05, TH_R * 0.95, TH_R * 0.8]
-    for i in range(3): add_cone(bm, THUMB[i], THUMB[i + 1], rs[i], rs[i + 1]); add_sphere(bm, THUMB[i + 1], rs[i + 1] * 1.03)
-    add_sphere(bm, (0.190, 0.822, -0.026), 1.0, (0.0135, 0.024, 0.017))            # the ball of the thumb
-    add_sphere(bm, (0.1915, 0.80, 0.022), 1.0, (0.010, 0.03, 0.014))               # the heel of the hand, little-finger side
+        ys = [k, k - L[0], k - L[0] - L[1], k - sum(L) + r * 0.55]; rs = [r * 0.98, r * 0.9, r * 0.84, r * 0.8]
+        add_sphere(bm, (AX, k + 0.004, z), r * 1.1)
+        for i in range(3):
+            add_cone(bm, (AX, ys[i], z), (AX, ys[i + 1], z), rs[i], rs[i + 1]); add_sphere(bm, (AX, ys[i + 1], z), rs[i + 1] * 0.97)
+            ln = ys[i] - ys[i + 1]; add_sphere(bm, (AX - r * 0.36, (ys[i] + ys[i + 1]) / 2, z), 1.0, (r * 0.66, ln * 0.40, r * 0.80))          # the pad
+        add_sphere(bm, (AX + r * 0.5, k + 0.0015, z), 1.0, (r * 0.62, r * 0.85, r * 0.9))                                                       # the root knuckle
+        add_sphere(bm, (AX + r * 0.4, ys[1], z), 1.0, (r * 0.55, r * 0.62, r * 0.78)); add_sphere(bm, (AX + r * 0.34, ys[2], z), 1.0, (r * 0.48, r * 0.52, r * 0.7))
+    rs = [TH_R * 1.25, TH_R * 1.0, TH_R * 0.92, TH_R * 0.8]
+    for i in range(3): add_cone(bm, THUMB[i], THUMB[i + 1], rs[i], rs[i + 1]); add_sphere(bm, THUMB[i + 1], rs[i + 1] * 0.97)
+    for i in (1, 2):   # the thumb's two outer pads, on the side that meets the fingers
+        a, b = Vector(THUMB[i]), Vector(THUMB[i + 1]); m_ = (a + b) / 2; add_sphere(bm, (m_.x - 0.0035, m_.y, m_.z + 0.003), 1.0, (TH_R * 0.62, (b - a).length * 0.38, TH_R * 0.62))
+    add_sphere(bm, (0.1915, 0.8165, -0.0135), 1.0, (0.010, 0.017, 0.012))          # the thumb's mound (the ball of the thumb, on the palm)
+    add_sphere(bm, (0.190, 0.822, -0.026), 1.0, (0.0135, 0.024, 0.017))            # the thumb's base, where it joins the hand
+    add_cone(bm, (0.186, 0.822, -0.040), (AX - 0.004, 0.786, -0.034), 0.0068, 0.0058)   # the web between the thumb's base and the index finger's root (short: it must not stretch as the thumb swings)
+    add_sphere(bm, (0.1905, 0.80, 0.022), 1.0, (0.0115, 0.032, 0.0145))            # the little finger's mound (the heel of the hand)
     for c, s in PADS: add_sphere(bm, c, 1.0, s)
     me = bpy.data.meshes.new('glove'); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('glove', me); bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
-    m = ob.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = 0.0012; m.adaptivity = 0; m.use_smooth_shade = True
+    m = ob.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = 0.0010; m.adaptivity = 0; m.use_smooth_shade = True
     bpy.ops.object.modifier_apply(modifier='r')
-    m = ob.modifiers.new('s', 'SMOOTH'); m.factor = 0.5; m.iterations = 4; bpy.ops.object.modifier_apply(modifier='s')
+    m = ob.modifiers.new('s', 'SMOOTH'); m.factor = 0.5; m.iterations = 2; bpy.ops.object.modifier_apply(modifier='s')
+    # the cupped palm: the middle of the palm pressed in between the two mounds (up to 3.5 mm), the mounds and the finger roots left
+    for v in ob.data.vertices:
+        g = G(v.co)
+        if g[0] < AX - 0.004 and 0.77 < g[1] < 0.85:
+            w = math.exp(-((g[1] - 0.806) / 0.02) ** 2 - ((g[2] - 0.003) / 0.017) ** 2); v.co.x += 0.0035 * w   # Blender x is the game's x
     n0 = len(ob.data.polygons)
-    m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1.0, 7600 / (n0 * 2.0)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+    m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1.0, GLOVE_TRIS / (n0 * 2.0)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
     log('glove: %d quads remeshed -> %d triangles' % (n0, len(ob.data.polygons)))
+    # how many vertices stand across each finger joint (a slab 4 mm long, the width of the finger): the loops a joint bends on
+    for nm, z, k, L, r in FINGERS:
+        cnt = []
+        for j in (k, k - L[0], k - L[0] - L[1]):
+            cnt.append(sum(1 for v in ob.data.vertices if abs(G(v.co)[1] - j) < 0.002 and abs(G(v.co)[2] - z) < r * 1.1 and abs(G(v.co)[0] - AX) < r * 1.6))
+        log('joint vertices %s (root, middle, end): %s' % (nm, cnt))
     return ob
 
 SLEEVE = [(1.46, 0.052, 0.058), (1.30, 0.050, 0.056), (1.20, 0.046, 0.051), (1.125, 0.044, 0.048), (1.06, 0.045, 0.049), (0.98, 0.040, 0.045), (0.93, 0.0345, 0.0415), (0.89, 0.0335, 0.0405)]
@@ -215,6 +239,7 @@ def bake_maps():
         for side in (-1, 1):
             Hg = Hg - 0.75 * np.exp(-((Z - (fz + side * r * 0.8)) / 0.0011) ** 2) * (Y < k - 0.004) * (back | palm)
         for j in (L[0], L[0] + L[1]): Hg = Hg - 0.5 * band(Y, k - j, 0.0013) * palm * (np.abs(Z - fz) < r * 0.8)
+        Hg = Hg - 0.6 * band(Y, k - sum(L) + 0.007, 0.0011) * (back | palm) * (np.abs(Z - fz) < r * 0.9)   # the seam round the glove's fingertip (no nail)
     Hg = Hg - 0.8 * band(Y, 0.772, 0.0013) * palm * (np.abs(Z) < 0.045) * (np.sin(A * 90) > -0.5)           # the seam across the palm at the fingers' roots
     pq = np.sqrt(((Z + 0.004) / 0.036) ** 2 + ((Y - 0.81) / 0.036) ** 2); Hg = Hg + palm * (0.5 * (pq < 0.97) - 0.8 * np.exp(-((pq - 1.0) / 0.05) ** 2)); Rg = np.where(palm & (pq < 0.97), 0.62, Rg)   # the palm patch
     strap = (Y > STRAP[0]) & (Y < STRAP[1]); Hg = Hg + 0.8 * strap - 0.6 * (band(Y, STRAP[0] + 0.002, 0.0009) + band(Y, STRAP[1] - 0.002, 0.0009)) * (np.sin(A * 80) > -0.4); Rg = np.where(strap, 0.5, Rg)
@@ -298,6 +323,13 @@ def render(rig, arm):
         for nm in ('idx', 'mid', 'rng', 'pnk'): d[nm + '1R'] = (0, 0, -a); d[nm + '2R'] = (0, 0, -b); d[nm + '3R'] = (0, 0, -c)
         d['th1R'] = th; d['th2R'] = (th[0] * 0.6, 0, th[2] * 0.8); d['th3R'] = (th[0] * 0.5, 0, th[2] * 0.6); return d
     relaxed = curl(18, 24, 16, (6, 0, -8))
+    if PREFIX:   # hands run 3: the hand close up (open, fist, the thumb side) and the wrist bent 60 degrees four ways and twisted 90
+        fist = {**curl(85, 100, 70, (20, 0, -45)), 'palmR': (0, 0, -8)}
+        pose(rig, curl(0, 0, 0, (-10, 0, 10))); shot(PREFIX + 'mesh-open-back', (0.40, 0.80, -0.03), (AX, 0.80, -0.005)); shot(PREFIX + 'mesh-open-palm', (0.0, 0.80, -0.03), (AX, 0.80, -0.005))
+        pose(rig, fist); shot(PREFIX + 'mesh-fist', (0.42, 0.83, -0.14), (AX, 0.80, -0.01)); shot(PREFIX + 'mesh-fist-thumbside', (0.24, 0.80, -0.30), (AX, 0.79, -0.02)); shot(PREFIX + 'mesh-fist-palm', (-0.02, 0.76, -0.22), (AX, 0.79, -0.01))
+        for nm, r in (('up', (0, 0, 60)), ('down', (0, 0, -60)), ('in', (60, 0, 0)), ('out', (-60, 0, 0)), ('twist', (0, 90, 0))):
+            pose(rig, {**relaxed, 'handR': r}); shot(PREFIX + 'wrist-' + nm, (0.48, 0.90, -0.26), (AX, 0.88, 0))
+        return
     pose(rig, relaxed); shot('7-blender-elbow-straight', (0.95, 1.12, -0.55), (AX, 1.06, 0))
     pose(rig, {**relaxed, 'larmR': (140, 0, 0)}); shot('7-blender-elbow-bent-140', (0.95, 1.22, -0.35), (AX, 1.17, -0.08))
     pose(rig, {**relaxed, 'handR': (0, 90, 0)}); shot('7-blender-wrist-twist-90', (0.75, 0.98, -0.5), (AX, 0.93, 0))

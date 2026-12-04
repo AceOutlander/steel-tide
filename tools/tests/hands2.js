@@ -219,3 +219,9 @@ export async function setPose(pn, p) { const P = await import('../../js/sim/v2/h
 export async function one(what, tag = 'before', dir = DIR) { const c = await LIST[what][1](); return post(c, `h2-${tag}-${what}`, dir); }
 export async function all(tag = 'before', only = Object.keys(LIST), dir = DIR) {
   await ready(); const out = []; for (const k of only) out.push(await one(k, tag, dir)); return out; }
+/** the first-person frame time (ms): N frames drawn with the rifle in hand at the hip, each finished on the GPU (a 1-pixel read) */
+export async function frameTime(n = 120, what = 'rifleR') {
+  await ready(); await H.hold(what); const st = S(), r = st.gfx.renderer, gl = r.getContext(), px = new Uint8Array(4); for (let i = 0; i < 20; i++) st.app.present(1 / 60, true, false);
+  const t0 = performance.now(); for (let i = 0; i < n; i++) { st.app.present(1 / 60, true, false); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  return Math.round((performance.now() - t0) / n * 100) / 100;
+}
