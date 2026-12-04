@@ -1,5 +1,15 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.10 (recoil you can learn)
+
+- **Every gun has its own recoil pattern:** mostly up, drifting left and right in its own way, with a little
+  randomness on top, so a burst can be learned and pulled down.
+- **The first shot is accurate;** recoil builds over a burst, and most of the climb comes back when you stop firing.
+- **The gun kicks in your hands** (back, up and twisting) apart from the view kick, with a small view shake that
+  follows the Head bob setting.
+- **The Gunsmith shows recoil in numbers:** Vertical kick, Side drift and Recovery bars, and each grip, stock and
+  muzzle part says exactly what it changes (for example "Vertical kick -20%").
+
 ## Beta 0.19.9 (marines move better)
 
 - **Third person no longer bounces:** the body stays level, the feet stay planted, and the camera is steady.
