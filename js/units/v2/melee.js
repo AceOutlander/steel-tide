@@ -175,7 +175,10 @@ export const MOUNT = {
   seat: { navyknife: [-0.022, -0.083, 0.002], machete: [-0.022, -0.083, 0.002], hatchet: [-0.022, -0.083, 0.002], butterfly: [-0.010, -0.083, 0.002] },
   // (hands run 2) in the first-person hands (seatMelee with fp) these handles sit in the palm itself, not 8 to 20 mm off it:
   // the Blender-built fist closes round them with the pads on the handle (tools/tests/hands2.js wrapFit). Hand-typed, fitted.
-  grip: { navyknife: [0, 0, 8], machete: [0, 0, 8], hatchet: [0, 0, 6], butterfly: [0, 0, 188], karambit: [0, 0, 60] },
+  grip: { navyknife: [0, 180, 8], machete: [0, 180, 8], hatchet: [0, 180, 6], butterfly: [0, 180, 188], karambit: [0, 0, 60] },
+  // (wrist run, 4 Dec 2026: the four held in the fist turned half round about the fingers' line, so the blade comes out of the
+  // thumb side: held in front, the knuckles up and out and the palm toward the other hand, the blade stands up out of the top
+  // of the fist with the wrist straight. Before, it came out of the little-finger side and every hold rolled the hand over.)
   finger: [-0.015, -0.017, -0.047], fingerR: 0.0105, ring: [0, 0, -90],
   finger2: [0, -0.004, 0], fingerR2: 0.0102,   // (Karambit run: the ring at the finger's root, 4 mm below the knuckle, so the handle lies in the palm)
                 // on the Blender-built hand (js/units/v2/fparms.js): the ring's middle ON the index finger's own axis, in that finger's first bone (knife.userData.seat)

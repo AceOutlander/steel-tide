@@ -6,7 +6,8 @@
 // on them. Its other bones are added under them here and driven here:
 //   elbow<R|L>          a helper at the elbow, turned by half the forearm's bend, so the joint keeps its volume when bent
 //                       (three.js has no dual-quaternion skinning: the helper does that job)
-//   tw1, tw2            forearm twist: a third and two thirds of the wrist's roll about the forearm
+//   tw1, tw2            forearm twist: the forearm's roll (WRIST.twist in handposes.js: half, and all of it at the cuff, so
+//                       the cuff turns with the hand; armIK in human.js leaves the forearm bone itself on its hinge: rig.tw)
 //   palm                the little-finger side of the palm (the cup)
 //   idx, mid, rng, pnk 1..3 and th1..3   the fingers and the thumb: named poses from js/sim/v2/handposes.js, eased between
 //
@@ -22,7 +23,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { kit } from './humankit.js';
 import { assetTier } from '../../gfx/perf.js';
-import { HAND_N, PARTS, FINGERS, handPose } from '../../sim/v2/handposes.js';
+import { HAND_N, PARTS, FINGERS, handPose, WRIST } from '../../sim/v2/handposes.js';
 
 const ROOT = new URL('../../../', import.meta.url).href, ARM_R = 5, ARM_L = 11, GLOVE = 0x2c2f31;
 let state = 0, FILE = null, TEX = null; const MATS = new Map(), ID = new THREE.Quaternion();
@@ -74,7 +75,7 @@ export const fparms = {
       fp.sides[s] = { B, cur: new Float32Array(HAND_N), tgt: Float32Array.from(handPose('relaxed')), first: true };
     }
     if (this.warm) { this.warm(M.sleeve); this.warm(M.glove); }
-    root.userData.fp = fp; return true;
+    root.userData.fp = fp; rig.tw = true; return true;   // (rig.tw: armIK in human.js leaves the roll to the twist bones below)
   },
   set(root, s, name) { const fp = root.userData.fp; if (fp) fp.sides[s].tgt.set(handPose(name)); },
   mix(root, s, name, t, part = 'all') {
@@ -91,7 +92,7 @@ export const fparms = {
       for (let i = 0; i < 3; i++) B['th' + (i + 1)].rotation.set(c[16 + i * 3], s * c[17 + i * 3], s * c[18 + i * 3]);
       B.palm.rotation.set(0, -s * c[25], 0);
       const q = B.hand.quaternion; let tw = 2 * Math.atan2(q.y, q.w); if (tw > Math.PI) tw -= 2 * Math.PI; else if (tw < -Math.PI) tw += 2 * Math.PI;
-      B.tw1.rotation.set(0, tw / 3, 0); B.tw2.rotation.set(0, tw * 2 / 3, 0);
+      B.tw1.rotation.set(0, tw * WRIST.twist[0], 0); B.tw2.rotation.set(0, tw * WRIST.twist[1], 0);
       B.elbow.quaternion.copy(ID).slerp(B.larm.quaternion, 0.5);
     }
   },

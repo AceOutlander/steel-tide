@@ -22,6 +22,7 @@ import { shieldRect } from '../../core/arsenal.js';
 import { GAIT } from '../../core/movecfg.js';
 import { buildMelee, melee, seatMelee, stowMelee } from './melee.js';
 import { sampleMelee } from '../../sim/v2/meleeanim.js';
+import { WRIST } from '../../sim/v2/handposes.js';
 import { kit, uniformDef, helmetColor, ROLES, SKIN, hairline, blobGeometry, UNIFORM_ALIAS, HELMET_ALIAS, HELMETS, UNIFORMS, ACCESSORIES } from './humankit.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -1105,24 +1106,75 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3
 const QID = new THREE.Quaternion(), QSLUNG = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.42)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-PI / 2, 0, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, PI)));
 const FOOT_PTS = [[0, -SOLE, 0.082], [0, -SOLE, -0.214], [0.045, -SOLE, -0.12], [-0.045, -SOLE, -0.12]];
 function fk(rig, from = 0, to = NB) { const b = rig.bones, M = rig.M; for (let i = from; i < to; i++) { const o = b[i]; o.updateMatrix(); const p = SK[i][1]; if (p < 0) M[i].copy(o.matrix); else M[i].multiplyMatrices(M[p], o.matrix); } }
+// The wrist (wrist run, 4 Dec 2026; the limits are WRIST in js/sim/v2/handposes.js): the hand's turn against the forearm is
+// split into a twist about the forearm (the roll) and a swing (bend and side). The elbow swings round the shoulder-wrist line
+// (the swivel) to where the wrist is least beyond its range, then the roll and the swing are held at the limits. The roll
+// is the forearm's: on a figure without twist bones the forearm bone takes WRIST.share3p of it; on the first-person arm model
+// (rig.tw, set by js/units/v2/fparms.js) the forearm bone stays on its hinge and the twist bones carry it, the cuff with the hand.
+// rig.wrist, when a test sets it to {}, gets each arm's asked-for angles: { 1: { bend, side, roll, swivel }, -1: ... } (degrees).
+const _p0 = new THREE.Vector3(), _qs = new THREE.Quaternion(), _qt = new THREE.Quaternion(), WA = { bend: 0, side: 0, roll: 0 };
+const RAD_DEG = 180 / PI, beyond = (v, lo, hi) => (v > hi ? v - hi : v < lo ? v - lo : 0);
+// the elbow (into _b), the hinge (_x) and the forearm's frame (into q) with the elbow swung `phi` from the pose's own pole (_p0)
+function elbowAt(phi, cosA, sinA, dist, q) {
+  _p.copy(_p0); if (phi) _p.applyAxisAngle(_d, phi);
+  _b.copy(_a).addScaledVector(_d, L1 * cosA).addScaledVector(_p, L1 * sinA); _w.copy(_a).addScaledVector(_d, dist);
+  _x.crossVectors(_p, _d).normalize(); _y.copy(_b).sub(_w).normalize(); _z.crossVectors(_x, _y); _m1.makeBasis(_x, _y, _z); q.setFromRotationMatrix(_m1);
+}
+// the hand's turn hq seen from forearm frame q, split (into WA): roll (+ palm up), bend (+ toward the palm), side (+ toward the thumb), degrees
+function wristOf(q, hq, s) {
+  _qd.copy(q).invert().multiply(hq); if (_qd.w < 0) _qd.set(-_qd.x, -_qd.y, -_qd.z, -_qd.w);
+  const tau = 2 * Math.atan2(_qd.y, _qd.w); _qt.set(0, -Math.sin(tau / 2), 0, Math.cos(tau / 2)); _qs.copy(_qt).multiply(_qd); if (_qs.w < 0) _qs.set(-_qs.x, -_qs.y, -_qs.z, -_qs.w);
+  const ang = 2 * Math.acos(Math.min(1, _qs.w)), sn = Math.sin(ang / 2), k = sn > 1e-6 ? ang / sn : 2;
+  WA.roll = -s * tau * RAD_DEG; WA.bend = -s * _qs.z * k * RAD_DEG; WA.side = _qs.x * k * RAD_DEG; return WA;
+}
+const wristCost = (A, phi) => { const r = beyond(A.roll, -WRIST.pron, WRIST.sup), b = beyond(A.bend, -WRIST.bend, WRIST.bend), sd = beyond(A.side, -WRIST.side, WRIST.side), f = phi * RAD_DEG; return r * r + b * b + 2 * sd * sd + 0.02 * f * f; };
+const SWIVEL = [1, -1, 2, -2, 3, -3, 4, -4];   // the elbow tried at these quarters of WRIST.swivel, then refined about the best
 // two-bone reach: turn the upper and lower arm so the wrist lands on `wrist` (model space) and the hand takes rotation `hq`
+// A hand turned back inside its range turns about the middle of its palm (WRIST.palm), not about the wrist: the wrist is moved
+// so the palm stays on the handle, and the arm reaches again (the second pass).
+const _kw = new THREE.Vector3(), _kq = new THREE.Quaternion(), _kh = new THREE.Quaternion(), _kp = new THREE.Vector3();
 function armIK(rig, s, wrist, hq, w, poleX) {
   if (w <= 0.001) return;
-  const ab = armBase(s), b = rig.bones, M = rig.M, U = b[ab], Lw = b[ab + 1], H = b[ab + 2];
+  _kw.copy(wrist); _kq.copy(hq);
+  if (armPass(rig, s, _kw, _kq, poleX, true)) { _kp.set(s * WRIST.palm[0], WRIST.palm[1], WRIST.palm[2]); _kw.add(_v3a.copy(_kp).applyQuaternion(_kq)).sub(_kp.applyQuaternion(_kh)); _kq.copy(_kh); armPass(rig, s, _kw, _kq, poleX, false); }
+  armSet(rig, s, w);
+}
+const _v3a = new THREE.Vector3();
+// one pass: the elbow and the clamped wrist for this target; -> true when the hand had to be turned back (its turn then in _kh)
+function armPass(rig, s, wrist, hq, poleX, first) {
+  const ab = armBase(s), M = rig.M;
   _qc.setFromRotationMatrix(M[CHEST]); // parent of the upper arm
   _a.setFromMatrixPosition(M[ab]); _d.copy(wrist).sub(_a); let dist = _d.length(); dist = clamp(dist, 0.1, L1 + L2 - 0.004); _d.normalize();
   const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
-  _p.set(poleX * s, -0.82, 0.3).applyQuaternion(_qc); _p.addScaledVector(_d, -_p.dot(_d)); if (_p.lengthSq() < 1e-6) _p.set(s, 0, 0); _p.normalize();
-  _b.copy(_a).addScaledVector(_d, L1 * cosA).addScaledVector(_p, L1 * sinA); // elbow
-  _w.copy(_a).addScaledVector(_d, dist); // wrist actually reached
-  _x.crossVectors(_p, _d).normalize(); // elbow hinge
-  _y.copy(_a).sub(_b).normalize(); _z.crossVectors(_x, _y); _m1.makeBasis(_x, _y, _z); _qa.setFromRotationMatrix(_m1); // upper arm, model space
-  _y.copy(_b).sub(_w).normalize(); _z.crossVectors(_x, _y); _m1.makeBasis(_x, _y, _z); _qb.setFromRotationMatrix(_m1); // forearm, model space
-  // let the forearm take most of the hand's twist, as a real one does
-  _qd.copy(_qb).invert().multiply(hq); _qe.set(0, _qd.y, 0, _qd.w); if (_qe.lengthSq() > 1e-8) { _qe.normalize(); _qe.slerp(QID, 0.3); _qb.multiply(_qe); }
+  _p0.set(poleX * s, -0.82, 0.3).applyQuaternion(_qc); _p0.addScaledVector(_d, -_p0.dot(_d)); if (_p0.lengthSq() < 1e-6) _p0.set(s, 0, 0); _p0.normalize();
+  // the elbow's swivel: it stays where the pose puts it unless the wrist is beyond its range there
+  // (and it keeps near where it was the frame before, rig.swv: no jump from one side to the other while a pose blends; with
+  // nothing to mend it eases home a few degrees a frame)
+  const sv = rig.swv || (rig.swv = { 1: 0, '-1': 0 }), prev = sv[s], cost = (f) => { const d = (f - prev) * RAD_DEG; return wristCost(wristOf(_qb, hq, s), f) + WRIST.stick * d * d; };
+  elbowAt(0, cosA, sinA, dist, _qb); let phi = 0;
+  if (wristCost(wristOf(_qb, hq, s), 0) > 0.5 || prev) {
+    const st = WRIST.swivel / 4 / RAD_DEG, lim = WRIST.swivel / RAD_DEG; let best = cost(0), at = 0;
+    for (const f of [prev, ...SWIVEL.map((k) => k * st)]) { if (!f) continue; elbowAt(f, cosA, sinA, dist, _qb); const c = cost(f); if (c < best) { best = c; at = f; } }
+    phi = at; for (const k of [-0.5, 0.5, -0.25, 0.25, -0.1, 0.1]) { const f = clamp(at + k * st, -lim, lim); elbowAt(f, cosA, sinA, dist, _qb); const c = cost(f); if (c < best) { best = c; phi = f; } }
+    elbowAt(phi, cosA, sinA, dist, _qb); wristOf(_qb, hq, s);
+  }
+  sv[s] = Math.abs(phi) < 0.01 ? 0 : phi;
+  _y.copy(_a).sub(_b).normalize(); _z.crossVectors(_x, _y); _m1.makeBasis(_x, _y, _z); _qa.setFromRotationMatrix(_m1); // upper arm, model space (the forearm: _qb)
+  // held inside the range: the roll (the forearm's), and the swing rebuilt from the clamped bend and side
+  const roll = clamp(WA.roll, -WRIST.pron, WRIST.sup), bend = clamp(WA.bend, -WRIST.bend, WRIST.bend), side = clamp(WA.side, -WRIST.side, WRIST.side);
+  if (rig.wrist && first) { const o = rig.wrist[s] || (rig.wrist[s] = {}); o.bend = WA.bend; o.side = WA.side; o.roll = WA.roll; o.swivel = phi * RAD_DEG; }
+  const tau = (-s * roll) / RAD_DEG, vz = (-s * bend) / RAD_DEG, vx = side / RAD_DEG, va = Math.hypot(vx, vz);
+  if (va > 1e-7) _qs.setFromAxisAngle(_y.set(vx / va, 0, vz / va), va); else _qs.identity();
+  _qt.set(0, Math.sin(tau / 2), 0, Math.cos(tau / 2)); _kh.copy(_qb).multiply(_qt).multiply(_qs);   // the hand's turn as it will be drawn
+  rig._tau = tau;
+  return first && Math.abs(roll - WA.roll) + Math.abs(bend - WA.bend) + Math.abs(side - WA.side) > 0.5;
+}
+// the bones from the last pass (the upper arm _qa, the forearm _qb, the hand's roll rig._tau and swing _qs), blended in by w
+function armSet(rig, s, w) {
+  const ab = armBase(s), b = rig.bones, U = b[ab], Lw = b[ab + 1], H = b[ab + 2], tau = rig._tau, share = rig.tw ? 0 : WRIST.share3p;
   _qd.copy(_qc).invert().multiply(_qa); U.quaternion.slerp(_qd, w);
-  _qd.copy(_qa).invert().multiply(_qb); Lw.quaternion.slerp(_qd, w);
-  _qd.copy(_qb).invert().multiply(hq); H.quaternion.slerp(_qd, w);
+  _qt.set(0, Math.sin((tau * share) / 2), 0, Math.cos((tau * share) / 2)); _qd.copy(_qa).invert().multiply(_qb).multiply(_qt); Lw.quaternion.slerp(_qd, w);
+  _qt.set(0, Math.sin((tau * (1 - share)) / 2), 0, Math.cos((tau * (1 - share)) / 2)); _qd.copy(_qt).multiply(_qs); H.quaternion.slerp(_qd, w);
 }
 const _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _hq = new THREE.Quaternion(), _hp = new THREE.Vector3(), EYE = new THREE.Vector3(0.031, 0.078, -0.085);   // the right eye, in the head's frame
 // A gun may bring its own way of being held (guns.js userData): handR / handL, the hands' turn in the gun's frame in place of

@@ -36,12 +36,14 @@
 //   cam.rot     [pitch, yaw, roll] degrees of camera sway (small; switched off by the camera-shake setting at 0 and by
 //               the system's reduced-motion setting)
 //   blur        0 .. 1: how strongly the fan of faint after-images is drawn behind the weapon at its fastest
+//   arm.pole    where the right elbow points (js/units/v2/human.js armIK poleX: 0.5 down and a little out, larger further out to
+//               the side, so the forearm comes in from the right instead of from below)
 //
 // Lengths: an animation is written at its own `len` (seconds) and played at the length the config gives the weapon
 // (js/core/arsenal.js MELEE: equip, inspect, swing[1], stab[1], quick[1]), so retiming a weapon there needs no change here.
 export const DEFAULTS = {
   'hand.pos': [0.2, -0.22, -0.36], 'hand.rot': [50, 18, 0], 'knife.pos': [0, 0, 0], 'knife.rot': [0, 0, 0], 'knife.spin': 0,
-  blade: 1, bite: 1, latch: 0, fingers: 1, index: 1, thumb: 1, 'cam.rot': [0, 0, 0], blur: 0,
+  blade: 1, bite: 1, latch: 0, fingers: 1, index: 1, thumb: 1, 'cam.rot': [0, 0, 0], blur: 0, 'arm.pole': 0.5,
 };
 export const CHANNELS = Object.keys(DEFAULTS);
 
@@ -49,57 +51,67 @@ export const CHANNELS = Object.keys(DEFAULTS);
 // (melee run: the cuts, the stab and the chop stay in the picture: the fist no longer drops out of the bottom of the screen
 // or draws back into the camera)
 // (one set of tracks; each plain weapon states its own idle hold and scales the reach of the motions with `big`)
+// (wrist run) a turn [pitch, yaw, roll] (degrees, the hand.rot order) turned further by p, y, r about the camera's own axes
+// (yaw about its up, pitch about its right, roll about its line of sight) -> [pitch, yaw, roll]
+function turnBy(e, p, y, r) {
+  const q = (v) => { const h = Math.PI / 360, c1 = Math.cos(v[0] * h), c2 = Math.cos(v[1] * h), c3 = Math.cos(v[2] * h), s1 = Math.sin(v[0] * h), s2 = Math.sin(v[1] * h), s3 = Math.sin(v[2] * h); return [s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 - s1 * s2 * c3, c1 * c2 * c3 + s1 * s2 * s3]; };   // (as quatOf below: that one is not ready yet when these tracks are built)
+  const a = q(e), b = q([p, y, r]);
+  const x = b[3] * a[0] + b[0] * a[3] + b[1] * a[2] - b[2] * a[1], yy = b[3] * a[1] - b[0] * a[2] + b[1] * a[3] + b[2] * a[0], z = b[3] * a[2] + b[0] * a[1] - b[1] * a[0] + b[2] * a[3], w = b[3] * a[3] - b[0] * a[0] - b[1] * a[1] - b[2] * a[2];
+  const m13 = 2 * (x * z + yy * w), m23 = 2 * (yy * z - x * w), m33 = 1 - 2 * (x * x + yy * yy), m21 = 2 * (x * yy + z * w), m22 = 1 - 2 * (x * x + z * z), m31 = 2 * (x * z - yy * w), m11 = 1 - 2 * (yy * yy + z * z);
+  const px = Math.asin(Math.max(-1, Math.min(1, -m23))), R = 180 / Math.PI;
+  return Math.abs(m23) < 0.9999999 ? [px * R, Math.atan2(m13, m33) * R, Math.atan2(m21, m22) * R] : [px * R, Math.atan2(-m31, m11) * R, 0];
+}
 const plain = (idle, big = 1, second = 'stab', toss = false) => {
-  const [hx, hy, hz] = idle['hand.pos'], [rp, ry, rr] = idle['hand.rot'], B = big;
+  const [hx, hy, hz] = idle['hand.pos'], B = big, T = (p, y, r) => turnBy(idle['hand.rot'], p, y, r);   // (wrist run: each key's turn is the held turn turned further by [pitch, yaw, roll] about the camera's own axes, not angles added one by one)
   const A = {
     idle,
     equip: { len: 0.45, sounds: [[0.04, 'knifeDraw', 1, 0.8]], tracks: {
       'hand.pos': [[0, [hx + 0.06, hy - 0.34, hz + 0.1]], [0.3, [hx - 0.01, hy + 0.025, hz - 0.01], 'out'], [0.45, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp - 70, ry + 10, rr + 25]], [0.3, [rp + 8, ry - 3, rr - 4], 'out'], [0.45, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(-70, 10, 25)], [0.3, T(8, -3, -4), 'out'], [0.45, T(0, 0, 0), 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.28, [0.5, 0.2, -0.4], 'out'], [0.45, [0, 0, 0], 'io']],
     } },
     // right to left: wound up to the right, a flat cut across, the hand carried through and brought home
     swing1: { len: 0.46, hit: 0.14, sounds: [[0.09, 'swish', 1, 1]], tracks: {
       'hand.pos': [[0, [hx, hy, hz]], [0.1, [hx + 0.09 * B, hy + 0.07, hz + 0.04], 'out'], [0.2, [hx - 0.26 * B, hy + 0.05, hz - 0.13 * B], 'in'], [0.3, [hx - 0.29 * B, hy + 0.0, hz - 0.05], 'out'], [0.46, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.1, [rp - 8, ry - 38, rr - 30], 'out'], [0.2, [rp - 22, ry + 70, rr + 62], 'in'], [0.3, [rp - 26, ry + 92, rr + 74], 'out'], [0.46, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(0, 0, 0)], [0.1, T(-8, -38, -30), 'out'], [0.2, T(-22, 70, 62), 'in'], [0.3, T(-26, 92, 74), 'out'], [0.46, T(0, 0, 0), 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.1, [0.3, -0.6, 0.5], 'out'], [0.21, [-0.5, 1.5, -1.3], 'in'], [0.46, [0, 0, 0], 'out']],
       blur: [[0.1, 0], [0.17, 1, 'in'], [0.26, 0, 'out']],
     } },
     // left to right: the back-hand cut
     swing2: { len: 0.46, hit: 0.14, sounds: [[0.09, 'swish', 1.08, 1]], tracks: {
       'hand.pos': [[0, [hx, hy, hz]], [0.1, [hx - 0.24 * B, hy + 0.06, hz + 0.0], 'out'], [0.2, [hx + 0.1 * B, hy + 0.03, hz - 0.14 * B], 'in'], [0.3, [hx + 0.15 * B, hy + 0.0, hz - 0.05], 'out'], [0.46, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.1, [rp - 20, ry + 82, rr + 70], 'out'], [0.2, [rp - 14, ry - 30, rr - 50], 'in'], [0.3, [rp - 10, ry - 48, rr - 62], 'out'], [0.46, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(0, 0, 0)], [0.1, T(-20, 82, 70), 'out'], [0.2, T(-14, -30, -50), 'in'], [0.3, T(-10, -48, -62), 'out'], [0.46, T(0, 0, 0), 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.1, [0.3, 0.6, -0.5], 'out'], [0.21, [-0.5, -1.5, 1.3], 'in'], [0.46, [0, 0, 0], 'out']],
       blur: [[0.1, 0], [0.17, 1, 'in'], [0.26, 0, 'out']],
     } },
     second: second === 'chop' ? { len: 0.68, hit: 0.26, sounds: [[0.2, 'swish', 0.82, 1]], tracks: {   // overhead: up beside the head, straight down, home
       'hand.pos': [[0, [hx, hy, hz]], [0.2, [hx - 0.03, hy + 0.2, hz + 0.1], 'out'], [0.3, [hx - 0.08, hy + 0.06, hz - 0.2 * B], 'in'], [0.42, [hx - 0.08, hy + 0.0, hz - 0.15], 'out'], [0.68, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.2, [rp + 62, ry + 4, rr], 'out'], [0.3, [rp - 58, ry + 10, rr + 4], 'in'], [0.42, [rp - 62, ry + 12, rr + 6], 'out'], [0.68, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(0, 0, 0)], [0.2, T(62, 4, 0), 'out'], [0.3, T(-58, 10, 4), 'in'], [0.42, T(-62, 12, 6), 'out'], [0.68, T(0, 0, 0), 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.2, [1.2, 0, 0], 'out'], [0.31, [-2.2, 0.3, 0], 'in'], [0.68, [0, 0, 0], 'out']],
       blur: [[0.2, 0], [0.27, 1, 'in'], [0.36, 0, 'out']],
     } } : { len: 0.58, hit: 0.2, sounds: [[0.15, 'swish', 1.3, 0.8]], tracks: {                           // the stab: drawn back to the hip, driven straight out, home
       'hand.pos': [[0, [hx, hy, hz]], [0.15, [hx - 0.01, hy + 0.03, hz + 0.05], 'out'], [0.24, [hx - 0.13, hy + 0.07, hz - 0.2], 'in'], [0.34, [hx - 0.13, hy + 0.06, hz - 0.17], 'out'], [0.58, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.15, [rp - 20, ry + 4, rr - 8], 'out'], [0.24, [rp - 46, ry + 24, rr + 12], 'in'], [0.34, [rp - 44, ry + 24, rr + 12], 'out'], [0.58, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(0, 0, 0)], [0.15, T(-20, 4, -8), 'out'], [0.24, T(-46, 24, 12), 'in'], [0.34, T(-44, 24, 12), 'out'], [0.58, T(0, 0, 0), 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.15, [0, 0, 0.3], 'out'], [0.25, [-0.9, 0.5, -0.4], 'in'], [0.58, [0, 0, 0], 'out']],
     } },
     // quick melee from a gun: the hand comes in from the right already cutting, and is gone again
     quick: { len: 0.5, hit: 0.16, sounds: [[0.1, 'swish', 1.04, 1]], tracks: {
       'hand.pos': [[0, [hx + 0.2, hy - 0.2, hz + 0.12]], [0.1, [hx + 0.1 * B, hy + 0.08, hz + 0.02], 'out'], [0.21, [hx - 0.27 * B, hy + 0.05, hz - 0.13 * B], 'in'], [0.32, [hx - 0.3 * B, hy - 0.01, hz - 0.05], 'out'], [0.5, [hx - 0.2, hy - 0.42, hz + 0.1], 'in']],
-      'hand.rot': [[0, [rp - 40, ry - 20, rr - 10]], [0.1, [rp - 8, ry - 38, rr - 30], 'out'], [0.21, [rp - 22, ry + 70, rr + 62], 'in'], [0.32, [rp - 26, ry + 92, rr + 74], 'out'], [0.5, [rp - 60, ry + 60, rr + 40], 'in']],
+      'hand.rot': [[0, T(-40, -20, -10)], [0.1, T(-8, -38, -30), 'out'], [0.21, T(-22, 70, 62), 'in'], [0.32, T(-26, 92, 74), 'out'], [0.5, T(-60, 60, 40), 'in']],
       'cam.rot': [[0, [0, 0, 0]], [0.1, [0.3, -0.6, 0.5], 'out'], [0.22, [-0.5, 1.5, -1.3], 'in'], [0.5, [0, 0, 0], 'out']],
       blur: [[0.1, 0], [0.18, 1, 'in'], [0.27, 0, 'out']],
     } },
     // a modest look: brought up in front of the eyes, turned over to show the other face, turned back, lowered
     inspect: toss ? { len: 2.2, sounds: [[1.1, 'swish', 0.7, 0.4], [1.53, 'knifeCatch', 0.9, 0.8]], tracks: {   // (the hatchet: the same, with a small toss that turns once in the air)
       'hand.pos': [[0, [hx, hy, hz]], [0.4, [hx - 0.13, hy + 0.1, hz + 0.02], 'io'], [1.0, [hx - 0.13, hy + 0.09, hz + 0.02], 'io'], [1.14, [hx - 0.12, hy + 0.13, hz + 0.02], 'out'], [1.5, [hx - 0.12, hy + 0.05, hz + 0.02], 'io'], [1.62, [hx - 0.12, hy + 0.085, hz + 0.02], 'snap'], [1.85, [hx - 0.12, hy + 0.085, hz + 0.02]], [2.2, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.4, [rp + 14, ry + 30, rr - 62], 'io'], [0.75, [rp + 10, ry + 34, rr + 78], 'io'], [1.0, [rp + 14, ry + 30, rr - 10], 'io'], [1.14, [rp + 26, ry + 30, rr - 10], 'out'], [1.5, [rp + 4, ry + 30, rr - 10], 'io'], [1.62, [rp + 14, ry + 30, rr - 10], 'snap'], [1.85, [rp + 14, ry + 30, rr - 10]], [2.2, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(0, 0, 0)], [0.4, T(14, 30, -62), 'io'], [0.75, T(10, 34, 78), 'io'], [1.0, T(14, 30, -10), 'io'], [1.14, T(26, 30, -10), 'out'], [1.5, T(4, 30, -10), 'io'], [1.62, T(14, 30, -10), 'snap'], [1.85, T(14, 30, -10)], [2.2, T(0, 0, 0), 'io']],
       'knife.pos': [[1.1, [0, 0, 0]], [1.3, [0, 0.0, -0.17], 'out'], [1.52, [0, 0, 0], 'in']],
       'knife.spin': [[1.1, 0], [1.52, -1, 'lin']],
       fingers: [[1.04, 1], [1.12, 0.25, 'out'], [1.48, 0.3], [1.56, 1, 'in']], index: [[1.04, 1], [1.12, 0.25, 'out'], [1.48, 0.3], [1.56, 1, 'in']], thumb: [[1.04, 1], [1.12, 0.1, 'out'], [1.48, 0.2], [1.56, 1, 'in']],
       'cam.rot': [[0, [0, 0, 0]], [0.4, [0.6, -0.4, 0], 'io'], [1.3, [1.0, -0.4, 0], 'io'], [1.6, [0.3, -0.4, 0], 'io'], [2.2, [0, 0, 0], 'io']],
     } } : { len: 1.8, tracks: {
       'hand.pos': [[0, [hx, hy, hz]], [0.4, [hx - 0.13, hy + 0.1, hz + 0.02], 'io'], [1.4, [hx - 0.12, hy + 0.09, hz + 0.02], 'io'], [1.8, [hx, hy, hz], 'io']],
-      'hand.rot': [[0, [rp, ry, rr]], [0.4, [rp + 14, ry + 30, rr - 62], 'io'], [0.62, [rp + 14, ry + 30, rr - 62]], [0.95, [rp + 10, ry + 34, rr + 78], 'io'], [1.2, [rp + 10, ry + 34, rr + 78]], [1.45, [rp + 14, ry + 30, rr - 30], 'io'], [1.8, [rp, ry, rr], 'io']],
+      'hand.rot': [[0, T(0, 0, 0)], [0.4, T(14, 30, -62), 'io'], [0.62, T(14, 30, -62)], [0.95, T(10, 34, 78), 'io'], [1.2, T(10, 34, 78)], [1.45, T(14, 30, -30), 'io'], [1.8, T(0, 0, 0), 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.4, [0.6, -0.4, 0], 'io'], [1.4, [0.6, -0.4, 0]], [1.8, [0, 0, 0], 'io']],
     } },
   };
@@ -123,8 +135,11 @@ function karambit() {
   // through the ring, the knuckles turned toward the middle of the screen, and the blade hooks DOWN out of the bottom of the
   // fist, its edge (the inside of the claw) facing the way the knuckles do. (Before: [0.05, -0.155, -0.35] / [-40, 80, 180],
   // the fist upside down and the blade standing up out of its top.)
-  const idle = { 'hand.pos': [0.15, -0.07, -0.36], 'hand.rot': [70, 55, -15], 'knife.spin': KG, 'knife.pos': KGP, fingers: 1, index: 1, thumb: 1 };
-  const A = plain(idle, 1, 'stab'), H = idle['hand.pos'], R = idle['hand.rot'], w = (r, x, y, z) => [r[0] + x, r[1] + y, r[2] + z];
+  // (wrist run, 4 Dec 2026: the same look with the forearm from the lower right and the hand straight on it, 85 degrees of
+  // supination, natural(id, 0, -20, 85) in tools/tests/wristshots.js; was [0.15, -0.07, -0.36] / [70, 55, -15], the forearm
+  // rolled 132 degrees)
+  const idle = { 'hand.pos': [0.15, -0.12, -0.36], 'hand.rot': [61, -174, 108], 'arm.pole': 1.6, 'knife.spin': KG, 'knife.pos': KGP, fingers: 1, index: 1, thumb: 1 };
+  const A = plain(idle, 1, 'stab'), H = idle['hand.pos'], R = idle['hand.rot'], w = (r, x, y, z) => turnBy(r, x, y, z);   // (wrist run: a key turned from another, as in plain(); was the angles added one by one)
   // While the weapon spins the index finger is out, pointing ahead and a little up and left, so the player looks at the
   // flat of the turning blade; the other fingers stay closed, behind it. The hand is turned over from the hold it fights
   // in (SR against R), so every catch into the reverse grip is a turn of the wrist as well: the wrist starts over while
@@ -201,16 +216,16 @@ function karambit() {
 // blade, so no part can pass through another however the tracks run, as long as each stays between 0 and 1.
 // Closed = blade 0, bite 0. Open in the grip = blade 1, bite 1: both handles in the fist, the blade out of the top of it.
 function butterfly() {
-  const idle = { 'hand.pos': [0.14, -0.095, -0.36], 'hand.rot': [42, 28, -8], blade: 1, bite: 1, fingers: 1, index: 1, thumb: 1 };
-  const A = plain(idle, 1, 'stab'), H = idle['hand.pos'], R = idle['hand.rot'];
+  const idle = { 'hand.pos': [0.15, -0.14, -0.38], 'hand.rot': [-22, 129, 150], 'arm.pole': 1.6, blade: 1, bite: 1, fingers: 1, index: 1, thumb: 1 };   // (wrist run: see HELD below; was [0.14, -0.095, -0.36] / [42, 28, -8])
+  const A = plain(idle, 1, 'stab'), H = idle['hand.pos'], R = idle['hand.rot'], TB = (p, y, r) => turnBy(R, p, y, r);   // (wrist run: keys turned from the hold, as in plain())
   // ---- the draw (1.1 s): up from below, closed, held by the safe handle; a wrist flick back swings the blade and the
   // bite handle out and over (the bite handle lands on the back of the fingers); a second flick forward throws the
   // bite handle out again; the fingers open, a last flick brings it round into the palm, and the hand closes on an open knife
   A.equip = { len: 1.1, sounds: [[0.17, 'baliTick', 1, 0.8], [0.33, 'baliClack', 1.05, 0.9], [0.43, 'baliClack', 0.8, 0.5], [0.52, 'baliTick', 1.1, 0.7], [0.66, 'baliTick', 1.2, 0.7], [0.83, 'baliClack', 1, 1]], tracks: {
     'hand.pos': [[0, [H[0] + 0.06, H[1] - 0.34, H[2] + 0.1]], [0.17, add3(H, [-0.01, 0.0, 0.01]), 'out'], [0.28, add3(H, [-0.012, 0.03, 0.03]), 'in'], [0.4, add3(H, [-0.01, 0.012, 0.012]), 'out'],
       [0.52, add3(H, [-0.008, -0.02, -0.022]), 'in'], [0.64, add3(H, [-0.008, -0.008, -0.01]), 'out'], [0.76, add3(H, [-0.004, 0.024, 0.016]), 'in'], [0.86, add3(H, [0, -0.008, -0.006]), 'out'], [0.96, add3(H, [0, 0.003, 0.002]), 'io'], [1.1, H, 'io']],
-    'hand.rot': [[0, [R[0] - 62, R[1] + 8, R[2] + 22]], [0.17, [R[0] - 14, R[1], R[2] - 4], 'out'], [0.28, [R[0] + 30, R[1] - 2, R[2] - 6], 'in'], [0.4, [R[0] + 12, R[1], R[2] - 4], 'out'],
-      [0.52, [R[0] - 30, R[1] + 3, R[2] + 2], 'in'], [0.64, [R[0] - 16, R[1] + 2, R[2]], 'out'], [0.76, [R[0] + 24, R[1], R[2] - 4], 'in'], [0.86, [R[0] - 6, R[1], R[2]], 'out'], [0.96, [R[0] + 2, R[1], R[2]], 'io'], [1.1, R, 'io']],
+    'hand.rot': [[0, TB(-62, 8, 22)], [0.17, TB(-14, 0, -4), 'out'], [0.28, TB(30, -2, -6), 'in'], [0.4, TB(12, 0, -4), 'out'],
+      [0.52, TB(-30, 3, 2), 'in'], [0.64, TB(-16, 2, 0), 'out'], [0.76, TB(24, 0, -4), 'in'], [0.86, TB(-6, 0, 0), 'out'], [0.96, TB(2, 0, 0), 'io'], [1.1, R, 'io']],
     blade: [[0, 0], [0.17, 0], [0.29, 0.86, 'in'], [0.34, 1, 'lin'], [0.39, 0.94, 'out'], [0.45, 1, 'in'], [0.52, 1], [0.6, 0.93, 'out'], [0.7, 1, 'in']],
     bite: [[0, 0], [0.2, 0], [0.34, 0.5, 'in'], [0.43, 0.87, 'lin'], [0.48, 0.8, 'out'], [0.53, 0.78, 'io'], [0.66, 0.1, 'io'], [0.72, 0.16, 'out'], [0.83, 1, 'in'], [0.87, 0.95, 'out'], [0.92, 1, 'in']],
     latch: [[0, 0], [0.12, 0], [0.2, 1, 'out'], [0.83, 1], [0.95, 0, 'settle']],
@@ -222,9 +237,9 @@ function butterfly() {
   } };
   // ---- the inspect (4.5 s): closed with a flick; a fan (closed, it rolls twice round the fingers); a quick double
   // open-and-close; a short toss with one vertical turn in the air; and the snap open into the grip
-  const C = [0.07, -0.05, -0.335], CR = [48, 30, -10];     // in front of the eyes
+  const C = [0.07, -0.05, -0.335], CR = turnBy(R, 6, 2, -2), TC = (p, y, r) => turnBy(CR, p, y, r);     // in front of the eyes (wrist run: CR was [48, 30, -10], the old hold turned by about this)
   const FAN = [-0.012, -0.1, -0.03];                        // where the closed knife rolls: out of the palm, at the tips of the first two fingers
-  const flick = (t, k = 1) => [[t, [CR[0], CR[1], CR[2]]], [t + 0.07 * k, [CR[0] + 24, CR[1], CR[2] - 4], 'in'], [t + 0.16 * k, [CR[0] + 6, CR[1], CR[2]], 'out']];   // a wrist flick back
+  const flick = (t, k = 1) => [[t, TC(0, 0, 0)], [t + 0.07 * k, TC(24, 0, -4), 'in'], [t + 0.16 * k, TC(6, 0, 0), 'out']];   // a wrist flick back
   A.inspect = { len: 4.5, sounds: [[0.42, 'baliTick', 1.1, 0.7], [0.72, 'baliClack', 0.95, 0.9], [0.95, 'swish', 1.5, 0.25], [1.3, 'swish', 1.6, 0.25], [1.68, 'knifeCatch', 1.2, 0.8],
     [2.0, 'baliClack', 1.1, 0.8], [2.22, 'baliClack', 0.95, 0.8], [2.5, 'baliClack', 1.1, 0.8], [2.72, 'baliClack', 0.95, 0.8], [2.98, 'swish', 1.3, 0.3], [3.42, 'knifeCatch', 1.1, 0.9], [3.66, 'baliClack', 1.05, 0.9], [3.84, 'baliTick', 1.2, 0.7], [4.02, 'baliClack', 1, 1]], tracks: {
     'hand.pos': [[0, H], [0.3, C, 'io'], [0.42, add3(C, [0, -0.016, -0.014]), 'in'], [0.56, add3(C, [0, 0.014, 0.01]), 'io'], [0.72, add3(C, [0, -0.008, -0.004]), 'in'], [0.82, C, 'out'],
@@ -232,11 +247,11 @@ function butterfly() {
       [1.98, add3(C, [0, 0.014, 0.01]), 'in'], [2.1, C, 'out'], [2.22, add3(C, [0, -0.014, -0.01]), 'in'], [2.34, C, 'out'], [2.48, add3(C, [0, 0.014, 0.01]), 'in'], [2.6, C, 'out'], [2.72, add3(C, [0, -0.014, -0.01]), 'in'], [2.86, C, 'out'],
       [2.96, add3(C, [0, -0.03, 0.004]), 'io'], [3.06, add3(C, [0, 0.03, -0.006]), 'in'], [3.24, add3(C, [0, 0.036, -0.006]), 'out'], [3.42, add3(C, [0, -0.012, 0.002]), 'in'], [3.54, C, 'out'],
       [3.64, add3(C, [0, 0.016, 0.012]), 'in'], [3.76, add3(C, [0, -0.014, -0.014]), 'io'], [3.92, add3(C, [0, 0.016, 0.01]), 'io'], [4.03, add3(C, [0, -0.01, -0.008]), 'in'], [4.14, C, 'out'], [4.5, H, 'io']],
-    'hand.rot': [[0, R], [0.3, CR, 'io'], [0.42, [CR[0] - 26, CR[1] + 2, CR[2] + 2], 'in'], [0.56, [CR[0] + 20, CR[1], CR[2] - 3], 'io'], [0.72, [CR[0] - 12, CR[1], CR[2]], 'in'], [0.82, CR, 'out'],
-      [1.0, [CR[0] + 6, CR[1] + 8, CR[2] - 12], 'io'], [1.2, [CR[0] - 4, CR[1] + 4, CR[2] - 6], 'io'], [1.4, [CR[0] + 6, CR[1] + 8, CR[2] - 12], 'io'], [1.58, [CR[0] - 4, CR[1] + 4, CR[2] - 6], 'io'], [1.7, [CR[0] - 8, CR[1], CR[2]], 'in'], [1.82, CR, 'out'],
-      [1.98, [CR[0] + 22, CR[1], CR[2] - 3], 'in'], [2.1, CR, 'out'], [2.22, [CR[0] - 22, CR[1], CR[2] + 2], 'in'], [2.34, CR, 'out'], [2.48, [CR[0] + 22, CR[1], CR[2] - 3], 'in'], [2.6, CR, 'out'], [2.72, [CR[0] - 22, CR[1], CR[2] + 2], 'in'], [2.86, CR, 'out'],
-      [2.96, [CR[0] - 16, CR[1], CR[2]], 'io'], [3.06, [CR[0] + 22, CR[1], CR[2]], 'in'], [3.24, [CR[0] + 10, CR[1], CR[2]], 'out'], [3.42, [CR[0] - 8, CR[1], CR[2]], 'in'], [3.54, CR, 'out'],
-      [3.64, [CR[0] + 26, CR[1], CR[2] - 4], 'in'], [3.76, [CR[0] - 24, CR[1] + 2, CR[2] + 2], 'io'], [3.92, [CR[0] + 22, CR[1], CR[2] - 4], 'io'], [4.03, [CR[0] - 6, CR[1], CR[2]], 'in'], [4.14, CR, 'out'], [4.5, R, 'io']],
+    'hand.rot': [[0, R], [0.3, CR, 'io'], [0.42, TC(-26, 2, 2), 'in'], [0.56, TC(20, 0, -3), 'io'], [0.72, TC(-12, 0, 0), 'in'], [0.82, CR, 'out'],
+      [1.0, TC(6, 8, -12), 'io'], [1.2, TC(-4, 4, -6), 'io'], [1.4, TC(6, 8, -12), 'io'], [1.58, TC(-4, 4, -6), 'io'], [1.7, TC(-8, 0, 0), 'in'], [1.82, CR, 'out'],
+      [1.98, TC(22, 0, -3), 'in'], [2.1, CR, 'out'], [2.22, TC(-22, 0, 2), 'in'], [2.34, CR, 'out'], [2.48, TC(22, 0, -3), 'in'], [2.6, CR, 'out'], [2.72, TC(-22, 0, 2), 'in'], [2.86, CR, 'out'],
+      [2.96, TC(-16, 0, 0), 'io'], [3.06, TC(22, 0, 0), 'in'], [3.24, TC(10, 0, 0), 'out'], [3.42, TC(-8, 0, 0), 'in'], [3.54, CR, 'out'],
+      [3.64, TC(26, 0, -4), 'in'], [3.76, TC(-24, 2, 2), 'io'], [3.92, TC(22, 0, -4), 'io'], [4.03, TC(-6, 0, 0), 'in'], [4.14, CR, 'out'], [4.5, R, 'io']],
     // closed with a flick (the bite handle thrown out, then blade and handle folding home together)
     blade: [[0, 1], [0.5, 1], [0.6, 0.6, 'in'], [0.72, 0, 'lin'], [0.77, 0.05, 'out'], [0.82, 0, 'in'], [1.9, 0],
       [1.99, 1, 'in'], [2.03, 0.94, 'out'], [2.07, 1, 'in'], [2.12, 1], [2.22, 0, 'in'], [2.26, 0.05, 'out'], [2.3, 0, 'in'], [2.4, 0], [2.49, 1, 'in'], [2.53, 0.94, 'out'], [2.57, 1, 'in'], [2.62, 1], [2.72, 0, 'in'], [2.76, 0.05, 'out'], [2.8, 0, 'in'],
@@ -266,10 +281,16 @@ function butterfly() {
   return A;
 }
 
+// HELD (wrist run, 4 Dec 2026): the Navy Knife, Machete, Hatchet and Butterfly Knife are held in front with the hand straight on
+// with the forearm, which comes in from the lower right (arm.pole 1.6: the elbow out to the side): the knuckles up and out, the
+// palm toward the other hand, the blade up out of the top of the fist. Each hand.rot was read off the posed arm with
+// tools/tests/wristshots.js natural(id, -10, -25, -30): 10 degrees of extension, 25 toward the little finger (the blade tips
+// forward), 30 of pronation (it leans in toward the middle of the screen). Before, the hand was rolled over against the forearm
+// (the wrist wrung up to 180 degrees round): [42, 28, -8] and the like, with the blade out of the little-finger side.
 export const MELEE_ANIMS = {
-  navyknife: plain({ 'hand.pos': [0.16, -0.1, -0.4], 'hand.rot': [42, 28, -8] }, 1, 'stab'),
-  machete: plain({ 'hand.pos': [0.17, -0.13, -0.4], 'hand.rot': [48, 24, -8] }, 1.12, 'chop'),
-  hatchet: plain({ 'hand.pos': [0.17, -0.13, -0.4], 'hand.rot': [52, 24, -8] }, 1.1, 'chop', true),
+  navyknife: plain({ 'hand.pos': [0.16, -0.15, -0.4], 'hand.rot': [-18, 126, 147], 'arm.pole': 1.6 }, 1, 'stab'),
+  machete: plain({ 'hand.pos': [0.17, -0.17, -0.4], 'hand.rot': [-16, 127, 144], 'arm.pole': 1.6 }, 1.12, 'chop'),
+  hatchet: plain({ 'hand.pos': [0.17, -0.17, -0.4], 'hand.rot': [-16, 126, 144], 'arm.pole': 1.6 }, 1.1, 'chop', true),
   karambit: karambit(),
   butterfly: butterfly(),
 };
@@ -333,8 +354,10 @@ export function sampleMelee(id, name, t, len, out = {}) {
 // its tip sweeps through around the moment it lands, not a fixed cone ahead. (The Hatchet's is the heel of its edge.)
 // PADS: how far the arc is widened either side (radians): the Machete and the Hatchet a little more, for their longer reach.
 export const TIPS = {
-  karambit: [-0.0175, -0.078, 0.114], navyknife: [-0.0222, -0.0793, -0.263], machete: [-0.0211, -0.0794, -0.4773],
-  hatchet: [-0.0118, -0.172, -0.258], butterfly: [-0.0116, -0.0732, -0.2049],
+  // (wrist run: the four held in the fist were turned half round in it, melee.js MOUNT.grip; their tips moved with them, the old
+  // tips carried through the old and the new seat in the game: navyknife [-0.0222, -0.0793, -0.263] and so on)
+  karambit: [-0.0175, -0.078, 0.114], navyknife: [-0.0218, -0.0793, 0.267], machete: [-0.0229, -0.0794, 0.4813],
+  hatchet: [-0.0322, -0.172, 0.262], butterfly: [-0.0084, -0.0732, 0.2089],
 };
 export const PADS = { machete: 0.26, hatchet: 0.26 };
 /** the blade tip of weapon `id` in animation `name` (its own seconds t0 .. t1, n samples), in the first-person camera's

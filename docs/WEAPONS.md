@@ -357,6 +357,10 @@ model is a file).
 - A pistol is held in two hands: `hand: { r, l, thumb }` gives both hands' turn in the gun's frame (they lie along
   the barrel, tipped down by the grip's rake) and the thumbs' turn, `wristR` / `wristL` both wrists, `armsZ` where the
   shoulders are in first person. `human.js` reads them as `userData.handR`, `handL`, `thumb` (`solve`, `holdRifle`).
+  (Wrist run, 4 Dec 2026: every pistol's `armsZ` is 0.28 and its `hand.l` turned, so neither wrist is bent past its range.)
+- `palmTurn: [x, y, z]` (radians, applied z, y, x in the gun's frame; a long gun's MODELS entry or its `file`): the support hand
+  on the handguard turned about the middle of its own palm, so its wrist stays inside the WRIST range (js/sim/v2/handposes.js)
+  hip and aimed: the M4A1, MP5 and MPX [0.3, 0.25, 0.3], the AUG [0.3, 0, 0.6] (wrist run). Not used with a vertical grip.
 - **Aiming in third person, the sight comes to the eye:** `human.js` lifts the gun until `userData.sight` (the gun's
   or the fitted sight's `ap_eye`) is level with the figure's right eye (pose key `eye`, set by `aimUpper`): a long
   gun's butt rides higher in the shoulder whatever the height of its sights, a pistol comes up to eye level.

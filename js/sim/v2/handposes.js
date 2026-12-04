@@ -97,3 +97,21 @@ export function gunHands(id, pistol, under) {
 }
 export const MELEE_HANDS = { navyknife: 'navyknife', machete: 'machete', hatchet: 'hatchet', karambit: 'karambit', butterfly: 'butterfly' };
 export const SHIELD_HANDS = { heavy: 'shieldHeavy', tactical: 'shieldTactical' };
+
+// THE WRIST (wrist run, 4 Dec 2026): how far a hand may turn against its own forearm. js/units/v2/human.js armIK splits the
+// turn a pose asks of the hand into a twist about the forearm (the roll: palm up / palm down) and a swing (the wrist's bend
+// and its sideways turn). The roll is carried by the FOREARM, never by the wrist joint; the elbow first swings round (up to
+// `swivel`) where that brings the wrist back inside its range, and what is still beyond it is held at the limit.
+//   bend      flexion (toward the palm) and extension, either way, degrees
+//   side      toward the thumb and toward the little finger, either way, degrees
+//   pron, sup the forearm's roll from the neutral (the palm toward the body, as the arm hangs): palm down / palm up, degrees
+//   swivel    how far the elbow may swing round about the shoulder-wrist line from where the pose puts it, degrees
+//   share3p   a figure without twist bones (the body seen from outside): the share of the roll the forearm bone takes
+//   stick     how strongly the elbow keeps to where it was the frame before (a degree of its move squared, against a degree
+//             of the wrist beyond its range squared): no jump from one side to the other while a pose blends
+//   palm      the middle of the right palm in the hand's frame (m; the left is its mirror): a hand held back inside its range turns
+//             about it, the wrist moving, so the palm stays on the handle it holds
+//   twist     the first-person arm model's twist bones (js/units/v2/fparms.js tw1 near the elbow, tw2 at the cuff): their share
+//             of the roll; tw2 takes all of it, so the cuff turns with the hand and the glove never pinches at the wrist
+// Every number is an invented, sensible value (placeholder: true) until the owner sets it.
+export const WRIST = { bend: 70, side: 25, pron: 90, sup: 90, swivel: 80, stick: 0.03, palm: [-0.022, -0.075, 0], share3p: 0.7, twist: [0.5, 1], placeholder: true };

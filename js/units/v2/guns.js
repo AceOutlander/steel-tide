@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { kit } from './humankit.js';
 import { GUN, ATT, ATTACHMENTS, RET, RETICLE_SHAPES, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
 import { assetTier } from '../../gfx/perf.js';
+import { WRIST } from '../../sim/v2/handposes.js';
 
 const PI = Math.PI, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 const HEX = new Map(), hex = (h) => { let v = HEX.get(h); if (!v) { _c.setHex(h); v = [_c.r, _c.g, _c.b]; HEX.set(h, v); } return v; };
@@ -68,6 +69,7 @@ const meshOf = (f, lod) => { const m = new THREE.Mesh(f.geo, f.glass ? [kit.rifl
 // ap: the attach points (docs/WEAPONS.md). eye: where the eye sits behind the iron sights. k: the size attachments are built at.
 const MODELS = {
   m4a1: {
+    palmTurn: [0.3, 0.25, 0.3],   // (wrist run: the support hand turned about its palm so its wrist stays inside its range, hip and aimed)
     len: 0.94, k: 1, ap: { sight: [0, 0.075, -0.04], under: [0, 0.01, -0.3], muzzle: [0, 0.038, -0.6] }, eye: [0, 0.135, 0.185], butt: [0, 0.008, 0.316], eject: [0.024, 0.042, -0.06],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.036, -0.3], mag: [0, 0, -0.105], hip: [0.108, -0.168, -0.4],
     file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.085 },
@@ -107,6 +109,7 @@ const MODELS = {
     },
   },
   aug: {
+    palmTurn: [0.3, 0, 0.6],   // (wrist run: the support hand turned about its palm so its wrist stays inside its range, hip and aimed)
     len: 0.82, k: 1, ap: { sight: [0, 0.105, 0.015], under: [0, 0.005, -0.17], muzzle: [0, 0.05, -0.41] }, eye: [0, 0.147, 0.27], butt: [0, 0.02, 0.386], eject: [0.027, 0.07, 0.2],
     wristR: [0.031, -0.0895, 0.118], hold: [0, 0.012, -0.17], mag: [0, -0.008, 0.19], hip: [0.1, -0.175, -0.3],
     file: { wristR: [0.031, -0.085, 0.103], cradle: 0.45, back: 0.075 },
@@ -138,6 +141,7 @@ const MODELS = {
   // The submachine guns. stockIn: metres the retractable stock moves forward when it is pushed in (the file's own figure,
   // its ap_stockin node, is used when the file is drawn): the stock is a part of its own (`stock_lod<n>` in the file).
   mp5: {
+    palmTurn: [0.3, 0.25, 0.3],   // (wrist run: the support hand turned about its palm so its wrist stays inside its range, hip and aimed)
     len: 0.69, k: 1, ap: { sight: [0, 0.0805, -0.03], under: [0, 0, -0.25], muzzle: [0, 0.034, -0.366] }, eye: [0, 0.0905, 0.162], butt: [0, 0.03, 0.312], eject: [0.019, 0.046, -0.098],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.028, -0.228], mag: [0, -0.005, -0.089], hip: [0.105, -0.162, -0.37], stockIn: 0.15,
     file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.056, butt: [0, 0.03, 0.334] },   // (item 7: the file's stock is drawn out 22 mm further than the stand-in's, to the real 700 mm)
@@ -157,6 +161,7 @@ const MODELS = {
     },
   },
   mpx: {
+    palmTurn: [0.3, 0.25, 0.3],   // (wrist run: the support hand turned about its palm so its wrist stays inside its range, hip and aimed)
     len: 0.65, k: 1, ap: { sight: [0, 0.083, -0.05], under: [0, 0.0138, -0.252], muzzle: [0, 0.04, -0.36] }, eye: [0, 0.119, 0.139], butt: [0, 0.015, 0.28], eject: [0.017, 0.05, -0.058],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.036, -0.226], mag: [0, -0.005, -0.0925], hip: [0.105, -0.166, -0.38], stockIn: 0.15,
     file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.056 },
@@ -182,7 +187,7 @@ const MODELS = {
   // parts: an attachment this gun draws from a file of its own (the MAC-11's two-stage suppressor, att/mac11_supp.glb).
   tec9: {
     len: 0.34, rear: 0.103, k: 0.72, pistol: true, ap: { sight: [0, 0.0555, 0.01], under: [0, 0.013, -0.175], muzzle: [0, 0.034, -0.2465] }, eye: [0, 0.0603, 0.4], butt: [0, 0.05, 0.5], eject: [0.021, 0.039, -0.04],
-    wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.02, -0.0885], hip: [0.08, -0.115, -0.43], armsZ: 0.05,
+    wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.02, -0.0885], hip: [0.08, -0.115, -0.43], armsZ: 0.28,
     file: { wristR: [0.031, -0.048, 0.118], wristL: [-0.04, -0.052, 0.108], hip: [0.08, -0.132, -0.43], butt: [0, 0.025, 0.5] },
     build(P, M, hi, optic) {
       const mt = K.metal, fr = K.frame, dk = K.blk;
@@ -199,7 +204,7 @@ const MODELS = {
   mac11: {
     len: 0.27, rear: 0.133, stockRear: 0.307, stockButt: [0, 0.02, 0.335], k: 0.72, pistol: true, stockOn: 'wirestock', parts: { supp: 'mac11_supp' },   // rear, stockRear: where the gun ends at the back, bare and with the stock (the Gunsmith's bench centres it by them); stockButt: with the stock fitted a figure holds the gun in to the shoulder by this point, not out at arm's length
     ap: { sight: [0, 0.064, 0.05], under: [0, -0.0045, -0.09], muzzle: [0, 0.04, -0.137] }, eye: [0, 0.0705, 0.4], butt: [0, 0.05, 0.5], eject: [0.018, 0.043, -0.012],
-    wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, 0, 0.019], hip: [0.08, -0.118, -0.43], armsZ: 0.05,
+    wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, 0, 0.019], hip: [0.08, -0.118, -0.43], armsZ: 0.28,
     file: { wristR: [0.031, -0.042, 0.116], wristL: [-0.04, -0.052, 0.1], hip: [0.08, -0.136, -0.43], butt: [0, 0.027, 0.5] },
     build(P, M, hi, optic, fit) {
       const mt = K.metal, dk = K.blk;
@@ -215,7 +220,7 @@ const MODELS = {
   },
   usp45: {
     len: 0.21, k: 0.72, pistol: true, ap: { sight: [0, 0.05, 0.012], under: [0, -0.017, -0.105], muzzle: [0, 0.033, -0.156] }, eye: [0, 0.0575, 0.4], butt: [0, 0.05, 0.5], eject: [0.016, 0.044, -0.02],
-    wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, -0.05, 0.028], hip: [0.08, -0.1, -0.41], armsZ: 0.05,
+    wristR: [0.031, -0.024, 0.11], wristL: [-0.04, -0.034, 0.094], hold: [0.004, -0.106, 0.046], mag: [0, -0.05, 0.028], hip: [0.08, -0.1, -0.41], armsZ: 0.28,
     file: { wristR: [0.031, -0.042, 0.118], wristL: [-0.04, -0.052, 0.102], hip: [0.08, -0.118, -0.41], butt: [0, 0.027, 0.5] },
     build(P, M, hi) {
       const sl = K.slide, fr = K.frame, dk = K.blk;
@@ -237,7 +242,7 @@ const MODELS = {
   },
   glock17: {
     len: 0.2, k: 0.72, pistol: true, ap: { sight: [0, 0.045, 0.012], under: [0, -0.014, -0.1], muzzle: [0, 0.031, -0.145] }, eye: [0, 0.0525, 0.4], butt: [0, 0.05, 0.5], eject: [0.014, 0.04, -0.02],
-    wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.05, 0.032], hip: [0.08, -0.1, -0.41], armsZ: 0.05,
+    wristR: [0.031, -0.026, 0.116], wristL: [-0.04, -0.036, 0.1], hold: [0.004, -0.106, 0.058], mag: [0, -0.05, 0.032], hip: [0.08, -0.1, -0.41], armsZ: 0.28,
     file: { wristR: [0.031, -0.042, 0.122], wristL: [-0.04, -0.052, 0.106], hip: [0.08, -0.112, -0.41], butt: [0, 0.025, 0.5] },
     build(P, M, hi) {
       const sl = K.dark, fr = K.frame, dk = K.blk;
@@ -671,10 +676,13 @@ export const STOCK_ON = Object.fromEntries(Object.entries(MODELS).filter(([, D])
 const QE = (x, y, z, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
 // A pistol in two hands: both palms on the sides of the grip, the hands lying along the barrel and tipped down by the
 // grip's rake (the firing hand high under the tang, the other wrapped over its fingers), thumbs forward along the frame.
-MODELS.usp45.hand = { r: QE(1.29, 0, 0), l: QE(1.0, 0.12, 0), thumb: [-0.55, 0, 0] };
-MODELS.glock17.hand = { r: QE(1.2, 0, 0), l: QE(0.92, 0.12, 0), thumb: [-0.55, 0, 0] };
-MODELS.tec9.hand = { r: QE(1.27, 0, 0), l: QE(0.98, 0.12, 0), thumb: [-0.55, 0, 0] };    // (its grip leans 13 degrees: between the two pistols')
-MODELS.mac11.hand = { r: QE(1.34, 0, 0), l: QE(1.05, 0.12, 0), thumb: [-0.55, 0, 0] };   // (a nearly upright grip: 5 degrees)
+// (wrist run, 4 Dec 2026: the support hand turned 22 degrees more toward the grip about both other axes (l: y 0.12 -> 0.5,
+// z 0 -> 0.4) and the shoulders held 28 cm behind the eyes (armsZ, was 5 cm), so both forearms come in straight behind the
+// gun: the firing wrist had been bent 88 degrees sideways and the support wrist 134 back, past what a wrist can do.)
+MODELS.usp45.hand = { r: QE(1.29, 0, 0), l: QE(1.0, 0.5, 0.4), thumb: [-0.55, 0, 0] };
+MODELS.glock17.hand = { r: QE(1.2, 0, 0), l: QE(0.92, 0.5, 0.4), thumb: [-0.55, 0, 0] };
+MODELS.tec9.hand = { r: QE(1.27, 0, 0), l: QE(0.98, 0.5, 0.4), thumb: [-0.55, 0, 0] };    // (its grip leans 13 degrees: between the two pistols')
+MODELS.mac11.hand = { r: QE(1.34, 0, 0), l: QE(1.05, 0.5, 0.4), thumb: [-0.55, 0, 0] };   // (a nearly upright grip: 5 degrees)
 const fitKey = (f) => Object.keys(f).sort().map((k) => k + '=' + f[k]).join(',');
 const BEAM = { geo: null, mat: null, dot: null, dotMat: null, lampMat: null, glowMat: null };
 function shared() {
@@ -810,6 +818,14 @@ function assemble(id, fit, o) {
     rl: { hold: [hm.x - 0.046 - hold.x, hm.y - 0.166 - hold.y, hm.z + 0.011 - hold.z], pouch: [-0.15 - hold.x, -0.426 - hold.y, 0.068 - hold.z] },
     eye: I.eye.clone(), zoom: I.zoom, hip: V(N.hip || D.hip), pistol: !!D.pistol, armsZ: D.armsZ, len: D.len, rearZ: D.rear === undefined ? null : D.stockOn && f.stock === D.stockOn ? D.stockRear : D.rear, emit: I.emit ? I.emit.clone() : null, beam, lamp, reticle, tris: G.tris,
   };
+  // palmTurn [x, y, z] (radians, applied z, y, x in the gun's frame; MODELS or its file entry): the support hand turned about the
+  // middle of its own palm, so the palm stays on the handguard while the wrist comes straight from the forearm (wrist run)
+  const pt = N.palmTurn || D.palmTurn, U = r.userData;
+  if (pt && !hand && !vg) {
+    const q0 = U.handL || QGL, rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(pt[0], pt[1], pt[2], 'ZYX')), pm = new THREE.Vector3(-WRIST.palm[0], WRIST.palm[1], WRIST.palm[2]).applyQuaternion(q0).add(hold), w0 = hold.clone();
+    U.handL = rq.multiply(q0); hold.sub(pm).applyQuaternion(rq.clone().multiply(q0.clone().invert())).add(pm);
+    const d = hold.clone().sub(w0); for (const k of ['hold', 'pouch']) { U.rl[k][0] -= d.x; U.rl[k][1] -= d.y; U.rl[k][2] -= d.z; }
+  }
   return r;
 }
 /** the gun a figure of this nation carries when nobody says otherwise: its default rifle, bare */

@@ -40,7 +40,7 @@ export function meleeView() {
       const hp = P['hand.pos'];
       R.pos.set(hp[0] + (ex ? ex.x : 0), hp[1] + (ex ? ex.y : 0), hp[2] + (ex ? ex.z : 0)).sub(arms.position);
       const hq = P['hand.q']; R.q.set(hq[0], hq[1], hq[2], hq[3]); if (ex) R.q.premultiply(_q.setFromEuler(_e.set(ex.rx, ex.ry, ex.rz, 'YXZ')));   // (the view's own small sway, turned on top)
-      R.curl = P.fingers; R.index = P.index; const tw = MOUNT.thumb, th = P.thumb; TH[0] = tw[0] * th; TH[1] = tw[1] * th; TH[2] = tw[2] * th; R.thumb = TH;
+      R.curl = P.fingers; R.index = P.index; R.pole = P['arm.pole']; const tw = MOUNT.thumb, th = P.thumb; TH[0] = tw[0] * th; TH[1] = tw[1] * th; TH[2] = tw[2] * th; R.thumb = TH;
       L.pos.set(MOUNT.left.pos[0], MOUNT.left.pos[1], MOUNT.left.pos[2]).sub(arms.position); L.q.setFromEuler(_e.set(MOUNT.left.rot[0] * D2R, MOUNT.left.rot[1] * D2R, MOUNT.left.rot[2] * D2R, 'XYZ'));
       poseArms(arms, R, L);
       // the fingers of the Blender-built hands (js/units/v2/fparms.js): the weapon's own hold (js/sim/v2/handposes.js), opened

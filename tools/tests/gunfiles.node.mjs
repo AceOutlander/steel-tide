@@ -21,7 +21,7 @@ const THREE = await import(THREE_URL);
 const stubKit = `data:text/javascript,import * as T from '${THREE_URL}'; const m = new T.MeshStandardMaterial(); export const kit = { rifle: () => m, glass: () => m, flash: () => m, brass: () => m };`;
 const src = readFileSync(join(REPO, 'js/units/v2/guns.js'), 'utf8')
   .replace("from 'three'", `from '${THREE_URL}'`).replace("from './humankit.js'", `from "${stubKit}"`)
-  .replace("from '../../core/arsenal.js'", `from '${url('js/core/arsenal.js')}'`).replace("from '../../gfx/perf.js'", `from "data:text/javascript,export const assetTier = () => '';"`);
+  .replace("from '../../core/arsenal.js'", `from '${url('js/core/arsenal.js')}'`).replace("from '../../sim/v2/handposes.js'", `from '${url('js/sim/v2/handposes.js')}'`).replace("from '../../gfx/perf.js'", `from "data:text/javascript,export const assetTier = () => '';"`);
 const tmp = join(mkdtempSync(join(tmpdir(), 'gunfiles-')), 'guns.mjs'); writeFileSync(tmp, src);
 const G = await import(pathToFileURL(tmp).href), A = await import(url('js/core/arsenal.js'));
 

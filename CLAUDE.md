@@ -535,8 +535,8 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   and its shoulder, elbow and wrist bones are still posed by `holdRifle`, `poseArms` and `reachArm` in human.js: the new
   model hangs on those three bones an arm (`fparms.dress(arms)`, which hides the figure's own arm meshes), so where a gun
   sits and where the wrists go did not change. Bones added and driven by `fparms.apply`: `elbow` (turned by half the
-  forearm's bend so the joint keeps its volume: three.js has no dual-quaternion skinning), `tw1` / `tw2` (a third and two
-  thirds of the wrist's roll), `palm` (the cup), three bones a finger (`idx`, `mid`, `rng`, `pnk`) and the thumb's three.
+  forearm's bend so the joint keeps its volume: three.js has no dual-quaternion skinning), `tw1` / `tw2` (since the wrist run half and
+  all of the forearm's roll, WRIST.twist), `palm` (the cup), three bones a finger (`idx`, `mid`, `rng`, `pnk`) and the thumb's three.
   Until the file is in, the code-built arms are drawn.
 - **Hand poses are data:** `js/sim/v2/handposes.js` (imports nothing): every finger joint of each named pose, in degrees,
   for the right hand. `gunHands(id, pistol, under)` names a gun's firing hand, the same with the finger on the trigger, and
@@ -581,6 +581,22 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   Machete chop, the stab's draw-back); no animation has a blur track any more (no after-images); the Butterfly Knife
   attacks with its handles closed. Third person plays the same tracks (human.js), so its swing matches the first person.
   Pictures: covers mega-phase2 `m5-pair-*.jpg`.
+- **Wrist run (4 Dec 2026): no twisted wrists.** human.js `armIK` (every arm: first person, third person, guns, blades,
+  shields) splits the turn a pose asks of the hand against its forearm into a twist about the forearm (the roll: + palm up)
+  and a swing (bend: + toward the palm; side: + toward the thumb). Limits in `WRIST` (js/sim/v2/handposes.js, placeholders):
+  bend ±70, side ±25, roll -90 .. +90. First the elbow swings round the shoulder-wrist line (up to `swivel` 80 degrees, kept
+  near last frame's place by `stick`) to where the wrist is least beyond its range; what is still beyond is held at the limit,
+  the hand turning about the middle of its palm (`palm`: the wrist moves, so the palm stays on the handle) and the arm reaching
+  again. The roll is the forearm's: on the first-person arm model (rig.tw) the forearm bone stays on its hinge and fparms.js
+  gives tw1 half and tw2 (the cuff) all of it, so the hand has only bend and side against the cuff; a figure without twist
+  bones puts `share3p` (0.7) on the forearm bone. Set `rig.wrist = {}` to read each arm's asked angles (tests).
+  Re-posed: the Navy Knife, Machete, Hatchet and Butterfly Knife are seated the other way round in the fist (melee.js
+  `MOUNT.grip`, TIPS moved with them) and held in front, the hand straight on a forearm that comes in from the lower right
+  (meleeanim.js idle `hand.rot` and the new `arm.pole` track, 1.6: the elbow out to the side); the Karambit the same way with
+  85 degrees of supination. Every animation key is now the held turn turned further about the camera's axes (`turnBy`), not
+  angles added one by one. Pistols: the shoulders 28 cm behind the eyes (`armsZ`) and the support hand turned (`hand.l`); long
+  guns: the support hand turned about its palm (`palmTurn` in MODELS). `tools/tests/wristshots.js` measures and pictures it all
+  (`all('after')`, `strip`, `natural(id, bend, side, roll)` gives a hand.rot). Pictures: mega-phase2 `w-pair-*.jpg`.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
   uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`; `close`: the camera on the hand, in section along the handle). `node tools/tests/meleecheck.node.mjs`
   checks the poses and the arm file too (60 checks, eight of them the hands').
