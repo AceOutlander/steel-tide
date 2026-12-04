@@ -95,7 +95,7 @@ export async function sheet(name, ids, n = 30, dir = DIR) {
 export async function kick(id, name, n = 10, ads = false, every = 1, dir = DIR, hold = 4) {
   const s = S(), u = await arm(id), I = s.input, src = s.gfx.renderer.domElement, frames = [];
   I.mrmb = ads; s.app.advance(0.7); I.mlmb = true;
-  for (let i = 0; i < n * every; i++) { s.app.advance(STEP); I.endFrame(); if (i === hold - 1) I.mlmb = false; if (i % every === 0) { s.app.present(0, false, false); const c = document.createElement('canvas'); c.width = src.width / 2; c.height = src.height / 2; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); frames.push({ c, t: (i + 1) * STEP, shots: u.shots }); } }
+  for (let i = 0; i < n * every; i++) { s.app.advance(STEP); I.endFrame(); if (i === hold - 1) I.mlmb = false; s.app.present(STEP, true, false); if (i % every === 0) { const c = document.createElement('canvas'); c.width = src.width / 2; c.height = src.height / 2; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); frames.push({ c, t: (i + 1) * STEP, shots: u.shots }); } }
   I.mlmb = false; I.mrmb = false; s.app.advance(0.5);
   const cw = frames[0].c.width, ch = frames[0].c.height, cols = 5, rows = Math.ceil(frames.length / cols), out = document.createElement('canvas');
   out.width = cols * (cw + 4) + 4; out.height = rows * (ch + 4) + 4; const g = out.getContext('2d'); g.fillStyle = '#0b0d10'; g.fillRect(0, 0, out.width, out.height); g.font = '600 13px system-ui, sans-serif'; g.textBaseline = 'top';
