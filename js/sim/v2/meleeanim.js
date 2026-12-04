@@ -189,6 +189,8 @@ function karambit() {
       [2.3, [1.0, -0.2, 0], 'io'], [2.8, [1.0, -0.8, 0], 'io'], [3.12, [0.4, -0.5, 0.3], 'in'], [3.24, [0.8, -0.5, 0], 'out'], [3.6, [0.8, -0.4, 0]], [3.7, [-0.7, 0.2, 0.4], 'in'], [4.0, [0, 0, 0], 'out']],
     blur: [[0.42, 0], [0.5, 1, 'io'], [0.72, 1], [0.8, 0, 'io'], [1.26, 0], [1.32, 0.9, 'io'], [1.46, 0.9], [1.54, 0, 'io'], [3.3, 0], [3.36, 1, 'io'], [3.56, 1], [3.64, 0, 'io']],
   } };
+  // (Karambit run) the hand stays sharp: no after-images in the draw and the look either
+  A.equip.tracks.blur = [[0, 0]]; A.inspect.tracks.blur = [[0, 0]];
   return A;
 }
 
@@ -320,6 +322,34 @@ export function sampleMelee(id, name, t, len, out = {}) {
   const hr = A && A.tracks['hand.rot'], q = out['hand.q'] || (out['hand.q'] = [0, 0, 0, 1]);
   if (hr) turnAt(hr, tt, q); else quatOf(out['hand.rot'], q);
   return out;
+}
+// ---- where the blade goes (the Karambit run): a weapon's blade tip in the hand's own frame (the frame of the hand.rot
+// tracks, from the wrist), measured on the model as it sits in the first-person fist (tools/tests/meleeshots.js tipCheck).
+// The strike's reach follows the tip's path (js/sim/soldier.js meleeLand): a weapon listed here hits what lies in the arc
+// its tip sweeps through around the moment it lands, not a fixed cone ahead.
+export const TIPS = { karambit: [-0.0175, -0.078, 0.114] };
+/** the blade tip of weapon `id` in animation `name` (its own seconds t0 .. t1, n samples), in the first-person camera's
+ * frame (x right, y up, -z ahead, from the eyes) -> [[x, y, z], ...], or null for a weapon without a measured tip */
+export function tipPath(id, name, t0, t1, n = 9, out = []) {
+  const tip = TIPS[id]; if (!tip) return null; const P = {}; out.length = 0;
+  for (let i = 0; i < n; i++) {
+    sampleMelee(id, name, t0 + ((t1 - t0) * i) / Math.max(1, n - 1), 0, P); const q = P['hand.q'], p = P['hand.pos'], [x, y, z] = tip;
+    // the tip turned by the hand's quaternion [qx, qy, qz, qw] (v + 2w(q x v) + 2 q x (q x v)), then moved to the wrist
+    const cx = q[1] * z - q[2] * y, cy = q[2] * x - q[0] * z, cz = q[0] * y - q[1] * x, dx = q[1] * cz - q[2] * cy, dy = q[2] * cx - q[0] * cz, dz = q[0] * cy - q[1] * cx;
+    out.push([p[0] + x + 2 * (q[3] * cx + dx), p[1] + y + 2 * (q[3] * cy + dy), p[2] + z + 2 * (q[3] * cz + dz)]);
+  }
+  return out;
+}
+/** the arc a strike sweeps: [from, to] bearings (radians, + to the right of straight ahead) of the tip between 80 ms before
+ * the strike lands and 60 ms after, measured from where the tip rests in the held pose (the fist is held to the right of the
+ * eyes, so the sweep is taken about straight ahead, not about the fist), widened by `pad` either side; null for a weapon
+ * without a measured tip */
+export function strikeArc(id, name, pad = 0.2) {
+  const A = animOf(id, name); if (!A || A.hit === undefined) return null;
+  const path = tipPath(id, name, Math.max(0, A.hit - 0.08), Math.min(A.len, A.hit + 0.06)); if (!path) return null;
+  const r = tipPath(id, '', 0, 0, 1)[0], b0 = Math.atan2(r[0], -r[2]);
+  let a0 = Infinity, a1 = -Infinity; for (const p of path) { const b = Math.atan2(p[0], -p[2]) - b0; a0 = Math.min(a0, b); a1 = Math.max(a1, b); }
+  return [a0 - pad, a1 + pad];
 }
 /** when in animation `name` the strike lands, as a share of its length (for the checks; the game's own timing is the config's) */
 export function hitShare(id, name) { const A = animOf(id, name); return A && A.hit !== undefined ? A.hit / A.len : -1; }

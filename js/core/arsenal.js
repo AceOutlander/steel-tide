@@ -471,8 +471,11 @@ export function meleeFor(all = false) { return MELEE.filter((m) => all || m.read
  * Does a strike with this weapon reach? All in the striker's frame: x = metres to his right, f = metres in front of him,
  * dy = how much higher the other stands. Pure arithmetic, so Node can check it.
  */
-export function meleeHits(id, x, f, dy = 0) {
+export function meleeHits(id, x, f, dy = 0, arc = null) {
   const m = MELEE_BY[id] || MELEE_BY[MELEE_DEFAULT];
+  // arc: [from, to] bearings (radians, + to the right) the blade's tip sweeps through (js/sim/v2/meleeanim.js strikeArc): a
+  // weapon whose path is measured hits what lies in that arc within its reach, instead of within `width` of straight ahead
+  if (arc) { const b = Math.atan2(x, f); return f > 0 && Math.hypot(x, f) <= m.reach && b >= arc[0] && b <= arc[1] && Math.abs(dy) <= MELEE_RULES.height; }
   return f > 0 && Math.hypot(x, f) <= m.reach && Math.abs(x) <= m.width && Math.abs(dy) <= MELEE_RULES.height;
 }
 /**

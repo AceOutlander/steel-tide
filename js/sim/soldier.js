@@ -7,7 +7,7 @@ import { world } from '../world/world.js';
 import { V3, clamp, lerp, wrapPi, rand, inZones } from '../core/util.js';
 import { GUN, ATT, gunStats, HANDLING, LIGHT, AWARE, CLASS_NAMES, SHIELD, shieldRect, shieldRound, MELEE_BY, MELEE_DEFAULT, MELEE_RULES, meleeHits, meleeBlocked } from '../core/arsenal.js';
 import { loadout } from '../core/loadout.js';
-import { animOf } from './v2/meleeanim.js';
+import { animOf, strikeArc } from './v2/meleeanim.js';
 import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
@@ -186,11 +186,11 @@ export class Soldier extends Unit {
   }
   // the strike lands: the nearest enemy marine within the weapon's reach and width dies, unless his raised shield is in the way
   meleeLand() {
-    const M = this.melee, s = Math.sin(this.look), c = Math.cos(this.look); let best = null, bd = 1e9;
+    const M = this.melee, s = Math.sin(this.look), c = Math.cos(this.look), arc = strikeArc(M.id, M.anim); let best = null, bd = 1e9;
     for (const e of world.units) {
       if (e.kind !== 'soldier' || e === this || !e.alive || e.nation === this.nation || e.aboard) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, f = -s * dx - c * dz, x = c * dx - s * dz;
-      if (!meleeHits(M.id, x, f, e.pos.y - this.pos.y)) continue;
+      if (!meleeHits(M.id, x, f, e.pos.y - this.pos.y, arc)) continue;
       const d = Math.hypot(x, f); if (d < bd) { bd = d; best = e; }
     }
     if (!(world.t - this.noiseT < AWARE.heard && this.noiseR > 12)) { this.noiseT = world.t; this.noiseR = 12; }   // a scuffle is heard close by (a shot just fired still carries further)
