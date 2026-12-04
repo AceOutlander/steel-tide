@@ -32,7 +32,7 @@ PROBE = '--probe' in ARGS; FAST = '--fast' in ARGS
 WORK = os.path.join(tempfile.gettempdir(), 'steel-tide-weapons')
 PREVIEW = arg('--preview', os.path.join(WORK, 'preview'))
 OUT = os.path.join(REPO, 'assets', 'weapons')
-GROUPS = ('body', 'mag', 'irons', 'stock', 'cock', 'charge', 'bolt')   # stock: a stock that moves (the SMGs' retractable stocks): its own node
+GROUPS = ('body', 'mag', 'irons', 'stock', 'cock', 'charge', 'bolt', 'hider')   # stock: a stock that moves (the SMGs' retractable stocks): its own node; hider: a fixed flash hider drawn only while the muzzle slot is empty (the M4A1's A2)
 SMALL = ('irons', 'cock', 'charge', 'bolt')   # small parts of their own (a cocking handle, a charging handle, a bolt): near and mid levels only
 MATS = {}; PARTS = []
 

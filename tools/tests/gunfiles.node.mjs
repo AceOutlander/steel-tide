@@ -94,10 +94,10 @@ for (const id of list.guns) {
       const r = G.buildGun(id, { sight, under, muzzle, stock }, { lod, fp, ret: 'red' }), u = r.userData; r.updateMatrixWorld(true); built++;
       const names = []; r.traverse((o) => names.push(o.name)); const hasN = (re) => names.some((n) => re.test(n)), fail = (why) => { if (!bad) bad = `${sight}|${under}|${muzzle}|${stock}|lod${lod}|fp${+fp}: ${why}`; };
       if (!hasN(new RegExp(`^${id}_lod${lod}$`))) fail('wrong detail level');
-      // a figure's gun (not first person) at the mid and far levels is ONE mesh: body, magazine, iron sights and fitted parts welded
+      // a figure's gun (not first person) at the mid and far levels is ONE mesh: body, magazine, iron sights, a fixed flash hider (the M4A1's A2, while the muzzle slot is empty) and fitted parts welded
       // (a sight that is still a stand-in is not a file: it stays a mesh of its own beside the welded one, at the near and mid levels)
       const one = !fp && lod >= 1, nFit = [sight, under, muzzle].filter(filed).length, standIn = !!sight && !filed(sight);
-      if (one) { const ms = []; r.traverse((o) => { if (o.isMesh && !/^(lamp|lampglow|laser)$/.test(o.name)) ms.push(o); }); const want = 12 * (2 + (hasStock && (!onlyOn || stock === onlyOn) ? 1 : 0) + (lod < 2 ? ownParts.length + nFit + (sight ? 0 : 1) : 0)), weld = ms.filter((o) => o.geometry.index);
+      if (one) { const ms = []; r.traverse((o) => { if (o.isMesh && !/^(lamp|lampglow|laser)$/.test(o.name)) ms.push(o); }); const want = 12 * (2 + (hasStock && (!onlyOn || stock === onlyOn) ? 1 : 0) + (d.nodes['hider_lod' + lod] && !muzzle ? 1 : 0) + (lod < 2 ? ownParts.length + nFit + (sight ? 0 : 1) : 0)), weld = ms.filter((o) => o.geometry.index);
         if (weld.length !== 1 || ms.length !== 1 + (standIn && lod < 2 ? 1 : 0) || weld[0].geometry.index.count / 3 !== want || !weld[0].geometry.attributes.color || weld[0].material.map) fail('not one welded mesh of ' + want + ' triangles: ' + ms.map((o) => o.name + ' ' + (o.geometry.index ? o.geometry.index.count / 3 : 'loose')).join(', ')); }
       if (hasN(/^irons/) !== (!sight && lod < 2 && !one)) fail('iron sights shown or hidden wrongly');
       // the stock: its own mesh (welded in for a figure at the mid and far levels), moved forward by ap_stockin when it is pushed in

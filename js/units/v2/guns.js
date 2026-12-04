@@ -140,7 +140,7 @@ const MODELS = {
   mp5: {
     len: 0.69, k: 1, ap: { sight: [0, 0.0805, -0.03], under: [0, 0, -0.25], muzzle: [0, 0.034, -0.366] }, eye: [0, 0.0905, 0.162], butt: [0, 0.03, 0.312], eject: [0.019, 0.046, -0.098],
     wristR: [0.031, -0.0895, 0.123], hold: [0, 0.028, -0.228], mag: [0, -0.005, -0.089], hip: [0.105, -0.162, -0.37], stockIn: 0.15,
-    file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.056 },
+    file: { wristR: [0.031, -0.085, 0.108], cradle: 0.6, back: 0.056, butt: [0, 0.03, 0.334] },   // (item 7: the file's stock is drawn out 22 mm further than the stand-in's, to the real 700 mm)
     build(P, M, hi, optic, fit) {
       const mt = K.metal, pl = K.poly, dk = K.dark, sz = fit && fit.stock === 'collapsed' ? -0.15 : 0;
       P.box(0.036, 0.062, 0.28, 0, 0.043, -0.015, mt); P.box(0.031, 0.05, 0.058, 0, -0.008, -0.093, mt);    // receiver, magazine well
@@ -547,7 +547,7 @@ function parse(scene) {
       for (const k of ['map', 'normalMap', 'aoMap']) { const t = o.material[k]; if (t) t.anisotropy = 4; }
       const m = /^(.*?)_lod(\d)$/.exec(nm);
       if (nm === 'reticle') rec.reticle = o;
-      else if (m) { const L = rec.lods[+m[2]] || (rec.lods[+m[2]] = {}); L[m[1] === 'mag' || m[1] === 'irons' || m[1] === 'stock' || OWN_PARTS.includes(m[1]) ? m[1] : 'body'] = o; }   // (stock: a stock that moves, the SMGs')
+      else if (m) { const L = rec.lods[+m[2]] || (rec.lods[+m[2]] = {}); L[m[1] === 'mag' || m[1] === 'irons' || m[1] === 'stock' || m[1] === 'hider' || OWN_PARTS.includes(m[1]) ? m[1] : 'body'] = o; }   // (stock: a stock that moves, the SMGs'; hider: a fixed flash hider, drawn while the muzzle slot is empty)
       else if (nm === 'mag' || nm === 'irons') { for (let l = 0; l < 3; l++) { const L = rec.lods[l] || (rec.lods[l] = {}); if (!L[nm]) L[nm] = o; } }
       else rec.extras.push(o);
     } else if (/^ap_/.test(nm)) { const k = nm.slice(3); rec.ap[k] = o.getWorldPosition(new THREE.Vector3()); rec.k[k] = o.getWorldScale(_v).x || 1; rec.props[k] = o.userData || {}; }
@@ -754,14 +754,14 @@ function assemble(id, fit, o) {
   let mag = null, reticle = null; const own = {}, stockOn = !D.stockOn || f.stock === D.stockOn;   // (a stock drawn only when it is fitted: the MAC-11's)
   const merged = !!file && !o.fp && lod >= 1 && guns.merge;   // a figure's gun at the mid and far levels: one mesh
   if (merged) {
-    const L = pick(file, lod), parts = []; if (L.body) parts.push({ src: L.body, m: null }); if (L.irons && !f.sight) parts.push({ src: L.irons, m: null }); if (L.mag) parts.push({ src: L.mag, m: null });
+    const L = pick(file, lod), parts = []; if (L.body) parts.push({ src: L.body, m: null }); if (L.irons && !f.sight) parts.push({ src: L.irons, m: null }); if (L.mag) parts.push({ src: L.mag, m: null }); if (L.hider && !f.muzzle) parts.push({ src: L.hider, m: null });
     if (L.stock && stockOn) parts.push({ src: L.stock, m: I.stockZ ? new THREE.Matrix4().makeTranslation(0, 0, I.stockZ) : null });
     for (const k of OWN_PARTS) if (L[k]) parts.push({ src: L[k], m: null });
     if (lod < 2) for (const a of I.fileAtt) { const La = pick(FILES.att.get(a.file), 1); if (La.body) parts.push({ src: La.body, m: new THREE.Matrix4().compose(a.pos, _q.identity(), new THREE.Vector3(a.k, a.k, a.k)) }); }
     const mm = new THREE.Mesh(mergedGeometry(id + '|' + fitKey(f) + '|' + lod + '|' + guns.version + '|' + (assetTier() || ''), parts), kit.rifle()); mm.name = id + '_lod' + lod; mm.castShadow = lod < 2; r.add(mm);
     mag = new THREE.Object3D(); mag.name = 'mag'; r.add(mag);   // (the magazine is part of the one mesh: it stays in the gun through a reload seen from this far)
   } else if (file) { // the file: one detail level, its magazine free to move, its iron sights taken off under an optic
-    const L = pick(file, lod); if (L.body) r.add(meshOfFile(L.body, lod < 2)); if (L.irons && !f.sight) r.add(meshOfFile(L.irons, lod < 1));
+    const L = pick(file, lod); if (L.body) r.add(meshOfFile(L.body, lod < 2)); if (L.irons && !f.sight) r.add(meshOfFile(L.irons, lod < 1)); if (L.hider && !f.muzzle) r.add(meshOfFile(L.hider, lod < 2));   // (the A2 flash hider: a muzzle device fitted takes its place on the threads)
     if (L.stock && stockOn) { const st = meshOfFile(L.stock, lod < 2); st.position.z += I.stockZ; r.add(st); }   // the stock: drawn out, or pushed in
     for (const k of OWN_PARTS) if (L[k]) { const pm = meshOfFile(L[k], false); own[k] = pm; r.add(pm); }
     mag = L.mag ? meshOfFile(L.mag, lod < 1) : new THREE.Object3D(); mag.name = 'mag'; r.add(mag);

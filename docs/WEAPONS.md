@@ -139,8 +139,13 @@ Meshes and parts:
   `userData.parts` (first person and near figures; welded in at the mid level of a figure, gone at the far one).
   NOTHING MOVES THEM YET: in first person the M4A1 moves only its magazine (out and in during a reload, js/sim/v2/fpview.js),
   nothing when it fires, and the submachine guns do the same. The parts are there for a firing or cocking animation later.
+- `hider_lod0`, `hider_lod1`, `hider_lod2` (the M4A1 since item 7): a FIXED flash hider (the A2 birdcage) over the
+  bare threads, as its own object at each level. Drawn only while the muzzle slot is empty: a fitted muzzle device takes
+  its place on the threads (guns.js `assemble`, welded in at the mid and far levels of a figure the same way). It changes
+  no point: `ap_muzzle` stays the crown under it, and the flash (drawn 6 cm ahead of the crown, fpview) and the first
+  tracer streak already start just ahead of its 45 mm. In the gun kit `gk.add(part, 'hider')`.
 - One material, one texture set (base colour, normal, occlusion-roughness-metal) for all of it.
-- The muzzle is bare: threads under a thread protector 17 mm across and about 15 mm long, its front face at `ap_muzzle`.
+- The muzzle is bare (on the M4A1, under its A2 `hider` part): threads under a thread protector 17 mm across and about 15 mm long, its front face at `ap_muzzle`.
   Muzzle devices are built with a rear collar that reaches back over it (below). A pistol's protector is smaller
   (16.4 mm across on the USP .45, 15 mm on the Glock 17, 12 mm long) and the pistol-sized devices' collars fit it.
 - A pistol's fixed sights: the rear notch is the `irons` (an optic takes its place: `ap_sight` is where it stood);
@@ -291,9 +296,9 @@ magazine and iron sights in brackets):
 
 | File | near | mid | far | Textures | File | Small copy (m/) |
 |---|---|---|---|---|---|---|
-| `m4a1` | 10,682 (12,034) | 4,272 (4,810) | 1,500 (1,542) | 3 x 2048 | 1,117 KB | 3 x 1024, 531 KB |
+| `m4a1` (item 7, with the A2 `hider` in the brackets) | 16,560 (19,276) | 6,624 (7,706) | 1,500 (1,860) | 3 x 2048 | 1,343 KB | 3 x 1024, 659 KB |
 | `aug` | 5,448 (6,536) | 2,178 (2,612) | 1,500 (1,540) | 3 x 2048 | 862 KB | 3 x 1024, 382 KB |
-| `mp5` (with its stock and small parts too) | 5,828 (7,674) | 2,330 (3,064) | 1,500 (1,702) | 3 x 2048 | 909 KB | 3 x 1024, 415 KB |
+| `mp5` (with its stock and small parts too; item 7) | 7,202 (9,048) | 2,880 (3,614) | 1,500 (1,702) | 3 x 2048 | 1,028 KB | 3 x 1024, 463 KB |
 | `mpx` (with its stock and small parts too) | 5,628 (7,802) | 2,250 (3,116) | 1,500 (1,760) | 3 x 2048 | 933 KB | 3 x 1024, 435 KB |
 | the ten 1x sights (run 6: `holo_a` to `holo_d`, `reflex_a` to `reflex_c`, `reddot_a` to `reddot_c`) | 1,326 to 3,678 | 596 to 1,654 | | 3 x 1024 | 105 to 264 KB | 3 x 512, 52 to 131 KB |
 | a pistol's three (`p_reflex_a`, `p_reflex_c`, `p_reddot_b`) | 1,034 to 1,088 | 464 to 488 | | 3 x 512 | 52 to 55 KB | 3 x 256, 31 to 33 KB |

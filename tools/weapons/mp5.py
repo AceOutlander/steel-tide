@@ -5,7 +5,7 @@
 # drum rear sight (the `irons`), a polymer trigger housing with its grip, a slim handguard with a rail underneath, a
 # curved 30-round steel magazine just ahead of the trigger guard, a short rail on the receiver for the sights, and the
 # retractable stock: two rods that slide along the receiver's sides and a curved butt plate (the `stock`: its own node,
-# drawn out here; pushed in it moves forward by ap_stockin). 693 mm drawn out, 543 mm pushed in. No marks, no text.
+# drawn out here; pushed in it moves forward by ap_stockin). 700 mm drawn out, 550 mm pushed in (item 7: as the real MP5A3). No marks, no text.
 # Frame: docs/WEAPONS.md. Outlines are (f, y): f = metres forward of the top of the pistol grip.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,15 +18,29 @@ TY = 0.059      # the axis of the bolt housing and the cocking tube above it
 RT = 0.0805     # the top of the rail
 LINE = 0.0905   # the iron sight line
 SLIDE = 0.15    # how far the stock pushes in
+STX = 0.022     # item 7: the stock drawn out 22 mm further, to the real 700 mm (550 mm pushed in)
+
+def brail(*a, **k):
+    r = rail(*a, **k); r['bev'] = [0.0003, 1, 30.0]; return r   # (item 7: every tooth's edges broken)
 
 def lerp(a, b, t): return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
+def finishes():
+    """Item 7: black lacquer over phosphated pressed steel (satin, a little metal through it), matte black polymer, a
+    parkerised steel for the small parts, a blued steel magazine; each its own roughness; light wear on the edges only."""
+    S = gk.surface
+    S('poly', (0.0085, 0.0085, 0.009), 0.74, 0.0, wearcol=(0.04, 0.04, 0.04), wear=0.5, wear_rough=0.55, wear_metal=0.0, grain=(800, 0.35), scuff=0.25)
+    S('grip', (0.008, 0.008, 0.0085), 0.8, 0.0, wearcol=(0.035, 0.035, 0.035), wear=0.4, wear_rough=0.5, wear_metal=0.0, grain=(700, 0.2), pattern=gk.studs(620, 0.55, 0.0006))
+    S('steel', (0.031, 0.033, 0.03), 0.66, 0.45, wearcol=(0.33, 0.33, 0.33), wear=0.55, grain=(1700, 0.22), scuff=0.4)
+    S('knurl', (0.03, 0.031, 0.031), 0.6, 0.5, wearcol=(0.34, 0.34, 0.35), wear=0.5, grain=(1300, 0.12), pattern=gk.studs(900, 0.6, 0.0004))
+
 def build():
+    finishes()
     gk.surface('hguard', (0.013, 0.013, 0.014), 0.58, 0.0, wearcol=(0.07, 0.07, 0.07), wear=0.6, wear_rough=0.42, wear_metal=0.0, grain=(700, 0.3), pattern=gk.ribs(2, 0.0085, 0.8, 0.0008))
     gk.surface('blued', (0.021, 0.024, 0.031), 0.36, 0.8, wearcol=(0.4, 0.41, 0.43), wear=0.55, grain=(1400, 0.07))                 # a blued steel magazine
-    gk.surface('paint', (0.022, 0.022, 0.024), 0.5, 0.5, wearcol=(0.38, 0.38, 0.39), wear=0.75, grain=(1000, 0.14))                 # black-painted pressed steel
+    gk.surface('paint', (0.017, 0.017, 0.019), 0.48, 0.35, wearcol=(0.36, 0.36, 0.37), wear=0.5, grain=(1000, 0.14), scuff=0.5)                 # black-painted pressed steel
     # ---- the receiver: flat pressed sides under the round bolt housing, ejection port on the right, the end cap
-    rc = side('receiver', [(-0.125, 0.034), (-0.125, 0.05), (0.155, 0.05), (0.155, 0.016), (0.124, 0.012), (-0.088, 0.012)], 0.032, mat='paint', bevel=0.0025, seg=2)
+    rc = gk.loft('receiver', [(-0.125, 0.034, 0.058, 0.0175), (-0.088, 0.012, 0.058, 0.0175), (0.124, 0.012, 0.058, 0.0175), (0.155, 0.016, 0.058, 0.0175)], 28, 2.7, 'paint')   # rounded stamped steel, 35 mm across
     cut(rc, box('port', (0.012, 0.017, 0.056), (0.0165, 0.046, -0.098), mat='steel', bevel=0))
     add(rc)
     hs = cyl('housing', 0.0188, 0.125, -0.155, (0, TY - 0.002), 'z', 28, 'paint', bevel=0.0012)
@@ -35,19 +49,19 @@ def build():
     add(box('bolt', (0.004, 0.0145, 0.054), (0.0128, 0.046, -0.098), mat='bolt', bevel=0.0005), small=True)
     add(box('bolt_slot', (0.003, 0.004, 0.018), (0.0138, 0.048, -0.086), mat='steel', bevel=0), small=True)
     for s in (-1, 1):   # the pressed ribs along each side, the weld line of the housing
-        add(box('rib', (0.0016, 0.006, 0.105), (s * 0.0162, 0.026, 0.045), mat='paint', bevel=0.0007), small=True)
-        add(box('rib_f', (0.0016, 0.006, 0.05), (s * 0.0162, 0.026, -0.036), mat='paint', bevel=0.0007), small=True)
+        add(box('rib', (0.0016, 0.006, 0.105), (s * 0.0171, 0.026, 0.045), mat='paint', bevel=0.0007), small=True)
+        add(box('rib_f', (0.0016, 0.006, 0.05), (s * 0.0171, 0.026, -0.036), mat='paint', bevel=0.0007), small=True)
     add(extrude('endcap', gk.rrect(-0.0195, 0.029, 0.0195, 0.0785, 0.013), 0.125, 0.137, 'xy', mat='paint', bevel=0.0015))
     add(box('cap_ears', (0.056, 0.016, 0.012), (0, 0.045, 0.131), mat='paint', bevel=0.002))
     add(box('stock_lever', (0.012, 0.007, 0.016), (0, 0.0265, 0.129), mat='steel', bevel=0.0015), small=True)
     add(cyl('sling_stud', 0.0038, -0.0245, -0.0175, (0.068, 0.11), 'x', 8, 'steel', bevel=0.0006), small=True)
     add(cyl('trunnion', 0.0198, -0.122, -0.155, (0, TY - 0.002), 'z', 28, 'paint', bevel=0.001))
-    add(rail('rail_receiver', -0.04, 0.105, RT, base=0.004))   # a low claw-mount rail sitting on the tube
+    add(brail('rail_receiver', -0.04, 0.105, RT, base=0.004))   # a low claw-mount rail sitting on the tube
     for f in (-0.028, 0.032, 0.092):   # the rail's claw clamps
         for s in (-1, 1): add(box('rail_claw', (0.0045, 0.014, 0.014), (s * 0.0132, RT - 0.0115, -f), (0, 0, s * 0.35), mat='steel', bevel=0.0012), small=True)
     # ---- the trigger housing (polymer) with its grip, guard, trigger, selector
     add(side('lower', [(-0.086, 0.015), (0.066, 0.015), (0.066, -0.008), (-0.002, -0.0125), (-0.008, -0.022), (-0.075, -0.0245), (-0.083, -0.014), (-0.087, -0.001)], 0.0318, mat='grip', bevel=0.004, seg=3))
-    add(side('grip', [(-0.006, -0.012), (-0.014, -0.03), (-0.0125, -0.04), (-0.02, -0.052), (-0.034, -0.09), (-0.0415, -0.111), (-0.048, -0.1155), (-0.083, -0.104), (-0.0875, -0.096), (-0.081, -0.07), (-0.073, -0.04), (-0.07, -0.02), (-0.07, -0.012)], 0.031, mat='grip', bevel=0.006, seg=3))   # raked, its foot square to its own axis; it runs up into the housing: one moulding
+    add(gk.shell('grip', [(-0.006, -0.006, -0.068, 0.0138), (-0.03, -0.014, -0.0705, 0.0138), (-0.042, -0.0135, -0.072, 0.0138), (-0.052, -0.02, -0.0745, 0.014), (-0.07, -0.0266, -0.0795, 0.014), (-0.09, -0.034, -0.0855, 0.014), (-0.103, -0.0385, -0.0875, 0.0137), (-0.109, -0.0405, -0.0865, 0.0127), (-0.1125, -0.042, -0.0835, 0.0105)], 28, 3.0, 2.3, 'grip'))   # slim: 28 mm across (was 31)   # raked, its foot square to its own axis; it runs up into the housing: one moulding
     add(side('guard', band([(-0.002, -0.013), (0.003, -0.04), (0.014, -0.0465), (0.05, -0.0465), (0.06, -0.038), (0.064, -0.012)], 0.003), 0.014, mat='poly', bevel=0.0009))
     add(side('trigger', band([(0.022, -0.01), (0.023, -0.02), (0.0265, -0.029), (0.032, -0.036)], 0.0052, 0.003), 0.0062, mat='steel', bevel=0.0012), small=True)
     add(cyl('selector_hub', 0.0052, -0.0188, -0.0155, (0.004, 0.006), 'x', 10, 'steel', bevel=0.0005), small=True)
@@ -81,7 +95,7 @@ def build():
     gk.muzzle_cap(0.352, 0.366, BY)
     add(gk.loft('handguard', [(0.156, 0.007, 0.05, 0.0155), (0.163, 0.0045, 0.0515, 0.0172), (0.23, 0.0058, 0.051, 0.0162), (0.284, 0.0072, 0.05, 0.0148), (0.2915, 0.01, 0.049, 0.0128)], 24, 3.0, 'hguard'))
     add(cyl('hg_pin', 0.0032, -0.0158, 0.0158, (0.016, -0.279), 'x', 8, 'steel', bevel=0.0005), small=True)
-    add(rail('rail_under', 0.172, 0.284, BY, PI, (0, BY), base=0.0075))
+    add(brail('rail_under', 0.172, 0.284, BY, PI, (0, BY), base=0.0075))
     # ---- the magazine: thirty rounds, curved, blued steel with two pressed ribs and a floor plate
     # straight in the well, then an arc of radius MR about a point in front of it: the foot swings forward (a banana)
     MR, MA, HW, Y0, FC, N = 0.24, 0.62, 0.0175, -0.03, 0.089, 9; C = (FC + MR, Y0); cs, sn = gk.math.cos, gk.math.sin
@@ -100,10 +114,10 @@ def build():
     add(cyl('rs_screw', 0.0032, 0.0995, 0.1005, (0, 0.072), 'y', 8, 'knurl', bevel=0), 'irons', True)
     # ---- the retractable stock, drawn out: two rods along the receiver's sides, the fork and the curved butt plate
     for s in (-1, 1):
-        add(cyl('stock_rod', 0.004, 0.085, 0.297, (s * 0.0222, 0.045), 'z', 10, 'steel', bevel=0.0006), 'stock')
-        add(box('stock_fork', (0.011, 0.02, 0.016), (s * 0.02, 0.045, 0.293), mat='paint', bevel=0.003), 'stock')
-    add(side('butt', [(-0.288, 0.083), (-0.3, 0.0875), (-0.3085, 0.07), (-0.3125, 0.04), (-0.312, 0.012), (-0.3065, -0.012), (-0.2975, -0.0285), (-0.287, -0.0265), (-0.2945, -0.01), (-0.2985, 0.014), (-0.2985, 0.045), (-0.2945, 0.07)], 0.033, mat='paint', bevel=0.0035, seg=2), 'stock')
-    add(side('butt_web', [(-0.287, 0.062), (-0.2985, 0.062), (-0.2985, 0.028), (-0.287, 0.028)], 0.05, mat='paint', bevel=0.003), 'stock')
+        add(cyl('stock_rod', 0.004, 0.085, 0.297 + STX, (s * 0.0222, 0.045), 'z', 10, 'steel', bevel=0.0006), 'stock')
+        add(box('stock_fork', (0.011, 0.02, 0.016), (s * 0.02, 0.045, 0.293 + STX), mat='paint', bevel=0.003), 'stock')
+    add(side('butt', [(-0.31, 0.083), (-0.322, 0.0875), (-0.3305, 0.07), (-0.3345, 0.04), (-0.334, 0.012), (-0.3285, -0.012), (-0.3195, -0.0285), (-0.309, -0.0265), (-0.3165, -0.01), (-0.3205, 0.014), (-0.3205, 0.045), (-0.3165, 0.07)], 0.033, mat='paint', bevel=0.0035, seg=2), 'stock')
+    add(side('butt_web', [(-0.309, 0.062), (-0.3205, 0.062), (-0.3205, 0.028), (-0.309, 0.028)], 0.05, mat='paint', bevel=0.003), 'stock')
 
 NODES = {
     'ap_sight': (0, RT, -0.03), 'ap_under': (0, 0.0, -0.25), 'ap_muzzle': (0, BY, -0.366), 'ap_mag': (0, -0.005, -0.089),
