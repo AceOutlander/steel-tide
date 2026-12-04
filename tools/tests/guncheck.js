@@ -566,7 +566,8 @@ export async function armory() {
           if (!bench || bench.id !== g.id) bad.push(g.id + ': not on the bench');
           const slots = [...new Set(qa('[data-gsslot]').map((x) => x.dataset.gsslot))].join(); if (slots !== A.SLOT_ORDER.filter((k) => g.slots[k]).join()) bad.push(g.id + ': slots ' + slots);
           if (ids() !== g.slots.sight.join() || qa('[data-gsslot="under"]').length !== 1 + g.slots.under.length || qa('[data-gsslot="muzzle"]').length !== (g.slots.muzzle ? 1 + g.slots.muzzle.length : 0)) bad.push(g.id + ': its parts are not all listed');
-          if (g.slots.stock) { click('[data-gsslot="stock"][data-gsatt="wirestock"]'); await wait(60); const up = qa('#hinfo .gsbar em.up').length, down = qa('#hinfo .gsbar em.down').length, f = menus.showing.gun && menus.showing.gun.fit.stock, shown = !!(menus.showing.gun && menus.showing.gun.stock);
+          if (g.slots.stock) { click('[data-gsslot="stock"][data-gsatt="wirestock"]'); for (let i = 0; i < 60 && !(menus.showing.gun && menus.showing.gun.stock); i++) await wait(60);   // (in a battle the gun files load only once the bench is first opened: the bench is rebuilt with the stock when its file arrives)
+            const up = qa('#hinfo .gsbar em.up').length, down = qa('#hinfo .gsbar em.down').length, f = menus.showing.gun && menus.showing.gun.fit.stock, shown = !!(menus.showing.gun && menus.showing.gun.stock);
             if (!(up >= 1 && down >= 1 && f === 'wirestock' && shown && /Wire Stock/.test(q('#hinfo').textContent))) bad.push(g.id + ': the wire stock tried on changes no bar, or not the bench: ' + [up, down, f, shown].join(' '));
             click('[data-gsslot="stock"][data-gsatt=""]'); await wait(60); if (!/No stock/.test(q('[data-gsslot="stock"][data-gsatt=""]').textContent) || menus.showing.gun.fit.stock !== '' || menus.showing.gun.stock) bad.push(g.id + ': no stock is not the standard'); }
         }
