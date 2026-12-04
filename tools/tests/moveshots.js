@@ -22,7 +22,7 @@ export function release() { const I = S().input; for (const k of KEYS) I.act(k, 
 export function hold(...on) { const I = S().input; for (const k of KEYS) I.act(k, on.includes(k)); }
 export function setup(mode = 'third') {
   const s = S(), u = s.player.unit; if (s.app.state === 'paused') s.app.resume();
-  u.invuln = s.world.t + 1e6; s.player.mode = mode; s.player.pitch = 0; release();
+  u.invuln = s.world.t + 1e6; s.player.mode = mode; s.player.pitch = 0; release(); u.ctl.prone = false;
   // on the carrier: the same clear stretch of flight deck every time, facing the bow
   if (u.on && u.on.type === 'carrier') { u.local.set(-15, u.local.y, 80); s.player.yaw = u.look = u.on.yaw; }
   s.app.advance(1); return u;
@@ -103,9 +103,10 @@ export async function fpStrip(name, plan, every = 0.15, cols = 5, mode = 'first'
   const s = S(), u = setup(mode), frames = []; let t = 0;
   const here = () => (u.on ? u.local : u.pos).clone();
   for (const [secs, on] of plan) {
-    hold(...on); let left = secs;
+    hold(...on.filter((k) => k !== 'prone')); u.ctl.prone = on.includes('prone'); let left = secs;   // (lying down is a toggle: set it straight)
     while (left > 1e-6) {
-      const d = Math.min(STEP, left), p0 = here(); s.app.advance(d); left -= d; t += d; const v = Math.hypot(here().x - p0.x, here().z - p0.z) / d;
+      const d = Math.min(STEP, left), p0 = here(); s.app.advance(d); s.input.endFrame();   // (one step at a time: the taps must be cleared as a frame would)
+      left -= d; t += d; const v = Math.hypot(here().x - p0.x, here().z - p0.z) / d;
       if (Math.abs(t / every - Math.round(t / every)) < 1e-3) { const e = _v(); s.player.unit.eye(e); frames.push({ c: grab(), t, v, eye: e.y - u.pos.y, on: on.join('+') || 'none' }); }
     }
   }

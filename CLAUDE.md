@@ -249,7 +249,7 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
 - **Lying down and leaning (keys: Q is quick melee and E is use, so these took free keys):** B (touch PRONE, a tap)
   toggles `ctl.prone`; the crouch, a jump or a run with movement gets him up. `proneK` eases over `MOVE.proneTime`: crawl
   speed, eye 0.38 m, hit box top 0.6 m, tighter scatter, no firing while getting down or up, not swimming or behind a shield.
-  Figure poses `prone` and `crawl` (human.js). Z / X (touch LEAN L / LEAN R, held) set `ctl.lean`; `leanStep` eases `leanK`,
+  Figure poses `prone` and `crawl` (human.js). Z / X (touch LEAN R / LEAN L, held: a column right of the SPRINT column, PRONE beside them) set `ctl.lean`; `leanStep` eases `leanK`,
   never while sprinting, swimming, lying down, with the blade in hand (X is then inspect) or behind a shield, and stops
   short of a wall. `eye()` moves out to the side (so rounds start there too); first person tilts the view
   (`MOVE.leanRoll`); the figure bends at the spine and chest (`ex.lean`). The hit box does not lean (known).

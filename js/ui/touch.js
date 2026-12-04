@@ -123,7 +123,7 @@ export const LAYOUTS = {
   heli: [...SYS, ['coll', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
   soldier: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['crouch', 'br', 39, 9, 13], ['jump', 'br', 39, 24, 13], ['sprint', 'br', 54, 24, 13], ['use', 'br', 39, 37.5, 13],
     ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 52.5, 13],
-    ['melee', 'br', 9, 9, 13], ['inspect', 'br', 54, 9, 13], ['prone', 'br', 69, 24, 13], ['leanR', 'br', 69, 9, 13], ['leanL', 'br', 84, 9, 13]],
+    ['melee', 'br', 9, 9, 13], ['inspect', 'br', 54, 9, 13], ['prone', 'br', 84, 39, 13], ['leanR', 'br', 69, 39, 13], ['leanL', 'br', 69, 54, 13]],
 };
 export const CLASS_NAMES = { ship: 'Ship', sub: 'Submarine', jet: 'Plane', heli: 'Helicopter', soldier: 'Marine' };
 // how the joystick reads for each class: ships and submarines need a firm push for the throttle, so steering does not nudge it
