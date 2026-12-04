@@ -480,6 +480,16 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   numbers. A vertical grip is held upright in the fist (`QVG` in guns.js); on a long gun the modelled right hand sits 3 cm
   further onto the pistol grip than the wrist point says (`GRIP_IN` in fpview.js). The AUG's model has no folding grip: its
   `foregrip` pose is a hand under the short fore-end.
+- **Hands run 2 (3 Dec 2026): the holds are MEASURED.** `tools/tests/hands2.js`: `pads(hold)` gives each finger's and the
+  thumb's distance to the grip's surface in mm (+ air, - cutting in; the gloved finger's radius taken off); `wrapFit(hold)`
+  bends all three joints of each finger together until it meets the grip (so a finger wraps instead of bending only at the
+  knuckle), then the two outer joints on until the pad touches; `thumbFit(hold)` lays the thumb on the grip and over the
+  fingers (kept a finger's width off the index finger's axis); `triggerFit(hold)` lays the trigger finger straight along
+  the frame, never in it. `all('after')` takes the close-ups of every grip type (Armory and first person). The knife holds'
+  thumbs swing up to 130 degrees at the base about y: the model's thumb rests pointing along the fingers (meleecheck allows
+  135 for that one number). In first person the Navy Knife, Machete, Hatchet and Butterfly Knife sit deeper in the palm
+  (`MOUNT.seat` in melee.js, used by `seatMelee(..., fp)` only: the figure seen from outside keeps `MOUNT.palm`). The
+  Butterfly Knife's tracks keep the index finger and thumb on the safe handle in every frame but the fan and the toss.
 - **The Karambit** hangs on the modelled index finger's first bone (`MOUNT.finger2` in melee.js), its ring on the finger.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
   uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`; `close`: the camera on the hand, in section along the handle). `node tools/tests/meleecheck.node.mjs`

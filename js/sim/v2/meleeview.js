@@ -52,7 +52,7 @@ export function meleeView() {
         // the Karambit's ring goes on the modelled index finger itself (its first bone), not on the stand-in finger bone
         if (knife.userData.onFinger && !knife.userData.seat) { arms.userData.fp.sides[1].B.idx1.add(knife); knife.userData.seat = MOUNT.finger2; }
       }
-      seatMelee(knife, P, knife.userData.onFinger);
+      seatMelee(knife, P, knife.userData.onFinger, true);
       return P;
     },
     blur(k, scene) {

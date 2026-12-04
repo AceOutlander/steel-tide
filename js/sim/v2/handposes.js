@@ -18,9 +18,11 @@ export const HAND_POSES = {
   open: { idx: [4, 6, 4, 4], mid: [4, 6, 4, 0], rng: [5, 7, 5, -3], pnk: [6, 8, 5, -7], th: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], cup: 0 },
   relaxed: { idx: [18, 26, 14, 2], mid: [24, 32, 18, 0], rng: [29, 36, 20, -2], pnk: [33, 38, 22, -5], th: [[-12, 12, -4], [0, 0, -12], [0, 0, -10]], cup: 6 },
   fist: { idx: [82, 98, 62, 0], mid: [86, 100, 64, 0], rng: [88, 100, 64, 0], pnk: [90, 98, 62, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
-  // a rifle's pistol grip: three fingers round it, the index finger straight along the receiver; `trigger` brings it in
-  rifleGrip: { idx: [10, 14, 8, 5], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
-  rifleTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  // a rifle's pistol grip: three fingers round it, the index finger straight along the receiver; `trigger` brings it in.
+  // (hands run 2: the straight index finger laid ON the side of the lower receiver, not 17 mm inside it, and the thumb round
+  // the other side of the grip, both measured with tools/tests/hands2.js triggerFit / thumbFit; the same on the MP5 and the MPX)
+  rifleGrip: { idx: [0, 4, 2, -15], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[50, 130, 0], [0, 0, -40], [0, 0, -40]], cup: 10 },
+  rifleTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[50, 130, 0], [0, 0, -40], [0, 0, -40]], cup: 10 },
   // the support hand: under a rifle's handguard (a wide, flat-bottomed tube), under the AUG's short fore-end (`foregrip`: its model has no folding grip), round a
   // vertical grip, and laid along an angled grip
   handguard: { idx: [58, 4, 58, 3], mid: [72, 16, 58, 0], rng: [78, 8, 62, -1], pnk: [86, 4, 20, -3], th: [[-35, 0, 10], [0, 0, -25], [0, 0, -20]], cup: 8 },
@@ -32,38 +34,42 @@ export const HAND_POSES = {
   // once, on the M4A1 too), so each takes the rifle grip's numbers, which were set on the same grip shape (the MPX's grip
   // is the M4A1's outline; the MP5's is 8 mm longer front to back, and its wrist sits 8 mm further back: guns.js
   // MODELS.mp5.file.wristR), and was looked at in handshots.close('...', ['mp5R', 'mpxR']).
-  mp5Grip: { idx: [10, 14, 8, 5], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
-  mp5Trigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  mp5Grip: { idx: [0, 4, 2, -15], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[50, 130, 0], [0, 0, -40], [0, 0, -40]], cup: 10 },
+  mp5Trigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[50, 130, 0], [0, 0, -40], [0, 0, -40]], cup: 10 },
   mp5Guard: { idx: [60, 42, 10, 3], mid: [86, 18, 22, 0], rng: [80, 34, 0, -1], pnk: [86, 0, 34, -3], th: [[-35, 0, 10], [0, 0, 0], [0, 0, 0]], cup: 8 },
-  mpxGrip: { idx: [10, 14, 8, 5], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
-  mpxTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 10 },
+  mpxGrip: { idx: [0, 4, 2, -15], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[50, 130, 0], [0, 0, -40], [0, 0, -40]], cup: 10 },
+  mpxTrigger: { idx: [36, 64, 30, 2], mid: [70, 88, 50, 0], rng: [74, 90, 52, 0], pnk: [78, 90, 52, 0], th: [[50, 130, 0], [0, 0, -40], [0, 0, -40]], cup: 10 },
   mpxGuard: { idx: [56, 30, 24, 3], mid: [84, 4, 42, 0], rng: [84, 10, 6, -1], pnk: [80, 8, 12, -3], th: [[-35, 0, 10], [0, 0, 0], [0, 0, 0]], cup: 8 },
-  // a pistol in two hands: the firing hand, its index finger along the frame until a shot; the support hand wrapped over it
-  pistolGrip: { idx: [8, 10, 6, 4], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
-  pistolTrigger: { idx: [34, 66, 28, 2], mid: [62, 84, 22, 0], rng: [50, 78, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  // a pistol in two hands: the firing hand, its index finger along the frame until a shot; the support hand wrapped over it.
+  // (hands run 2: the firing hand's fingers wrapped round the grip and its thumb round the other side, measured: hands2.js
+  // wrapFit / thumbFit / triggerFit; before, the thumb cut 11 mm into the frame and the little finger 13 mm into the grip)
+  pistolGrip: { idx: [12, 10, 6, -10], mid: [57, 72, 52, 0], rng: [43, 68, 54, 0], pnk: [29, 50, 41, 0], th: [[50, 130, -40], [0, 0, -10], [0, 0, -10]], cup: 10 },
+  pistolTrigger: { idx: [34, 66, 28, 2], mid: [57, 72, 52, 0], rng: [43, 68, 54, 0], pnk: [29, 50, 41, 0], th: [[50, 130, -40], [0, 0, -10], [0, 0, -10]], cup: 10 },
   pistolSupport: { idx: [60, 76, 44, 0], mid: [63, 78, 46, 0], rng: [66, 80, 46, 0], pnk: [68, 80, 46, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 9 },
   // the machine pistols, held as pistols. The firing hand's middle and ring fingers were closed onto each gun's own grip
   // (tools/tests/handshots.js fit('tec9R'), fit('mac11R'), with the index finger and thumb left as the pistol's): the TEC-9's
   // small oval grip, the MAC-11's deep box. The little finger keeps a hand-set curl, as the pistol's does (fit() leaves it
   // too open on every pistol grip). The support hand is the pistol's (it wraps the firing hand, not the gun).
-  tec9Grip: { idx: [8, 10, 6, 4], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  tec9Grip: { idx: [12, 10, 6, -10], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   tec9Trigger: { idx: [34, 66, 28, 2], mid: [56, 90, 10, 0], rng: [46, 80, 22, 0], pnk: [40, 80, 16, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
-  mac11Grip: { idx: [8, 10, 6, 4], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
+  mac11Grip: { idx: [12, 10, 6, -10], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   mac11Trigger: { idx: [34, 66, 28, 2], mid: [54, 88, 6, 0], rng: [32, 86, 4, 0], pnk: [34, 76, 20, 0], th: [[-35, 0, 14], [0, 0, -6], [0, 0, -4]], cup: 10 },
   // the left hand on other things: a magazine being changed, a shield's handle
   magazine: { idx: [48, 60, 34, 2], mid: [52, 62, 36, 0], rng: [56, 64, 36, 0], pnk: [60, 64, 36, -2], th: [[-10, 30, -10], [0, 0, -20], [0, 0, -16]], cup: 8 },
   shieldHeavy: { idx: [74, 92, 54, 0], mid: [78, 94, 56, 0], rng: [80, 94, 56, 0], pnk: [84, 94, 56, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
   shieldTactical: { idx: [72, 90, 52, 0], mid: [76, 92, 54, 0], rng: [78, 94, 54, 0], pnk: [82, 94, 54, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
-  // melee weapons: a hammer grip sized to each handle; the Karambit's index finger goes through the ring; the Butterfly
+  // melee weapons (hands run 2: all four fingers wrapped round the handle, every joint bending, and the thumb over the fingers,
+  // fitted with tools/tests/hands2.js wrapFit / thumbFit, the handles seated in the palm: MOUNT.seat in melee.js; the Karambit
+  // keeps its fingers until it is re-seated, only its thumb is new): a hammer grip sized to each handle; the Karambit's index finger goes through the ring; the Butterfly
   // Knife's two thin handles are held more lightly. (The Karambit's wide handle stands 2 cm off the palm, in the plane of its ring:
   // the three outer fingers close as a fist all the same, because that is what reads as a grip in first person; they cut
   // into the handle inside the fist, out of sight. Laying them straight down its back looked like an open hand held up.
   // A clean fist needs the knife re-seated in the palm.)
-  navyknife: { idx: [78, 68, 38, 0], mid: [86, 72, 28, 0], rng: [78, 60, 46, 0], pnk: [36, 84, 12, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 12 },
-  machete: { idx: [76, 64, 42, 0], mid: [84, 64, 46, 0], rng: [76, 60, 48, 0], pnk: [26, 94, 12, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
-  hatchet: { idx: [80, 78, 28, 0], mid: [80, 92, 12, 0], rng: [80, 74, 32, 0], pnk: [52, 70, 46, 0], th: [[-20, 56, -26], [-6, 0, -48], [0, 0, -52]], cup: 11 },
-  karambit: { idx: [60, 66, 36, 0], mid: [80, 94, 58, 0], rng: [84, 96, 58, 0], pnk: [88, 96, 58, 0], th: [[-16, 48, -20], [-4, 0, -36], [0, 0, -34]], cup: 12 },
-  butterfly: { idx: [80, 84, 12, 0], mid: [80, 94, 12, 0], rng: [80, 80, 14, 0], pnk: [74, 46, 64, 0], th: [[-16, 50, -22], [-4, 0, -40], [0, 0, -40]], cup: 10 },
+  navyknife: { idx: [67, 75, 52, 0], mid: [71, 80, 55, 0], rng: [65, 73, 51, 0], pnk: [29, 72, 63, 0], th: [[40, 115, -10], [0, 0, -15], [0, 0, -15]], cup: 12 },
+  machete: { idx: [63, 77, 55, 0], mid: [71, 80, 55, 0], rng: [65, 75, 53, 0], pnk: [29, 70, 61, 0], th: [[70, 130, -25], [0, 0, -30], [0, 0, -30]], cup: 11 },
+  hatchet: { idx: [69, 79, 56, 0], mid: [73, 82, 57, 0], rng: [69, 77, 54, 0], pnk: [29, 76, 67, 0], th: [[40, 115, -10], [0, 0, -30], [0, 0, -30]], cup: 11 },
+  karambit: { idx: [60, 66, 36, 0], mid: [80, 94, 58, 0], rng: [84, 96, 58, 0], pnk: [88, 96, 58, 0], th: [[25, 115, 5], [0, 0, -30], [0, 0, -30]], cup: 12 },
+  butterfly: { idx: [79, 88, 62, 0], mid: [81, 91, 63, 0], rng: [77, 86, 60, 0], pnk: [49, 91, 74, 0], th: [[55, 130, 5], [0, 0, -60], [0, 0, -60]], cup: 12 },
 };
 export const HAND_N = 26, FINGERS = ['idx', 'mid', 'rng', 'pnk'];
 /** which of the HAND_N numbers each part owns: [from, to) pairs */

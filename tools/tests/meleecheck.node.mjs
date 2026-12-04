@@ -51,7 +51,9 @@ else {
   const num = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v));
   const whole = names.filter((k) => !(F.every((f) => num(P[k][f], 4)) && Array.isArray(P[k].th) && P[k].th.length === 3 && P[k].th.every((t) => num(t, 3)) && Number.isFinite(P[k].cup)));
   ok('hands: every named pose gives every joint (four fingers of three joints and a spread, the thumb\'s three joints, the cup)', names.length >= 15 && !whole.length, whole.join() || names.length + ' poses');
-  const reach = names.filter((k) => !F.every((f) => P[k][f].slice(0, 3).every((v) => v >= 0 && v <= 110) && Math.abs(P[k][f][3]) <= 15) || P[k].cup < 0 || P[k].cup > 20 || P[k].th.flat().some((v) => Math.abs(v) > 75));
+  const reach = names.filter((k) => !F.every((f) => P[k][f].slice(0, 3).every((v) => v >= 0 && v <= 110) && Math.abs(P[k][f][3]) <= 15) || P[k].cup < 0 || P[k].cup > 20 || P[k].th.some((t, j) => t.some((v, i) => Math.abs(v) > (j === 0 && i === 1 ? 135 : 75))));
+  // (the thumb's base joint swings across the palm about its own y by up to 135 degrees: the model's thumb rests pointing down along
+  // the fingers (tools/people/fparms.py THUMB), so wrapping it over the fingers of a fist takes a wide swing from there; hands run 2)
   ok('hands: no joint is bent further than a hand can go', !reach.length, reach.join());
   const a = HP.handPose('fist'), cover = new Array(HP.HAND_N).fill(0); for (const k of ['index', 'fingers', 'thumb']) for (let r = 0; r < HP.PARTS[k].length; r += 2) for (let i = HP.PARTS[k][r]; i < HP.PARTS[k][r + 1]; i++) cover[i]++;
   ok('hands: a pose is ' + HP.HAND_N + ' numbers, and the index, fingers and thumb tracks own each of them once', a.length === HP.HAND_N && cover.every((n) => n === 1), cover.join(''));
