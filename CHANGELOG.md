@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.8 (melee finished)
+
+- **Every knife hits along its blade.** The Navy Knife, Machete, Tactical Hatchet and Butterfly Knife now strike what
+  their blade sweeps through, in light attacks, stabs and chops, and quick melee, like the Karambit. The Machete and
+  Hatchet keep their slightly bigger hit area.
+- **Attacks stay in view:** the fist and blade no longer drop off the bottom or side of the screen mid-swing, and
+  the faint after-image behind a swing is gone.
+- All fingers stay closed on the handle; the Butterfly Knife attacks with both handles held shut.
+
 ## Beta 0.19.7 (a real Karambit)
 
 - **The Karambit is small and held the real way.** A new model about 16 cm long: a short curved black handle with
