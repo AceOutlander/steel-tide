@@ -4,7 +4,7 @@ import { DEFAULT_KEYS, DIFFICULTY } from './config.js';
 const KEY = 'steelTide.save.v1';
 const defaults = () => ({
   v: 1,
-  settings: { fast: false, fastAsked: false, quality: 'auto', autoQuality: true, guardStep: 0, resScale: 1, fov: 70, sens: 1, invertY: false, invertPlane: false, shake: 0.5, headBob: 1, motionBlur: false, colorblind: false, radarLegend: false, radarZoom: {}, aimAssist: 'full', difficulty: 'normal', sfx: 0.8, music: 0.35, keys: {} },
+  settings: { fast: false, fastAsked: false, quality: 'auto', autoQuality: true, guardStep: 0, resScale: 1, fov: 70, sens: 1, invertY: false, invertPlane: false, shake: 0.5, headBob: 1, motionBlur: false, timeOfDay: 'day', weather: 'clear', colorblind: false, radarLegend: false, radarZoom: {}, aimAssist: 'full', difficulty: 'normal', sfx: 0.8, music: 0.35, keys: {} },
   last: { nation: 'aethia', unit: 'patrol' },
   stats: { kills: {}, sinkings: 0, aircraft: 0, battlesWon: 0, battlesLost: 0, deaths: 0 },
   // Credits and what they bought. Local until accounts exist; js/core/economy.js is the only code that changes it.

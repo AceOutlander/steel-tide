@@ -6,7 +6,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { QUALITY } from '../core/config.js';
+import { QUALITY, LOOK } from '../core/config.js';
+import { AtmosPass, makeFinish, makeRain } from './look.js';
 import { save } from '../core/save.js';
 import { initMaterials, setTextureQuality, setEnvIntensity, TEX } from './materials.js';
 import { device, guard, useSave } from './perf.js';
@@ -37,6 +38,7 @@ class TrailPass extends Pass {
     const t = this.a; this.a = this.b; this.b = t; this.fresh = false;
   }
 }
+const _sv = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _c = new THREE.Color();
 const _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _sp = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
 
 export const gfx = {
@@ -44,7 +46,8 @@ export const gfx = {
   shake(a) { if (a > 0) this.trauma = Math.min(1, this.trauma + a); },
   renderer: null, scene: null, camera: null, sun: null, hemi: null, sky: null, clouds: null, composer: null, bloom: null, renderPass: null,
   sunDir: new THREE.Vector3(), skyCube: null, q: QUALITY.medium, qName: 'medium', auto: 'medium', listeners: [], underwater: false,
-  fogColor: FOG_COLOR.clone(), w: 1, h: 1, gpu: '', pr: 1, lost: false, lostCount: 0, caps: null,
+  fogColor: FOG_COLOR.clone(), airFog: FOG_COLOR.clone(), sunGlint: new THREE.Color(1.0, 0.93, 0.8), base: { sunI: 3.6, hemiI: 0.75, fogMul: 1 },
+  tod: 'day', rainOn: false, rain: null, finishFx: null, indoors: false, deck: null, t0: performance.now(), w: 1, h: 1, gpu: '', pr: 1, lost: false, lostCount: 0, caps: null,
 
   init(canvas) {
     useSave(save); // (js/gfx/perf.js reads the settings through the save from here on)
@@ -74,12 +77,14 @@ export const gfx = {
       return s;
     };
     this.sky = mkSky(); this.sky.renderOrder = -10; this.scene.add(this.sky);
+    this.mkSky = mkSky;
     // environment: render the sky once into a cube (water reflections) and prefilter it (PBR reflections on metal and glass)
-    const skyScene = new THREE.Scene(); skyScene.add(mkSky());
+    const skyScene = new THREE.Scene(), envSky = mkSky(); skyScene.add(envSky);
     // the water's copy of the sky has no sun disc: a few pixels of sun in a small cube reflect as hard white blotches,
     // so the ocean shader draws its own sun glitter instead
     const bare = mkSky(); bare.material.fragmentShader = bare.material.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '');
     const bareScene = new THREE.Scene(); bareScene.add(bare);
+    this.skies = [this.sky, envSky, bare]; // (all three follow the time of day: setLook)
     const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: this.caps.halfFloatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cubeCam = new THREE.CubeCamera(1, 1000000, cubeRT);
     this.skyCube = cubeRT.texture;
@@ -90,8 +95,7 @@ export const gfx = {
       this.envRT = pmrem.fromScene(skyScene, 0.02); this.scene.environment = this.envRT.texture;
       pmrem.dispose(); if (old) old.dispose();
     };
-    this.buildEnvironment();
-    this.scene.environmentIntensity = 0.55;
+    // (drawn the first time by setLook below, with the time of day's sky)
 
     this.sun = new THREE.DirectionalLight(0xfff1dc, 3.6);
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.35;
@@ -104,6 +108,8 @@ export const gfx = {
     this._tex = this.texSize(QUALITY[this.presetName()]); this._aniso = 4;
     initMaterials(this._tex, 4);
     this.makeClouds();
+    this.rain = makeRain(); this.scene.add(this.rain);
+    this.setLook(save.settings.timeOfDay || 'day', save.settings.weather === 'rain');
 
     addEventListener('resize', () => this.resize());
     guard.onChange = () => this.applyQuality();
@@ -115,15 +121,63 @@ export const gfx = {
   // post-processing chain: built the first time a preset with post: true is drawn (never on Mobile, Fast, Low or Medium,
   // so a phone does not hold its half-float pictures in memory)
   buildPost() {
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Math.min(4, this.caps.maxSamples) });
+    // (the picture carries a depth texture: haze, god rays, SSAO, the wet deck and the aimed depth of field read it, js/gfx/look.js)
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Math.min(4, this.caps.maxSamples), depthTexture: new THREE.DepthTexture(4, 4) });
     this.composer = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(this.scene, this.camera);
+    this.atmos = new AtmosPass();
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 6.5);
     this.trail = new TrailPass(); this.trail.enabled = false;
-    this.composer.addPass(this.renderPass); this.composer.addPass(this.bloom); this.composer.addPass(this.trail); this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.renderPass); this.composer.addPass(this.atmos); this.composer.addPass(this.bloom); this.composer.addPass(this.trail); this.composer.addPass(new OutputPass());
     this.composer.setPixelRatio(this.pr); this.composer.setSize(this.w, this.h);
   },
-  disposePost() { const c = this.composer; if (!c) return; try { c.renderTarget1.dispose(); c.renderTarget2.dispose(); this.bloom.dispose(); this.trail.a.dispose(); this.trail.b.dispose(); } catch { /* ignore */ } this.composer = null; },
+  disposePost() { const c = this.composer; if (!c) return; try { c.renderTarget1.dispose(); c.renderTarget2.dispose(); this.bloom.dispose(); this.atmos.dispose(); this.trail.a.dispose(); this.trail.b.dispose(); } catch { /* ignore */ } this.composer = null; },
+
+  // time of day ('day' | 'sunset', Settings > Time of day) and rain (Settings > Weather): the sun, the three skies, the lights,
+  // the air's colour, the exposure, the water's glint and the reflections (drawn again: a few ms, only on a change). LOOK.time.
+  setLook(tod, rain) {
+    tod = LOOK.time[tod] && tod !== 'rain' ? tod : 'day'; this.tod = tod; this.rainOn = !!rain;
+    const L = rain ? LOOK.time.rain : LOOK.time[tod], e = THREE.MathUtils.degToRad(L.elev), az = THREE.MathUtils.degToRad(L.az);
+    this.sunDir.set(Math.cos(e) * Math.sin(az), Math.sin(e), Math.cos(e) * Math.cos(az)).normalize();
+    for (const s of this.skies) { const u = s.material.uniforms; u.turbidity.value = L.turbidity; u.rayleigh.value = L.rayleigh; u.mieCoefficient.value = L.mie; u.sunPosition.value.copy(this.sunDir); }
+    this.base = { sunI: L.sunI, hemiI: L.hemiI, fogMul: L.fogMul || 1 };
+    this.sun.color.setHex(L.sun); this.hemi.color.setHex(L.hemiSky); this.hemi.groundColor.setHex(L.hemiGround);
+    this.airFog.setHex(L.fog); this.sunGlint.setHex(L.glint); this.renderer.toneMappingExposure = L.exposure; this.scene.environmentIntensity = L.env;
+    if (this.clouds) this.clouds.material.opacity = 0.85 * Math.min(1.15, L.clouds || 1);
+    if (this.rain) this.rain.visible = this.rainOn;
+    this.underwater = !this.underwater; this.setUnderwater(0); // (puts the air's fog, sun and sky light back as the new look has them)
+    this.buildEnvironment(); this._lookKey = tod + '|' + this.rainOn;
+  },
+  setTime(tod) { this.setLook(tod, this.rainOn); },
+  setRain(on) { this.setLook(this.tod, on); },
+
+  // the effects pass's numbers for this frame (js/gfx/look.js AtmosPass)
+  atmosUniforms(camera) {
+    const a = this.atmos, u = a.mat.uniforms, q = this.q, P = LOOK.post;
+    a.setCounts(q.ssao || 0, q.rays || 0);
+    camera.updateMatrixWorld(); u.projInv.value.copy(camera.projectionMatrixInverse); u.viewInv.value.copy(camera.matrixWorld); u.projY.value = camera.projectionMatrix.elements[5];
+    u.sunW.value.copy(this.sunDir); u.sunCol.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / 3.6);
+    u.fogCol.value.copy(this.scene.fog.color); u.skyCol.value.copy(this.scene.fog.color).multiplyScalar(this.rainOn ? 0.9 : 0.6); u.skyMix.value = this.rainOn && !this.underwater ? LOOK.rain.overcast : 0;
+    // god rays: the sun on the screen (or a little off it), stronger the lower it is; none behind the camera, in rain or under water
+    _sv.copy(this.sunDir).multiplyScalar(1000).add(camera.position).project(camera);
+    const ahead = _sv.z < 1 && camera.getWorldDirection(_sp).dot(this.sunDir) > 0, off = Math.max(Math.abs(_sv.x), Math.abs(_sv.y));
+    u.sunUv.value.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5);
+    u.sunVis.value = ahead && !this.rainOn && !this.underwater ? THREE.MathUtils.smoothstep(1.8 - off, 0, 0.8) * THREE.MathUtils.clamp(1.15 - this.sunDir.y * 1.6, 0.25, 1) : 0;
+    u.raysK.value = P.rays; u.aoK.value = P.ssao; u.aoR.value = P.ssaoRadius;
+    u.hazeD.value = this.underwater ? 0 : P.haze * this.base.fogMul; u.hazeF.value = P.hazeFall; u.hazeS.value = P.hazeSun;
+    u.dofPx.value = P.dof * (this.aim || 0) * this.h * this.pr / 1080;
+    u.wet.value = this.rainOn && !this.underwater ? LOOK.rain.wet : 0; u.darken.value = LOOK.rain.darken;
+    if (this.deck) { this.deck.updateMatrixWorld(); u.deckInv.value.copy(_m4.copy(this.deck.matrixWorld).invert()); } else u.deckInv.value.identity();
+    u.time.value = (performance.now() - this.t0) / 1000;
+  },
+
+  // grain and vignette over the finished picture, the gun in hand included (Medium, High, Ultra: QUALITY finish)
+  finish() {
+    if (this.lost || !this.q.finish || this.underwater) return;
+    if (!this.finishFx) this.finishFx = makeFinish();
+    const u = this.finishFx.mat.uniforms; u.time.value = (performance.now() - this.t0) / 1000; u.res.value.set(this.w, this.h);
+    const r = this.renderer, ac = r.autoClear; r.autoClear = false; r.setRenderTarget(null); this.finishFx.quad.render(r); r.autoClear = ac;
+  },
   // presets with post: true need half-float pictures that can be drawn into; a browser without them draws those presets plain
   postOn() { return this.q.post && this.caps.halfFloatTarget; },
 
@@ -184,7 +238,7 @@ export const gfx = {
     { const an = Math.min(q.aniso, r.capabilities.getMaxAnisotropy()); const ts = this.texSize(q); if (this._tex !== ts || this._aniso !== an) { this._tex = ts; this._aniso = an; setTextureQuality(ts, an); } }
     this.clouds.visible = q.clouds && !this.underwater;
     this.camera.far = q.view + 2000; this.camera.fov = save.settings.fov; this.camera.updateProjectionMatrix();
-    if (!this.underwater) this.scene.fog.density = BASE_FOG * q.fog;
+    if (!this.underwater) this.scene.fog.density = BASE_FOG * q.fog * this.base.fogMul;
     this.resize();
     for (const fn of this.listeners) fn(q, name);
   },
@@ -229,19 +283,23 @@ export const gfx = {
       this.fogColor.setRGB(0.02 + 0.05 * (1 - k), 0.16 * (1 - k * 0.8) + 0.02, 0.22 * (1 - k * 0.75) + 0.03);
       this.scene.fog.color.copy(this.fogColor); this.scene.fog.density = 0.012 + k * 0.012;
       this.scene.background = this.fogColor;
-      this.hemi.intensity = 0.75 * (1 - k * 0.7); this.sun.intensity = 3.6 * (0.6 - 0.5 * k);
+      this.hemi.intensity = this.base.hemiI * (1 - k * 0.7); this.sun.intensity = this.base.sunI * (0.6 - 0.5 * k);
     }
     if (under !== this.underwater) {
-      this.underwater = under; this.sky.visible = !under; this.clouds.visible = !under && this.q.clouds;
-      if (!under) { this.scene.fog.color.copy(FOG_COLOR); this.fogColor.copy(FOG_COLOR); this.scene.fog.density = BASE_FOG * this.q.fog; this.scene.background = null; this.hemi.intensity = 0.75; this.sun.intensity = 3.6; }
+      this.underwater = under; this.sky.visible = !under; this.clouds.visible = !under && this.q.clouds; if (this.rain) this.rain.visible = !under && this.rainOn;
+      if (!under) { this.scene.fog.color.copy(this.airFog); this.fogColor.copy(this.airFog); this.scene.fog.density = BASE_FOG * this.q.fog * this.base.fogMul; this.scene.background = null; this.hemi.intensity = this.base.hemiI; this.sun.intensity = this.base.sunI; }
     }
   },
 
   render(scene = this.scene, camera = this.camera) {
     if (this.clouds && scene === this.scene) { this.clouds.position.x = camera.position.x; this.clouds.position.z = camera.position.z; this.cloudTex.offset.x += 0.00002; }
+    if (scene === this.scene) {
+      const st = save.settings; if (this._lookKey !== (LOOK.time[st.timeOfDay] ? st.timeOfDay : 'day') + '|' + (st.weather === 'rain')) this.setLook(st.timeOfDay || 'day', st.weather === 'rain');
+      if (this.rain.visible) { const u = this.rain.material.uniforms; u.camPos.value.copy(camera.position); u.time.value = (performance.now() - this.t0) / 1000; u.alpha.value = this.indoors ? 0 : 0.32; }
+    }
     if (this.lost) return; // no graphics context just now (a phone can take it while the page is in the background)
     if (this.postOn() && scene === this.scene) { if (!this.composer) this.buildPost(); const blur = !!save.settings.motionBlur; if (blur && !this.trail.enabled) this.trail.fresh = true; this.trail.enabled = blur;
-      this.renderPass.scene = scene; this.renderPass.camera = camera; this.composer.render(); }
+      this.renderPass.scene = scene; this.renderPass.camera = camera; this.atmosUniforms(camera); this.composer.render(); }
     else this.renderer.render(scene, camera);
   },
 };

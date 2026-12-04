@@ -245,7 +245,7 @@ export const ocean = {
     const U = {
       uTime: { value: 0 }, uWave: { value: WAVES.map((w) => new THREE.Vector4(w.dx, w.dz, w.k, w.amp)) }, uWaveB: { value: WAVES.map((w) => new THREE.Vector3(w.w, w.ph, w.len)) },
       uGrid: { value: new THREE.Vector3(2.6, 100, 0.07) }, uCw: { value: WAVES.map((w) => crestWeight(w.len)) }, uBend: { value: WAVES.map((w, i) => { const k = Math.max(0, Math.min(1, (70 - w.len) / 45)), sg = i % 2 ? -1 : 1; return new THREE.Vector4(7 * k * sg, -5 * k * sg, 1.6 * k * sg, -1.6 * k * sg); }) }, uCap: { value: new THREE.Vector2(CREST_SIGMA * 1.85, CREST_SIGMA * 0.8) },
-      uSunDir: { value: gfx.sunDir }, uSunColor: { value: new THREE.Color(1.0, 0.93, 0.8) }, uSky: { value: gfx.skyCube },
+      uSunDir: { value: gfx.sunDir }, uSunColor: { value: gfx.sunGlint }, uSky: { value: gfx.skyCube },
       uFogColor: { value: gfx.scene.fog.color }, uFogDensity: { value: 0.0001 }, uFar: { value: 20000 },
       uDeep: { value: new THREE.Color(0.004, 0.044, 0.066) }, uScatter: { value: new THREE.Color(0.012, 0.19, 0.2) }, uShallow: { value: new THREE.Color(0.03, 0.36, 0.34) },
       uHorizon: { value: new THREE.Color(0.55, 0.7, 0.85) }, uZenith: { value: new THREE.Color(0.12, 0.3, 0.62) },

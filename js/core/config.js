@@ -108,13 +108,37 @@ export const QUALITY = {
   mobile: { label: 'Mobile', shadows: 0, post: false, tex: 256, aniso: 2, prCap: 0.75, px: 420000, ocean: 40, view: 6500, fog: 2.2, particles: 0.25, crew: 0.2, lod: 0.3, wakes: 3, water: 0, simpleWater: true, clouds: false, parked: 0.5 },
   fast: { label: 'Fast', shadows: 0, post: false, tex: 256, aniso: 4, prCap: 0.8, ocean: 44, view: 7500, fog: 2.0, particles: 0.35, crew: 0.3, lod: 0.45, wakes: 4, water: 0, simpleWater: true, clouds: false },
   low: { label: 'Low', shadows: 0, post: false, tex: 512, aniso: 8, prCap: 1, ocean: 80, view: 13000, fog: 1.25, particles: 0.6, crew: 0.5, lod: 0.75, wakes: 8, water: 1, simpleWater: false, clouds: true },
-  medium: { label: 'Medium', shadows: 1024, post: false, tex: 1024, aniso: 16, prCap: 1.25, ocean: 112, view: 18000, fog: 1, particles: 0.85, crew: 0.8, lod: 1, wakes: 12, water: 2, simpleWater: false, clouds: true },
-  high: { label: 'High', shadows: 2048, post: true, tex: 1024, aniso: 16, prCap: 1.5, ocean: 128, view: 22000, fog: 1, particles: 1, crew: 1, lod: 1.3, wakes: 16, water: 2, simpleWater: false, clouds: true },
-  ultra: { label: 'Ultra', shadows: 4096, post: true, tex: 2048, aniso: 16, prCap: 2, ocean: 160, view: 24000, fog: 0.9, particles: 1.4, crew: 1.3, lod: 1.8, wakes: 16, water: 2, simpleWater: false, clouds: true },
+  medium: { label: 'Medium', shadows: 1024, post: false, finish: true, tex: 1024, aniso: 16, prCap: 1.25, ocean: 112, view: 18000, fog: 1, particles: 0.85, crew: 0.8, lod: 1, wakes: 12, water: 2, simpleWater: false, clouds: true },
+  high: { label: 'High', shadows: 2048, post: true, finish: true, ssao: 8, rays: 20, tex: 1024, aniso: 16, prCap: 1.5, ocean: 128, view: 22000, fog: 1, particles: 1, crew: 1, lod: 1.3, wakes: 16, water: 2, simpleWater: false, clouds: true },
+  ultra: { label: 'Ultra', shadows: 4096, post: true, finish: true, ssao: 12, rays: 32, tex: 2048, aniso: 16, prCap: 2, ocean: 160, view: 24000, fog: 0.9, particles: 1.4, crew: 1.3, lod: 1.8, wakes: 16, water: 2, simpleWater: false, clouds: true },
 };
 
 // How the other side's crews shoot, by difficulty. spread: gun scatter multiplier; react: seconds from picking a target to
 // opening fire; lock: missile lock time multiplier; dmgIn: damage the player takes; salvo: missiles in the air per target.
+// The look of the scene and of the gun in hand (js/gfx/renderer.js, js/gfx/look.js, js/sim/v2/fpview.js). Every number here is
+// an invented starting value (placeholder: true) tuned by eye on the test PC, until the owner sets them.
+// time: the sun and sky for each time of day (Settings > Time of day; elev / az in degrees, the colours as hex). The water's
+// sun glitter takes glint, the air's haze fog. exposure: the tone mapping's (ACES filmic).
+// vm: the first-person gun's own lights, in the gun camera's frame (x right, y up, z back toward the eye): key from behind and
+// above the right shoulder, rim from ahead and to the left so the gun's edges catch a line of light against the world. A light's
+// strength = its own number + share x the world sun, so it is never dark (shadow, sunset, rain) and never burnt out (midday).
+// post (High and Ultra; the counts of SSAO and god-ray samples are the preset's own, QUALITY ssao / rays): grain and vignette
+// strength, ADS depth of field (dof: largest blur, px at 1080p), SSAO (radius m, strength), god rays (strength; only with
+// the sun low and in front), haze (height fog: density a metre, falloff a metre up, sun: how much warmer toward the sun).
+// rain: Settings > Weather. drops: rain streaks drawn around the camera; wet: how much a level surface mirrors the grey sky,
+// darken: how much darker it gets; overcast: how far the sky is turned to the rain's grey (High and Ultra).
+export const LOOK = {
+  placeholder: true,
+  time: {
+    day: { elev: 31, az: 128, sun: 0xfff1dc, sunI: 3.6, hemiSky: 0xbcd6f0, hemiGround: 0x26384a, hemiI: 0.75, fog: 0x9fbdd4, glint: 0xffeecc, turbidity: 2.4, rayleigh: 2.3, mie: 0.004, exposure: 0.5, env: 0.55 },
+    sunset: { elev: 7, az: 128, sun: 0xffa060, sunI: 2.6, hemiSky: 0x9aa6c8, hemiGround: 0x2a2026, hemiI: 0.5, fog: 0xd3a68a, glint: 0xffa860, turbidity: 3.2, rayleigh: 2.6, mie: 0.006, exposure: 0.55, env: 0.5 },
+    rain: { elev: 24, az: 128, sun: 0xc8d0d8, sunI: 0.9, hemiSky: 0x8b97a4, hemiGround: 0x22282e, hemiI: 0.85, fog: 0x7d8790, glint: 0x8090a0, turbidity: 18, rayleigh: 0.35, mie: 0.03, exposure: 0.62, env: 0.4, fogMul: 3.2, clouds: 1.6 },
+  },
+  vm: { fovHip: 54, fovAds: 44, key: 0.9, keyShare: 0.35, keyDir: [0.55, 0.75, 0.6], rim: 1.1, rimShare: 0.3, rimDir: [-0.7, 0.35, -0.9], rimColor: 0xdfe8ff, sunShare: 0.75, env: 1.25 },
+  post: { grain: 0.045, vignette: 0.32, dof: 3.2, ssaoRadius: 0.9, ssao: 0.75, rays: 0.9, haze: 0.0016, hazeFall: 0.045, hazeSun: 0.8 },
+  rain: { drops: 2600, box: 26, speed: 15, slant: 0.18, wet: 0.7, darken: 0.45, overcast: 0.55 },
+};
+
 export const DIFFICULTY = {
   easy: { label: 'Easy', spread: 2.1, react: 2.6, lock: 1.7, dmgIn: 0.7, salvo: 1 },
   normal: { label: 'Normal', spread: 1.7, react: 1.3, lock: 1.2, dmgIn: 0.9, salvo: 2 },

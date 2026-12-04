@@ -1,6 +1,7 @@
 // The Marine's first-person hands and gun. Drawn after the main frame in a pass of its own (own scene, camera and field of
 // view, depth cleared first), so the weapon can never poke into a wall or the deck however close the player stands, and it
-// throws no shadow on the world. Lit by a copy of the scene's sun, sky light and environment.
+// throws no shadow on the world. Lit by a copy of the scene's sun, sky light and environment, plus its own key light and rim
+// light (LOOK.vm in js/core/config.js) so the gun and hands are always seen: at sunset, in rain, in a shadow, against the sky.
 //
 // Reads from the player: unit, yaw, pitch, zoom (0..1: how far the sight is up).
 // Reads from the soldier: kind, alive, nation, aboard, gun, swim, hideBody (true = the camera is at the eyes), grounded, vy,
@@ -15,6 +16,7 @@
 // and hidden whenever it is off.
 import * as THREE from 'three';
 import { LIGHT, GUN, recoilOf, recoilSide } from '../../core/arsenal.js';
+import { LOOK } from '../../core/config.js';
 import { buildSoldier, holdRifle, reloadPose, reachArm } from '../../units/v2/human.js';
 import { buildShield, shields, shieldDamage } from '../../units/v2/shields.js';
 import { buildGun, guns, reticleClock, scopeEye } from '../../units/v2/guns.js';
@@ -28,12 +30,15 @@ import { weapons } from '../weapons.js';
 
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 0.02, 8);
 const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.7), flashLight = new THREE.PointLight(0xffb060, 0, 2.5, 2);
-// fill: a soft light from behind the camera on a melee weapon's hand (the Karambit run), so a fist turned from the sun is
-// still seen, never a dark shape against the sky. Off (0) for the guns: lights() puts it out and meleeDraw puts it on.
-const fill = new THREE.DirectionalLight(0xffffff, 0); fill.position.set(0.35, 0.3, 1);
-scene.add(sun, sun.target, hemi, flashLight, fill);
+// key: from behind and above the right shoulder, fixed in the view (it took over the melee weapon's fill light of the Karambit
+// run: a fist or a gun turned from the sun is still seen, never a dark shape against the sky). rim: from ahead and to the left,
+// a cool line of light along the top and edges. Both: their own strength + a share of the world sun (LOOK.vm).
+const VM = LOOK.vm, key = new THREE.DirectionalLight(0xffffff, VM.key), rim = new THREE.DirectionalLight(VM.rimColor, VM.rim);
+key.position.fromArray(VM.keyDir); rim.position.fromArray(VM.rimDir);
+scene.add(sun, sun.target, hemi, flashLight, key, rim);
 const HIP = new THREE.Vector3(0.108, -0.168, -0.4), ADS = new THREE.Vector3(0, -0.112, -0.17), ARMS = new THREE.Vector3(0, -1.68, -0.1);
 const _p = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _lh = new THREE.Vector3(), _rl = {}, _t = new THREE.Vector3();
+const _white = new THREE.Color(1, 1, 1);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const QGRIP_R = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.92, 0, 0)), GRIP_IN = 0.03;   // (the right hand's turn on a long gun's grip, as human.js QGR)
@@ -155,16 +160,17 @@ function meleeDraw(u, M, dt, player, gfx) {
   mv.blur(fast ? 0 : P.blur, scene);
   const k = calm || dt <= 0 ? 0 : clamp((save.settings.shake ?? 0.5) * 2, 0, 1) * 0.01745, cr = P['cam.rot'];
   if (k > 0 && (cr[0] || cr[1] || cr[2])) { const c = gfx.camera; c.rotateY(cr[1] * k); c.rotateX(cr[0] * k); c.rotateZ(cr[2] * k); c.updateMatrixWorld(); }
-  lights(gfx, 0); fill.intensity = 0.25 * gfx.sun.intensity;
+  lights(gfx, 0);
 }
 // light like the world: sun and sky brought into the camera's frame
 function lights(gfx, a2) {
-  const wc = gfx.camera; _q.copy(wc.quaternion).invert(); fill.intensity = 0;
-  sun.position.copy(gfx.sunDir).applyQuaternion(_q); sun.color.copy(gfx.sun.color); sun.intensity = gfx.sun.intensity;
+  const wc = gfx.camera; _q.copy(wc.quaternion).invert();
+  sun.position.copy(gfx.sunDir).applyQuaternion(_q); sun.color.copy(gfx.sun.color); sun.intensity = gfx.sun.intensity * VM.sunShare;
+  key.color.copy(gfx.sun.color).lerp(_white, 0.6); key.intensity = VM.key + VM.keyShare * gfx.sun.intensity; rim.intensity = VM.rim + VM.rimShare * gfx.sun.intensity;
   hemi.color.copy(gfx.hemi.color); hemi.groundColor.copy(gfx.hemi.groundColor); hemi.intensity = gfx.hemi.intensity; hemi.position.set(0, 1, 0).applyQuaternion(_q);
-  scene.environment = gfx.scene.environment; scene.environmentIntensity = gfx.scene.environmentIntensity;
+  scene.environment = gfx.scene.environment; scene.environmentIntensity = gfx.scene.environmentIntensity * VM.env;
   const er = scene.environmentRotation; er.setFromQuaternion(wc.quaternion, 'XYZ'); er.set(-er.x, -er.y, -er.z, 'XYZ');
-  const fov = lerp(58, 46, a2), asp = gfx.w / gfx.h;
+  const fov = lerp(VM.fovHip, VM.fovAds, a2), asp = gfx.w / gfx.h;
   if (Math.abs(cam.fov - fov) > 0.02 || Math.abs(cam.aspect - asp) > 1e-4) { cam.fov = fov; cam.aspect = asp; cam.updateProjectionMatrix(); }
 }
 

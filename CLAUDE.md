@@ -10,7 +10,7 @@ The home page entry lives in the site repo (`aceoutlander.github.io`, `index.htm
   `vendor/three/` (r180, with the few add-ons the game uses). Nothing is loaded from a CDN.
 - Everything is generated in code: models (`js/units/`), textures and materials (`js/gfx/materials.js`), sound
   (`js/audio/audio.js`). There are no model, texture or audio files. The only image is the share picture in `assets/`.
-- Module map: `js/core` (config, input, save, maths), `js/gfx` (renderer + quality presets, materials, ocean, effects),
+- Module map: `js/core` (config, input, save, maths), `js/gfx` (renderer + quality presets, materials, ocean, effects, look: screen effects and rain),
   `js/units` (one model module per unit class + the shared builders), `js/sim` (ship/sub, jet, heli, soldier, weapons, rearming in `rearm.js`,
   AI, crew, player controls and cameras), `js/world` (islands, detection, battle flow), `js/ui` (HUD, menus).
 - The Super Destroyer (`js/units/v2/superdestroyer.js`) is the one unit with rooms inside: `js/units/v2/sdinterior.js`
@@ -570,8 +570,9 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   Karambit run (4 Dec 2026): a new small model (tools/weapons/melee.py), drawn at true size; the reverse grip (the ring at the
   index finger's root, KG 0.58 in meleeanim.js, the fist upright, the blade hooked down out of its bottom); its own light
   (diagonal, alternating) and heavy (wind-up and hook) attacks with every finger closed and no after-images; its strikes
-  reach along the blade's path (`strikeArc`, used by soldier.js meleeLand). First person has a fill light from behind the
-  camera while a melee weapon is in hand (fpview.js `fill`), so the hand is never a dark shape against the sky.
+  reach along the blade's path (`strikeArc`, used by soldier.js meleeLand). First person lights the hand and blade with the
+  view's own key light (fpview.js `key`, see "Look" below; it took over the old melee `fill` light), so the hand is never a
+  dark shape against the sky.
 - **Melee run (4 Dec 2026):** every ready melee weapon's strikes (both light swings, the stab or chop, quick melee from a
   gun) now reach along its blade tip's path: meleeanim.js `TIPS` (the tip in the hand's frame, one per weapon) and
   `strikeArc(id, anim)` (the bearings the tip sweeps from 0.08 s before the hit to 0.06 s after it, padded by `PADS`:
@@ -663,6 +664,33 @@ Every later phase must also work on a phone: check it at a phone size before pus
 - **Only a real phone can show:** iPhone Safari (no Fullscreen API, the address bar and `100dvh`, the notch insets, the
   motion-permission prompt, audio starting on the first tap), Android Chrome's fullscreen and orientation lock, real
   multi-touch and palm rejection, vibration strength, and whether the gyro's directions feel right in both landscape ways.
+
+## Look: gun lighting, screen effects, time of day, rain (item 7 run B, 4 Dec 2026)
+
+- **Numbers:** `LOOK` in js/core/config.js (all `placeholder: true`), sample counts per preset in `QUALITY` (`ssao`, `rays`,
+  `finish`). Tone mapping stays ACES filmic (renderer.js; exposure per time of day). WebGPU: not done. The game is on
+  three.js r180's WebGLRenderer with EffectComposer, ShaderMaterial and onBeforeCompile shaders everywhere (ocean, sky,
+  clouds, reticles, rain); WebGPURenderer needs TSL node materials and its own post chain, so a switch is a rewrite of every
+  custom shader, not a flag. Left for later.
+- **The gun in hand** (js/sim/v2/fpview.js `lights`): the world sun at `vm.sunShare` of its strength, the sky light, the
+  environment x `vm.env`, plus a **key** light (behind and above the right shoulder) and a cool **rim** light (ahead, left),
+  both fixed in the view: strength = own number + a share of the world sun, so the gun is lit at sunset, in rain and in shadow.
+  Its own field of view: `vm.fovHip` / `vm.fovAds` (was 58 / 46).
+- **The effects pass** (js/gfx/look.js `AtmosPass`, High and Ultra only: the effects chain's picture now has a depth
+  texture): SSAO from depth (QUALITY ssao samples), height haze warmer toward the sun, screen-space god rays (QUALITY rays
+  samples; light only from open sky near the sun, so the island, aircraft and rotors cast streaks; strongest with the sun
+  low and in front, none in rain), the wet deck (rain: level surfaces above 3 m darkened, mirroring the grey sky, puddles and
+  ripple rings fixed to the ship underfoot via `gfx.deck`), and a slight depth of field while aiming (`gfx.aim` = the
+  sight's travel; focus = what is at the screen's middle). Chain: RenderPass, AtmosPass, bloom, motion blur, OutputPass.
+- **Grain and vignette** (`gfx.finish()`, Medium and up, not under water): one blended triangle over the finished frame,
+  drawn by main.js after the first-person gun, so the gun gets them too.
+- **Time of day and weather** are settings (`timeOfDay`: day | sunset, `weather`: clear | rain; Settings > Graphics).
+  `gfx.setLook(tod, rain)` moves the sun, sets the three skies, lights, air colour, exposure, the water's glint
+  (`gfx.sunGlint`) and redraws the reflections; `gfx.render` calls it when a setting changes. Under water and back keeps the
+  look's own sun, sky light and fog (`gfx.base`). Rain on every preset: streaks drawn around the camera (`makeRain`, none
+  while indoors: `gfx.indoors`), grey sky, denser fog; the overcast sky, wet deck and ripples need High or Ultra.
+- **Pictures and frame times:** `tools/tests/gfxshots.js` (`shot`, `frameTimes`, `presetShots`, `pair`). Frame times on the
+  test PC (RTX 5070) are a few ms on every preset: they only compare presets; the effects pass costs under 0.2 ms at 1024 x 768.
 
 ## Mobile performance (since Phase 1.5)
 

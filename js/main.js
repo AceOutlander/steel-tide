@@ -219,8 +219,12 @@ export const app = {
     this.audioScene(dt, cam);
     if (this.syncHud()) hud.update(dt);
     if (fpview) fpview.update(sim ? dt : 0, player, gfx);
+    // (what the screen effects need: how far the sight is up, the ship underfoot for the wet deck, whether the camera is indoors)
+    gfx.aim = fpview && !keepCam && pu && pu.kind === 'soldier' && pu.hideBody ? fpview.state.ads : 0; gfx.deck = pu && pu.kind === 'soldier' && pu.on ? pu.on.root || null : null;
+    gfx.indoors = !!(holeShip && world.insideShip(cp));
     gfx.render();
     if (fpview && !keepCam) fpview.render(gfx); // not over a developer view
+    gfx.finish(); // grain and vignette, over the gun too
     for (let i = 0; i < U.length; i++) U[i].popRender();
   },
   attractCamera(dt) {
