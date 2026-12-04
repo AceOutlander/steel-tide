@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.11 (guns that sound like guns)
+
+- **Gunshots are louder and punchier:** each shot is a punch, a mechanical click and an echo, and every gun has its
+  own voice. On an open deck the echo rolls out; inside the ship it is short and boxy. Far-off shots arrive late as
+  distant cracks and booms. Suppressors make a gun quieter, not silent.
+- **New sounds:** reload, equip, an empty click, shell casings, a hit-marker tick and a kill sound.
+- Shots now sit above the music at the default volume settings.
+- Tracers start right at the muzzle (they could start a few metres out).
+
 ## Beta 0.19.10 (recoil you can learn)
 
 - **Every gun has its own recoil pattern:** mostly up, drifting left and right in its own way, with a little
