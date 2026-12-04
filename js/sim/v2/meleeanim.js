@@ -115,18 +115,40 @@ const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 //   KGP, KFP: in those two grips the ring is drawn a little way into the palm (in the finger's own frame), so the handle
 //       lies under the fingers and not on top of them; while it spins the ring is centred on the finger (ZERO).
 // (run 7: the ring now hangs on the modelled index finger's own axis, so the weapon needs next to no push off its seat)
-const KG = 0.5, KF = 0, KGP = [-0.004, 0.002, 0], KFP = [0, 0, 0], ZERO = [0, 0, 0];
+const KG = 0.58, KF = 0, KGP = [-0.004, 0.002, 0], KFP = [0, 0, 0], ZERO = [0, 0, 0];
 function karambit() {
-  // The hold (run 7): the forearm comes up from the lower right, the back of the fist to the player, the wrist nearly straight
-  // (17 degrees), and the weapon rises from the little-finger side with the FLAT of its blade to the player. It was
-  // [0.17, -0.11, -0.34] / [-27, -146, 79]: the blade edge-on and the wrist bent 58 degrees.
-  const idle = { 'hand.pos': [0.05, -0.155, -0.35], 'hand.rot': [-40, 80, 180], 'knife.spin': KG, 'knife.pos': KGP, fingers: 1, index: 1, thumb: 1 };
+  // The hold (the Karambit run, 3 Dec 2026): the reverse grip. The fist stands upright at the lower right, index finger on top
+  // through the ring, the knuckles turned toward the middle of the screen, and the blade hooks DOWN out of the bottom of the
+  // fist, its edge (the inside of the claw) facing the way the knuckles do. (Before: [0.05, -0.155, -0.35] / [-40, 80, 180],
+  // the fist upside down and the blade standing up out of its top.)
+  const idle = { 'hand.pos': [0.15, -0.07, -0.36], 'hand.rot': [70, 55, -15], 'knife.spin': KG, 'knife.pos': KGP, fingers: 1, index: 1, thumb: 1 };
   const A = plain(idle, 1, 'stab'), H = idle['hand.pos'], R = idle['hand.rot'], w = (r, x, y, z) => [r[0] + x, r[1] + y, r[2] + z];
   // While the weapon spins the index finger is out, pointing ahead and a little up and left, so the player looks at the
   // flat of the turning blade; the other fingers stay closed, behind it. The hand is turned over from the hold it fights
   // in (SR against R), so every catch into the reverse grip is a turn of the wrist as well: the wrist starts over while
   // the weapon is still coming round, and the blade sweeps up into view as the fingers close.
-  const SP = [0.11, -0.085, -0.345], SR = [53, 123, 109], open = 0.14, fist = 0.95;
+  // (Karambit run: the index finger only loosens while the weapon turns on it, never straight out: open 0.6; the fist stays shut)
+  const SP = [0.11, -0.085, -0.345], SR = [53, 123, 109], open = 0.6, fist = 1;
+  // ---- the attacks (Karambit run): no after-images (blur 0: the hand stays sharp) and every finger closed throughout
+  const shut = { fingers: [[0, 1]], index: [[0, 1]], thumb: [[0, 1]], blur: [[0, 0]] };
+  // light, right to left: wound up high on the right, a fast diagonal cut down across to the lower left, the claw leading
+  A.swing1 = { len: 0.42, hit: 0.15, sounds: [[0.1, 'swish', 1.15, 1]], tracks: { ...shut,
+    'hand.pos': [[0, H], [0.09, add3(H, [0.07, 0.1, 0.03]), 'out'], [0.17, add3(H, [-0.19, 0.01, -0.13]), 'in'], [0.25, add3(H, [-0.23, -0.03, -0.06]), 'out'], [0.42, H, 'io']],
+    'hand.rot': [[0, R], [0.09, w(R, -10, -25, 20), 'out'], [0.17, w(R, 8, 35, -18), 'in'], [0.25, w(R, 10, 45, -22), 'out'], [0.42, R, 'io']],
+    'cam.rot': [[0, [0, 0, 0]], [0.09, [0.3, -0.5, 0.4], 'out'], [0.18, [-0.5, 1.2, -1.0], 'in'], [0.42, [0, 0, 0], 'out']],
+  } };
+  // light, left to right: the wrist turned over so the claw leads the other way, wound up high on the left, cut down to the right
+  A.swing2 = { len: 0.42, hit: 0.15, sounds: [[0.1, 'swish', 1.24, 1]], tracks: { ...shut,
+    'hand.pos': [[0, H], [0.09, add3(H, [-0.16, 0.1, 0.0]), 'out'], [0.17, add3(H, [0.05, 0.01, -0.13]), 'in'], [0.25, add3(H, [0.08, -0.03, -0.06]), 'out'], [0.42, H, 'io']],
+    'hand.rot': [[0, R], [0.09, w(R, -8, 40, 15), 'out'], [0.17, w(R, 8, -65, -15), 'in'], [0.25, w(R, 10, -75, -20), 'out'], [0.42, R, 'io']],
+    'cam.rot': [[0, [0, 0, 0]], [0.09, [0.3, 0.5, -0.4], 'out'], [0.18, [-0.5, -1.2, 1.0], 'in'], [0.42, [0, 0, 0], 'out']],
+  } };
+  // heavy: a wind-up, the fist drawn up and back beside the head, then a downward hooking slash, the claw pulled through
+  A.second = { len: 0.7, hit: 0.28, sounds: [[0.21, 'swish', 0.9, 1]], tracks: { ...shut,
+    'hand.pos': [[0, H], [0.2, add3(H, [0.05, 0.11, 0.06]), 'out'], [0.28, add3(H, [-0.07, 0.02, -0.2]), 'in'], [0.38, add3(H, [-0.09, -0.04, -0.1]), 'out'], [0.7, H, 'io']],
+    'hand.rot': [[0, R], [0.2, w(R, 40, 10, -12), 'out'], [0.28, w(R, -30, 14, 6), 'in'], [0.38, w(R, -48, 10, 10), 'out'], [0.7, R, 'io']],
+    'cam.rot': [[0, [0, 0, 0]], [0.2, [1.0, 0.2, 0], 'out'], [0.29, [-2.0, 0.3, 0.2], 'in'], [0.7, [0, 0, 0], 'out']],
+  } };
   // ---- the draw (1.0 s): up from below with the finger already through the ring, two turns forward, slowing, and the
   // snap into the reverse grip with a small settle
   A.equip = { len: 1.0, sounds: [[0.05, 'knifeDraw', 1.2, 0.5], [0.2, 'ringSpin', 0.9, 0.7], [0.32, 'ringSpin', 1.05, 0.8], [0.42, 'ringSpin', 1.15, 0.8], [0.52, 'ringSpin', 1.05, 0.7], [0.68, 'knifeCatch', 1, 1]], tracks: {

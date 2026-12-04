@@ -30,7 +30,7 @@ export const MELEE_DIMS = {
   navyknife: { blade: 0.172, handle: 0.112, tip: -0.236 },
   machete: { blade: 0.41, handle: 0.13, tip: -0.48 },
   hatchet: { handle: 0.13, tip: -0.3 },
-  karambit: { ring: [0.004, 0.071, 0.0135], tip: -0.105 },
+  karambit: { ring: [0.0, 0.063, 0.0122], tip: -0.0795 },
   butterfly: { pins: [0.0056, -0.0056, -0.058], latch: [-0.0056, 0.057], blade: 0.106, handle: 0.118, tip: -0.164 },
 };
 
@@ -110,10 +110,10 @@ function standIn(id) {
     s.body = merged([plate([[-0.065, -0.012], [0.25, -0.01], [0.255, -0.05], [0.3, -0.062], [0.31, 0.03], [0.285, 0.022], [0.262, 0.016], [0.262, 0.03], [0.28, 0.07], [0.262, 0.07], [0.24, 0.016], [-0.065, 0.012]], 0.006, COL.steel, 0, [[0.276, -0.012, 0.007], [0.29, -0.036, 0.005]]),
       plate([[-0.065, -0.014], [0.065, -0.013], [0.065, 0.013], [-0.065, 0.014]], 0.02, COL.wrap)]);
   } else if (id === 'karambit') {
-    const [ry, rz, rr] = D.ring, ring = arc(-rz, ry, rr + 0.006, 60, 420, 22), hole = [[-rz, ry, rr]];
-    s.body = merged([plate(ring, 0.011, COL.steel, 0, hole),
-      plate([[-0.054, 0.009], [-0.02, 0.014], [0.02, 0.013], [0.05, 0.004], [0.05, -0.016], [0.02, -0.01], [-0.02, -0.01], [-0.054, -0.013]], 0.014, COL.grip),
-      plate([[0.05, 0.005], [0.075, -0.004], [0.094, -0.022], [0.105, -0.052], [0.084, -0.036], [0.066, -0.024], [0.05, -0.018]], 0.004, COL.steel)]);
+    const [ry, rz, rr] = D.ring, ring = arc(-rz, ry, rr + 0.0053, 60, 420, 22), hole = [[-rz, ry, rr]];
+    s.body = merged([plate(ring, 0.009, COL.steel, 0, hole),
+      plate([[-0.05, 0.007], [-0.02, 0.013], [0.02, 0.0126], [0.039, 0.004], [0.039, -0.012], [0.02, -0.012], [-0.02, -0.012], [-0.048, -0.009]], 0.014, COL.grip),
+      plate([[0.036, 0.0108], [0.062, 0.004], [0.078, -0.0195], [0.0795, -0.047], [0.068, -0.04], [0.054, -0.024], [0.036, -0.0118]], 0.0038, COL.steel)]);
   } else {   // the Butterfly Knife, in its open pose: each part's vertices about its own pin
     const [ys, yb, zp] = D.pins, f0 = -zp, hl = D.handle, bl = D.blade;
     const handle = (y) => plate([[-hl + 0.006, -0.0052], [0.007, -0.0052], [0.007, 0.0052], [-hl + 0.006, 0.0052]].map(([f, v]) => [f, v]), 0.0125, COL.dark, 0, [[-0.03, 0, 0.0028], [-0.055, 0, 0.0028], [-0.08, 0, 0.0028]]);
@@ -146,6 +146,7 @@ export function buildMelee(id, o = {}) {
     ud.parts = P; ud.pivot.set(0, pins.handle_safe.y, 0);
   } else {
     g.add(rec ? fromFile(src.body, fp, lod) : meshOf(S.body, mat(), fp, lod));
+    if (rec && src.blade) g.add(fromFile(src.blade, fp, lod));   // (the Karambit: its blade and ring are a mesh of their own, with their own material for skins)
     if (cfg.id === 'karambit') { const R = rec && rec.ring ? rec.ring : null; ud.ring = { pos: R ? R.pos.clone() : new THREE.Vector3(0, D.ring[0], D.ring[1]), r: (R && R.r) || D.ring[2] }; ud.pivot.copy(ud.ring.pos); }
   }
   g.traverse((m) => { if (m.isMesh) { m.name = m.name || 'melee'; const gg = m.geometry; ud.tris += gg.index ? gg.index.count / 3 : gg.attributes.position.count / 3; } });
@@ -176,12 +177,13 @@ export const MOUNT = {
   // the Blender-built fist closes round them with the pads on the handle (tools/tests/hands2.js wrapFit). Hand-typed, fitted.
   grip: { navyknife: [0, 0, 8], machete: [0, 0, 8], hatchet: [0, 0, 6], butterfly: [0, 0, 188], karambit: [0, 0, 60] },
   finger: [-0.015, -0.017, -0.047], fingerR: 0.0105, ring: [0, 0, -90],
-  finger2: [0, -0.021, 0], fingerR2: 0.0102,               // on the Blender-built hand (js/units/v2/fparms.js): the ring's middle ON the index finger's own axis, 21 mm below the knuckle, in that finger's first bone (knife.userData.seat)
+  finger2: [0, -0.004, 0], fingerR2: 0.0102,   // (Karambit run: the ring at the finger's root, 4 mm below the knuckle, so the handle lies in the palm)
+                // on the Blender-built hand (js/units/v2/fparms.js): the ring's middle ON the index finger's own axis, in that finger's first bone (knife.userData.seat)
   thumb: [-0.95, 0.35, 0],                                 // the thumb's turn (radians) at `thumb` = 1: closed over the fingers
   far: [-0.034, -0.112, -0.047],
   // IN A HAND the small knives are drawn larger than their files (which are real size): the game's gloved hand is a
   // quarter to a third larger than life (its fist is 12 cm across), and a knife at its true size all but vanishes in it.
-  scale: { navyknife: 1.12, karambit: 1.3, butterfly: 1.25 },
+  scale: { navyknife: 1.12, karambit: 1.0, butterfly: 1.25 },   // (the Karambit at its true size since the Karambit run: it sits small in the fist)
   left: { pos: [-0.3, -0.62, -0.12], rot: [20, 0, 0] },   // the empty left hand in first person: low, out of the picture
 };
 // On the body: which bone, where from that bone's joint (the figure's own axes: x to its right, y up, -z ahead), turned how.

@@ -8,7 +8,10 @@
 #               grip, a steel pommel with a lanyard hole. 304 mm.
 #   machete     a long broad blade that widens toward the point, a moulded grip with a hooked pommel and a lanyard hole. 562 mm.
 #   hatchet     the Tactical Hatchet: one piece of 6 mm steel, cut-outs in the head, a spike at the back, a cord-wrapped grip. 390 mm.
-#   karambit    a curved claw blade (the edge on the inside of the curve), a contoured grip, a finger ring at the pommel. 195 mm.
+#   karambit    (Karambit run, 3 Dec 2026) a small claw: a short, deep blade hooked forward (the edge on the inside of the
+#               curve), satin dark steel; a short curved black polymer handle with four finger grooves along its bottom; a round
+#               steel safety ring at the back. Handle with ring 119 mm, 160 mm in all. Two material slots, for skins later:
+#               `karambit_handle` (the handle and its screws) and `karambit_blade` (the blade and the ring).
 #   butterfly   the Butterfly Knife: a blade and two skeletonised channel handles, each turning on its own tang pin, and a
 #               latch on the bite handle. Modelled OPEN. 225 mm open, 125 mm closed.
 #
@@ -17,7 +20,8 @@
 #   held point forward. Origin: the middle of the grip. Outlines below are (f, y): f = metres TOWARD THE POINT.
 #   One-piece weapons: meshes <id>_lod0 / _lod1 / _lod2.  Every file: the empty `ap_tip` at the point.
 #   karambit: the empty `ap_ring` at the middle of the finger ring, its own Z axis along the ring's axis (the weapon's X:
-#     the axis the weapon spins about), with the custom property r = the ring's inner radius.
+#     the axis the weapon spins about), with the custom property r = the ring's inner radius; `ap_grip_r` (extras grip: 1)
+#     at the middle of the handle, where the fist closes (as on the guns).
 #   butterfly: four empties `handle_safe`, `blade`, `handle_bite`, `latch`, each AT ITS PIVOT PIN, each the parent of its
 #     own meshes (<node>_lod0 / _lod1 / _lod2, whose vertices are measured from that pin). `blade` and `handle_safe` are on
 #     the safe pin (the blade turns about it against the safe handle, the one held); `handle_bite` is on the bite pin
@@ -37,7 +41,7 @@ DIMS = {
     'navyknife': {'tip': 0.236},
     'machete': {'tip': 0.48},
     'hatchet': {'tip': 0.3},
-    'karambit': {'ring': (0.004, -0.071, 0.0135), 'ring_out': 0.0196, 'tip': (0.107, -0.05)},     # ring: (y, f, inner radius)
+    'karambit': {'ring': (0.0, -0.063, 0.0122), 'ring_out': 0.0175, 'tip': (0.0795, -0.047)},     # ring: (y, f, inner radius)
     'butterfly': {'pin_safe': (0.058, 0.0056), 'pin_bite': (0.058, -0.0056), 'pin_latch': (-0.057, -0.0056), 'tip': 0.164},   # pins: (f, y)
 }
 GROUPS = ('body', 'blade', 'handle_safe', 'handle_bite', 'latch')
@@ -55,6 +59,8 @@ def materials():
     S('kraton', (0.011, 0.011, 0.012), 0.74, 0.0, wearcol=(0.05, 0.05, 0.05), wear=0.45, wear_rough=0.56, wear_metal=0.0, grain=(600, 0.3), dust=0.4, pattern=gk.ribs(2, 0.0062, 0.9, 0.0011))   # a ribbed rubber grip
     S('mould', (0.013, 0.014, 0.014), 0.6, 0.0, wearcol=(0.07, 0.07, 0.07), wear=0.6, wear_rough=0.42, wear_metal=0.0, grain=(700, 0.25), dust=0.35, pattern=gk.checker(0.0034, 0.75, 0.0007))  # a moulded, checkered grip
     S('g10', (0.03, 0.036, 0.026), 0.58, 0.0, wearcol=(0.1, 0.11, 0.085), wear=0.6, wear_rough=0.4, wear_metal=0.0, grain=(900, 0.2), dust=0.3, pattern=gk.ribs(1, 0.0021, 0.5, 0.0004))        # layered laminate scales
+    S('dsatin', (0.2, 0.205, 0.215), 0.36, 1.0, wearcol=(0.62, 0.63, 0.65), wear=0.55, wear_rough=0.2, grain=(1800, 0.05), mottle=0.35, dust=0.15, scuff=0.85)   # satin dark steel, lightly worn (the Karambit)
+    S('poly', (0.012, 0.012, 0.013), 0.74, 0.0, wearcol=(0.06, 0.06, 0.062), wear=0.4, wear_rough=0.5, wear_metal=0.0, grain=(800, 0.2), mottle=0.4, dust=0.3, scuff=0.5)   # matte black polymer (the Karambit's handle)
     S('cord', (0.075, 0.066, 0.045), 0.86, 0.0, wearcol=(0.16, 0.14, 0.1), wear=0.35, wear_rough=0.8, wear_metal=0.0, grain=(420, 0.5), mottle=0.6, dust=0.5, pattern=gk.ribs(2, 0.0042, 1.0, 0.0016))  # a cord wrap, turn beside turn
 
 # ------------------------------------------------------------------ shapes
@@ -148,16 +154,24 @@ def hatchet():
     return {'ap_tip': (0, -0.089, -0.262)}, dict(tex=1024, ratio1=0.34, tris2=200, size=0.42, at=(0, 0, -0.11))
 
 def karambit():
-    D = DIMS['karambit']; ry, rf, rin = D['ring']; rout = D['ring_out']
-    sp = spline([(0.044, 0.0128), (0.062, 0.0126), (0.08, 0.0065), (0.094, -0.0065), (0.103, -0.0255), (0.107, -0.05)], 7)
-    ed = spline([(0.044, -0.0136), (0.058, -0.0152), (0.072, -0.0196), (0.085, -0.0275), (0.097, -0.0385), (0.107, -0.05)], 7)
-    add(blade('blade', sp, ed, 0.0042, grind=0.52, n=32, mat='coat', tip=0.2))
-    add(ring('ring', (ry, -rf), rin, rout, 0.0052, 'coat'))
-    g = side('grip', [(-0.055, 0.0112), (-0.03, 0.0138), (0.0, 0.0148), (0.03, 0.0142), (0.047, 0.0128), (0.0495, 0.004), (0.048, -0.0142), (0.041, -0.0172), (0.032, -0.0142), (0.018, -0.0118), (0.002, -0.0128),
-                       (-0.012, -0.0152), (-0.026, -0.0138), (-0.04, -0.0112), (-0.055, -0.0118)], 0.0136, mat='g10', bevel=0.0036, seg=3, angle=40)
+    D = DIMS['karambit']; ry, rf, rin = D['ring']; rout = D['ring_out']; tf, ty = D['tip']
+    # the blade: short and deep, hooked forward and down; spine and edge meet at the tip
+    sp = spline([(0.034, 0.0108), (0.05, 0.0098), (0.062, 0.0042), (0.0715, -0.0062), (0.0785, -0.0195), (0.0815, -0.0335), (tf, ty)], 6)
+    ed = spline([(0.034, -0.0118), (0.045, -0.0166), (0.054, -0.0236), (0.0615, -0.0318), (0.0675, -0.0395), (0.0735, -0.0452), (tf, ty)], 6)
+    add(blade('blade', sp, ed, 0.0038, grind=0.5, n=30, mat='dsatin', tip=0.2), 'blade')
+    # the tang's front, under the handle's nose, and the round steel safety ring at the back
+    add(side('tang', [(0.026, -0.0112), (0.036, -0.0118), (0.036, 0.0108), (0.026, 0.0102)], 0.0038, mat='dsatin', bevel=0.0006), 'blade')
+    add(ring('ring', (ry, -rf), rin, rout, 0.0046, 'dsatin', bevel=0.0012), 'blade')
+    # the handle: polymer scales, gently curved (the back and the nose drop a little), four finger grooves along the bottom
+    top = [(-0.049, 0.0072), (-0.04, 0.0105), (-0.02, 0.0128), (0.0, 0.0134), (0.02, 0.0126), (0.032, 0.0112), (0.0375, 0.0098)]
+    nose = [(0.0395, 0.004), (0.0392, -0.0085), (0.0365, -0.0158), (0.031, -0.0172)]                    # the nose ends in a small guard under the first finger
+    bot = [(0.0255, -0.0128), (0.0195, -0.0108), (0.0135, -0.0132), (0.0085, -0.0146), (0.003, -0.0122), (-0.003, -0.0108), (-0.009, -0.0124), (-0.0145, -0.0138),
+           (-0.0195, -0.0118), (-0.0255, -0.0104), (-0.031, -0.0118), (-0.037, -0.0132), (-0.043, -0.0118), (-0.048, -0.0088)]
+    g = side('grip', top[::-1][::-1] + nose + bot + [(-0.0505, -0.002)], 0.0142, mat='poly', bevel=0.0034, seg=3, angle=40)
     add(g)
-    for f in (-0.036, 0.03): gk.pin('pin', f, 0.0015, 0.0026, 0.0068, mat='bright', out=0.0004, grp='body')
-    return ({'ap_tip': (0, -0.05, -0.107), 'ap_ring': ((0, ry, -rf), {'r': rin})}, dict(tex=1024, ratio1=0.36, tris2=220, size=0.23, at=(0, -0.015, -0.012)))
+    for fz in (-0.03, 0.022): gk.pin('screw', fz, 0.002, 0.0024, 0.0074, mat='bright', out=0.0003, grp='body')
+    return ({'ap_tip': (0, ty, -tf), 'ap_ring': ((0, ry, -rf), {'r': rin}), 'ap_grip_r': ((0, -0.001, 0.004), {'grip': 1})},
+            dict(tex=1024, ratio1=0.36, tris2=200, size=0.17, at=(0, -0.01, -0.005), slots=True))
 
 def butterfly():
     D = DIMS['butterfly']; pf, ys = D['pin_safe']; yb = D['pin_bite'][1]; lf, ly = D['pin_latch']; TH = 0.003; HW = 0.0125; HL = 0.118
@@ -201,7 +215,7 @@ def export(path, objects):
     for o in objects:
         o.hide_render = False; o.select_set(True)
         for k in list(o.keys()):
-            if k not in ('r',): del o[k]
+            if k not in ('r', 'grip'): del o[k]
         if o.type != 'MESH': continue
         for uv in list(o.data.uv_layers):
             if uv.name != 'UVMap': o.data.uv_layers.remove(uv)
@@ -215,7 +229,7 @@ def export(path, objects):
         export_draco_normal_quantization=10, export_draco_texcoord_quantization=12, export_draco_generic_quantization=12)
     gk.log('wrote %s (%d bytes)' % (path, os.path.getsize(path)))
 
-def finish(name, nodes, tex=1024, ratio1=0.35, tris2=200, size=0.3, at=(0, 0, 0), pivots=None):
+def finish(name, nodes, tex=1024, ratio1=0.35, tris2=200, size=0.3, at=(0, 0, 0), pivots=None, slots=False):
     """PARTS -> the file: one texture set for the whole weapon, three detail levels a part, each part's meshes hung on an
     empty at its pivot when the weapon has moving parts, the ap_* empties, and four pictures of what the game gets."""
     tex = int(gk.arg('--tex', tex)); path = os.path.join(OUT, name + '.glb')
@@ -231,7 +245,10 @@ def finish(name, nodes, tex=1024, ratio1=0.35, tris2=200, size=0.3, at=(0, 0, 0)
         gk.studio(size, at); gk.render(gk.PREVIEW, name + '_probe', views[:3], (1100, 620), 24); return None
     kit.unwrap(allo, angle=50, margin=0.004)
     maps = kit.bake(allo, tex, samples_ao=24 if gk.FAST else 96, margin=8)
-    files = kit.write_maps(maps, gk.WORK, name); mat = kit.gltf_material(name, files)
+    files = kit.write_maps(maps, gk.WORK, name); mat = kit.gltf_material(name + '_handle' if slots else name, files)
+    # slots: the blade group gets a material of its own (the same baked maps), so a skin can colour the handle and the blade apart
+    mat2 = mat.copy() if slots else None
+    if mat2: mat2.name = name + '_blade'
     allo.data.materials.clear(); allo.data.materials.append(mat)
     for p in allo.data.polygons: p.material_index = 0
     out = []; counts = {}; present = []
@@ -246,6 +263,8 @@ def finish(name, nodes, tex=1024, ratio1=0.35, tris2=200, size=0.3, at=(0, 0, 0)
         l2 = gk._far(kit.decimate(c, target_tris=max(12, int(tris2 * share)), name=base + '_lod2')); kit.remove(c)
         p0.name = base + '_lod0'; p0.data.name = p0.name; gk._weighted(p0)
         lods = [p0, l1, l2]
+        if mat2 and gn == 'blade':
+            for o in lods: o.data.materials.clear(); o.data.materials.append(mat2)
         for o in lods: counts[o.name] = kit.tris(o)
         if pivots and gn in pivots:      # the part's meshes are measured from its pin and hang on an empty that stands on it
             pv = Vector(B(pivots[gn])); e = gk.empty(gn, pivots[gn]); out.append(e)
