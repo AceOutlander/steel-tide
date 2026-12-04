@@ -1,5 +1,10 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.3 (the store is open)
+
+- **Every signed-in player can buy Credit packs** in the game and at hunteracedev.com/shop, with real payments
+  (Stripe, CAD). Before, only testers could. Everything else in the shop still says "Coming soon".
+
 ## Beta 0.19.2 (store: ready for tax-included prices)
 
 - **The Credit store says "Prices include tax."** for players in the EU, the UK and Australia, where the price shown
