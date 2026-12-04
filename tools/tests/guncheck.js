@@ -469,6 +469,9 @@ export async function armory() {
   const click = (s) => { const b = q(s); if (b) b.click(); return !!b; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const S = window.__steelTide, real = JSON.stringify(S.save.data), realLs = localStorage.getItem('steelTide.save.v1'), mode0 = S.input.mode;
   try {
+    // a locked page says "Buy for ..." only when the price can be paid ("Need ... more" otherwise, since Beta 0.19.1),
+    // so the check holds enough Credits; the save is put back at the end
+    S.save.data.econ.credits = Math.max(S.save.data.econ.credits || 0, 50000);
     menus.show('title');
     const hb = q('[data-go="hangar"]'), ab = q('[data-go="armory"]');
     ok('the title screen has Hangar and Armory side by side', !!hb && !!ab && Math.abs(hb.getBoundingClientRect().top - ab.getBoundingClientRect().top) < 2 && ab.getBoundingClientRect().left >= hb.getBoundingClientRect().right, hb && ab ? `${Math.round(hb.getBoundingClientRect().right)} | ${Math.round(ab.getBoundingClientRect().left)}` : 'missing');

@@ -1,5 +1,16 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.6 (hands that grip)
+
+- **The first-person hands hold what they carry.** With the Navy Knife, Machete, Hatchet and Butterfly Knife all four
+  fingers wrap the handle and the thumb closes over them; the handle sits in the palm. The Butterfly Knife keeps
+  hold of its handle all through its flips, except the fan and the toss.
+- **A better hand:** knuckles, a crease at every finger joint, finger pads, a cupped palm and a thumb web. The wrist
+  bends and twists without a gap at the cuff.
+- **Guns:** the trigger finger lies along the receiver and the thumb wraps the grip. The TEC-9 and the pistols were
+  refitted, the MP5 is closer than before, and the Tactical shield's hand now holds its handle. Eight guns carry a
+  grip point the hand is seated from.
+
 ## Beta 0.19.5 (Armory buying checked)
 
 - Gun buying in the Armory checked end to end, signed out and signed in (guns and attachments; the server takes the
