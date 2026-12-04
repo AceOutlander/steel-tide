@@ -460,7 +460,10 @@ number of play is `MELEE` in `js/core/arsenal.js`; CLAUDE.md, "Melee", has the w
   (In Blender the empty is turned a quarter turn about Blender's Z: the +Y-up export makes that a quarter turn about Y.)
   Since the Karambit run also `ap_grip_r` (extras `grip: 1`) at the middle of the handle, and two meshes a level:
   `karambit_lod<n>` (the handle, material `karambit_handle`) and `blade_lod<n>` (blade and ring, material `karambit_blade`),
-  so a skin can colour them apart. The strike's reach follows the blade tip's path (meleeanim.js `TIPS`, `strikeArc`).
+  so a skin can colour them apart.
+- **Hits follow the blade** (since the Melee run, all five): a strike reaches along the tip's path, meleeanim.js
+  `TIPS` (each weapon's tip in the hand's frame) and `strikeArc` (the Machete and the Hatchet padded wider, 0.26 rad, for
+  their longer blades). A new melee weapon needs its `TIPS` entry, or it falls back to the fixed reach / width cone.
 - **Butterfly Knife:** modelled OPEN. Four empties, **each standing on its pivot pin and each the parent of its own
   meshes** (`<node>_lod0/1/2`, whose vertices are measured from that pin): `handle_safe` and `blade` on the safe pin
   (the blade turns about it against the safe handle, the one held), `handle_bite` on the bite pin beside it on the

@@ -502,6 +502,14 @@ and NOT built: `ready: false`, "Not available yet"). **Every strike that lands k
   (diagonal, alternating) and heavy (wind-up and hook) attacks with every finger closed and no after-images; its strikes
   reach along the blade's path (`strikeArc`, used by soldier.js meleeLand). First person has a fill light from behind the
   camera while a melee weapon is in hand (fpview.js `fill`), so the hand is never a dark shape against the sky.
+- **Melee run (4 Dec 2026):** every ready melee weapon's strikes (both light swings, the stab or chop, quick melee from a
+  gun) now reach along its blade tip's path: meleeanim.js `TIPS` (the tip in the hand's frame, one per weapon) and
+  `strikeArc(id, anim)` (the bearings the tip sweeps from 0.08 s before the hit to 0.06 s after it, padded by `PADS`:
+  0.26 rad for the Machete and the Hatchet, 0.2 for the rest). arsenal.js `meleeHits` keeps the old fixed cone only for a
+  weapon without `TIPS` (Excalibur, not built). The plain attacks (`plain()`) were raised so the fist stays on screen (the
+  Machete chop, the stab's draw-back); no animation has a blur track any more (no after-images); the Butterfly Knife
+  attacks with its handles closed. Third person plays the same tracks (human.js), so its swing matches the first person.
+  Pictures: covers mega-phase2 `m5-pair-*.jpg`.
 - **To look:** `dev.hands()` on a devtest page (`js/sim/v2/handtest.js`: every pose, the elbow / wrist / finger sweeps, every
   uniform of both nations) and `tools/tests/handshots.js` in a battle (`holds`; `close`: the camera on the hand, in section along the handle). `node tools/tests/meleecheck.node.mjs`
   checks the poses and the arm file too (60 checks, eight of them the hands').
