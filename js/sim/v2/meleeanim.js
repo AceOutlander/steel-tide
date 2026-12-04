@@ -46,6 +46,8 @@ export const DEFAULTS = {
 export const CHANNELS = Object.keys(DEFAULTS);
 
 // ---- the plain blades: a quick draw from below, two swings, a stab or a chop, a short look -------------------------------------
+// (melee run: the cuts, the stab and the chop stay in the picture: the fist no longer drops out of the bottom of the screen
+// or draws back into the camera)
 // (one set of tracks; each plain weapon states its own idle hold and scales the reach of the motions with `big`)
 const plain = (idle, big = 1, second = 'stab', toss = false) => {
   const [hx, hy, hz] = idle['hand.pos'], [rp, ry, rr] = idle['hand.rot'], B = big;
@@ -58,31 +60,31 @@ const plain = (idle, big = 1, second = 'stab', toss = false) => {
     } },
     // right to left: wound up to the right, a flat cut across, the hand carried through and brought home
     swing1: { len: 0.46, hit: 0.14, sounds: [[0.09, 'swish', 1, 1]], tracks: {
-      'hand.pos': [[0, [hx, hy, hz]], [0.1, [hx + 0.09 * B, hy + 0.07, hz + 0.04], 'out'], [0.2, [hx - 0.3 * B, hy + 0.02, hz - 0.12 * B], 'in'], [0.3, [hx - 0.34 * B, hy - 0.05, hz - 0.02], 'out'], [0.46, [hx, hy, hz], 'io']],
+      'hand.pos': [[0, [hx, hy, hz]], [0.1, [hx + 0.09 * B, hy + 0.07, hz + 0.04], 'out'], [0.2, [hx - 0.26 * B, hy + 0.05, hz - 0.13 * B], 'in'], [0.3, [hx - 0.29 * B, hy + 0.0, hz - 0.05], 'out'], [0.46, [hx, hy, hz], 'io']],
       'hand.rot': [[0, [rp, ry, rr]], [0.1, [rp - 8, ry - 38, rr - 30], 'out'], [0.2, [rp - 22, ry + 70, rr + 62], 'in'], [0.3, [rp - 26, ry + 92, rr + 74], 'out'], [0.46, [rp, ry, rr], 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.1, [0.3, -0.6, 0.5], 'out'], [0.21, [-0.5, 1.5, -1.3], 'in'], [0.46, [0, 0, 0], 'out']],
       blur: [[0.1, 0], [0.17, 1, 'in'], [0.26, 0, 'out']],
     } },
     // left to right: the back-hand cut
     swing2: { len: 0.46, hit: 0.14, sounds: [[0.09, 'swish', 1.08, 1]], tracks: {
-      'hand.pos': [[0, [hx, hy, hz]], [0.1, [hx - 0.24 * B, hy + 0.06, hz + 0.0], 'out'], [0.2, [hx + 0.1 * B, hy + 0.03, hz - 0.14 * B], 'in'], [0.3, [hx + 0.15 * B, hy - 0.04, hz - 0.03], 'out'], [0.46, [hx, hy, hz], 'io']],
+      'hand.pos': [[0, [hx, hy, hz]], [0.1, [hx - 0.24 * B, hy + 0.06, hz + 0.0], 'out'], [0.2, [hx + 0.1 * B, hy + 0.03, hz - 0.14 * B], 'in'], [0.3, [hx + 0.15 * B, hy + 0.0, hz - 0.05], 'out'], [0.46, [hx, hy, hz], 'io']],
       'hand.rot': [[0, [rp, ry, rr]], [0.1, [rp - 20, ry + 82, rr + 70], 'out'], [0.2, [rp - 14, ry - 30, rr - 50], 'in'], [0.3, [rp - 10, ry - 48, rr - 62], 'out'], [0.46, [rp, ry, rr], 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.1, [0.3, 0.6, -0.5], 'out'], [0.21, [-0.5, -1.5, 1.3], 'in'], [0.46, [0, 0, 0], 'out']],
       blur: [[0.1, 0], [0.17, 1, 'in'], [0.26, 0, 'out']],
     } },
     second: second === 'chop' ? { len: 0.68, hit: 0.26, sounds: [[0.2, 'swish', 0.82, 1]], tracks: {   // overhead: up beside the head, straight down, home
-      'hand.pos': [[0, [hx, hy, hz]], [0.2, [hx - 0.03, hy + 0.2, hz + 0.1], 'out'], [0.3, [hx - 0.08, hy - 0.06, hz - 0.2 * B], 'in'], [0.42, [hx - 0.08, hy - 0.16, hz - 0.1], 'out'], [0.68, [hx, hy, hz], 'io']],
+      'hand.pos': [[0, [hx, hy, hz]], [0.2, [hx - 0.03, hy + 0.2, hz + 0.1], 'out'], [0.3, [hx - 0.08, hy + 0.01, hz - 0.2 * B], 'in'], [0.42, [hx - 0.08, hy - 0.07, hz - 0.14], 'out'], [0.68, [hx, hy, hz], 'io']],
       'hand.rot': [[0, [rp, ry, rr]], [0.2, [rp + 62, ry + 4, rr], 'out'], [0.3, [rp - 58, ry + 10, rr + 4], 'in'], [0.42, [rp - 74, ry + 12, rr + 6], 'out'], [0.68, [rp, ry, rr], 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.2, [1.2, 0, 0], 'out'], [0.31, [-2.2, 0.3, 0], 'in'], [0.68, [0, 0, 0], 'out']],
       blur: [[0.2, 0], [0.27, 1, 'in'], [0.36, 0, 'out']],
     } } : { len: 0.58, hit: 0.2, sounds: [[0.15, 'swish', 1.3, 0.8]], tracks: {                           // the stab: drawn back to the hip, driven straight out, home
-      'hand.pos': [[0, [hx, hy, hz]], [0.15, [hx + 0.03, hy - 0.02, hz + 0.16], 'out'], [0.24, [hx - 0.13, hy + 0.07, hz - 0.2], 'in'], [0.34, [hx - 0.13, hy + 0.06, hz - 0.17], 'out'], [0.58, [hx, hy, hz], 'io']],
+      'hand.pos': [[0, [hx, hy, hz]], [0.15, [hx + 0.03, hy + 0.0, hz + 0.08], 'out'], [0.24, [hx - 0.13, hy + 0.07, hz - 0.2], 'in'], [0.34, [hx - 0.13, hy + 0.06, hz - 0.17], 'out'], [0.58, [hx, hy, hz], 'io']],
       'hand.rot': [[0, [rp, ry, rr]], [0.15, [rp - 20, ry + 4, rr - 8], 'out'], [0.24, [rp - 46, ry + 24, rr + 12], 'in'], [0.34, [rp - 44, ry + 24, rr + 12], 'out'], [0.58, [rp, ry, rr], 'io']],
       'cam.rot': [[0, [0, 0, 0]], [0.15, [0, 0, 0.3], 'out'], [0.25, [-0.9, 0.5, -0.4], 'in'], [0.58, [0, 0, 0], 'out']],
     } },
     // quick melee from a gun: the hand comes in from the right already cutting, and is gone again
     quick: { len: 0.5, hit: 0.16, sounds: [[0.1, 'swish', 1.04, 1]], tracks: {
-      'hand.pos': [[0, [hx + 0.2, hy - 0.2, hz + 0.12]], [0.1, [hx + 0.1 * B, hy + 0.08, hz + 0.02], 'out'], [0.21, [hx - 0.3 * B, hy + 0.02, hz - 0.13 * B], 'in'], [0.32, [hx - 0.33 * B, hy - 0.08, hz - 0.02], 'out'], [0.5, [hx - 0.2, hy - 0.42, hz + 0.1], 'in']],
+      'hand.pos': [[0, [hx + 0.2, hy - 0.2, hz + 0.12]], [0.1, [hx + 0.1 * B, hy + 0.08, hz + 0.02], 'out'], [0.21, [hx - 0.27 * B, hy + 0.05, hz - 0.13 * B], 'in'], [0.32, [hx - 0.3 * B, hy - 0.01, hz - 0.05], 'out'], [0.5, [hx - 0.2, hy - 0.42, hz + 0.1], 'in']],
       'hand.rot': [[0, [rp - 40, ry - 20, rr - 10]], [0.1, [rp - 8, ry - 38, rr - 30], 'out'], [0.21, [rp - 22, ry + 70, rr + 62], 'in'], [0.32, [rp - 26, ry + 92, rr + 74], 'out'], [0.5, [rp - 60, ry + 60, rr + 40], 'in']],
       'cam.rot': [[0, [0, 0, 0]], [0.1, [0.3, -0.6, 0.5], 'out'], [0.22, [-0.5, 1.5, -1.3], 'in'], [0.5, [0, 0, 0], 'out']],
       blur: [[0.1, 0], [0.18, 1, 'in'], [0.27, 0, 'out']],
@@ -189,8 +191,6 @@ function karambit() {
       [2.3, [1.0, -0.2, 0], 'io'], [2.8, [1.0, -0.8, 0], 'io'], [3.12, [0.4, -0.5, 0.3], 'in'], [3.24, [0.8, -0.5, 0], 'out'], [3.6, [0.8, -0.4, 0]], [3.7, [-0.7, 0.2, 0.4], 'in'], [4.0, [0, 0, 0], 'out']],
     blur: [[0.42, 0], [0.5, 1, 'io'], [0.72, 1], [0.8, 0, 'io'], [1.26, 0], [1.32, 0.9, 'io'], [1.46, 0.9], [1.54, 0, 'io'], [3.3, 0], [3.36, 1, 'io'], [3.56, 1], [3.64, 0, 'io']],
   } };
-  // (Karambit run) the hand stays sharp: no after-images in the draw and the look either
-  A.equip.tracks.blur = [[0, 0]]; A.inspect.tracks.blur = [[0, 0]];
   return A;
 }
 
@@ -274,6 +274,10 @@ export const MELEE_ANIMS = {
   butterfly: butterfly(),
 };
 
+// (melee run) no weapon draws its faint after-images any more: they lay over the hand and smeared it. Every animation's blur
+// track is held at 0 (meleeview.js keeps the code, unused).
+for (const W of Object.values(MELEE_ANIMS)) for (const k in W) if (W[k] && W[k].tracks) W[k].tracks.blur = [[0, 0]];
+
 // ---- the sums (no numbers below) ------------------------------------------------------------------------------------------------
 const EASE = {
   lin: (u) => u, io: (u) => u * u * (3 - 2 * u), in: (u) => u * u, out: (u) => 1 - (1 - u) * (1 - u), hold: (u) => (u >= 1 ? 1 : 0),
@@ -323,11 +327,16 @@ export function sampleMelee(id, name, t, len, out = {}) {
   if (hr) turnAt(hr, tt, q); else quatOf(out['hand.rot'], q);
   return out;
 }
-// ---- where the blade goes (the Karambit run): a weapon's blade tip in the hand's own frame (the frame of the hand.rot
+// ---- where the blade goes (the Karambit run; every weapon since the melee run): a weapon's blade tip in the hand's own frame (the frame of the hand.rot
 // tracks, from the wrist), measured on the model as it sits in the first-person fist (tools/tests/meleeshots.js tipCheck).
 // The strike's reach follows the tip's path (js/sim/soldier.js meleeLand): a weapon listed here hits what lies in the arc
-// its tip sweeps through around the moment it lands, not a fixed cone ahead.
-export const TIPS = { karambit: [-0.0175, -0.078, 0.114] };
+// its tip sweeps through around the moment it lands, not a fixed cone ahead. (The Hatchet's is the heel of its edge.)
+// PADS: how far the arc is widened either side (radians): the Machete and the Hatchet a little more, for their longer reach.
+export const TIPS = {
+  karambit: [-0.0175, -0.078, 0.114], navyknife: [-0.0222, -0.0793, -0.263], machete: [-0.0211, -0.0794, -0.4773],
+  hatchet: [-0.0118, -0.172, -0.258], butterfly: [-0.0116, -0.0732, -0.2049],
+};
+export const PADS = { machete: 0.26, hatchet: 0.26 };
 /** the blade tip of weapon `id` in animation `name` (its own seconds t0 .. t1, n samples), in the first-person camera's
  * frame (x right, y up, -z ahead, from the eyes) -> [[x, y, z], ...], or null for a weapon without a measured tip */
 export function tipPath(id, name, t0, t1, n = 9, out = []) {
@@ -344,7 +353,7 @@ export function tipPath(id, name, t0, t1, n = 9, out = []) {
  * the strike lands and 60 ms after, measured from where the tip rests in the held pose (the fist is held to the right of the
  * eyes, so the sweep is taken about straight ahead, not about the fist), widened by `pad` either side; null for a weapon
  * without a measured tip */
-export function strikeArc(id, name, pad = 0.2) {
+export function strikeArc(id, name, pad = PADS[id] ?? 0.2) {
   const A = animOf(id, name); if (!A || A.hit === undefined) return null;
   const path = tipPath(id, name, Math.max(0, A.hit - 0.08), Math.min(A.len, A.hit + 0.06)); if (!path) return null;
   const r = tipPath(id, '', 0, 0, 1)[0], b0 = Math.atan2(r[0], -r[2]);
