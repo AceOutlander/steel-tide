@@ -1,5 +1,16 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.9 (marines move better)
+
+- **Third person no longer bounces:** the body stays level, the feet stay planted, and the camera is steady.
+- **Movement has weight:** you speed up and slow down over about half a second, heavier guns feel heavier, and
+  after a sprint there is a short delay before you can shoot.
+- **Lie down (B) and lean (Z / X)**, with PRONE and LEAN buttons on phones. Crouch and prone ease the view down.
+- **Jumping spoils your aim** for a moment, more with each jump in a row; landing dips you.
+- **Head bob** with a slider in Settings (0 turns it off). On an open deck the view rocks a little with the ship.
+- **Footsteps** that sound different on steel, sand, grass and water, louder when running. Enemy marines hear
+  them, and now see only what is in front of them, so sneaking up works.
+
 ## Beta 0.19.8 (melee finished)
 
 - **Every knife hits along its blade.** The Navy Knife, Machete, Tactical Hatchet and Butterfly Knife now strike what
