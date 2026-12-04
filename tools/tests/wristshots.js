@@ -14,7 +14,7 @@
 //         as the arm hangs in the bind pose (the arm's neutral)
 //   bend  the swing toward the palm (+, flexion) or the back of the hand (-, extension)
 //   side  the swing toward the thumb (+) or the little finger (-)
-// The limits are js/units/v2/human.js WRIST (bend, side; roll is carried by the forearm).
+// The limits are js/sim/v2/handposes.js WRIST (bend, side; roll is carried by the forearm).
 import * as K from './meleeshots.js';
 import * as H from './handshots.js';
 
