@@ -9,6 +9,7 @@ import { save } from '../core/save.js';
 import { world } from '../world/world.js';
 import { WEAPONS, REARM } from '../core/config.js';
 import { HANDLING } from '../core/arsenal.js';
+import { MOVE } from '../core/movecfg.js';
 import { V3, clamp, damp, wrapPi, approach } from '../core/util.js';
 import { flyToward, seekLock } from './jet.js';
 import { weapons } from './weapons.js';
@@ -22,6 +23,7 @@ import { names } from '../core/names.js';
 import { wearEmblem } from '../gfx/emblem.js';
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _f = new V3(), _g = new V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _rq = new THREE.Quaternion(), _ry = new THREE.Quaternion(), _re = new THREE.Euler(0, 0, 0, 'YXZ'), QI = new THREE.Quaternion();
 // how each plane answers the stick: resp = how fast inputs build (1/s), bank = the bank angle A/D hold (rad)
 const FEEL = { fighter: { resp: 6, bank: 1.31 }, recon: { resp: 3.6, bank: 1.08 }, bomber: { resp: 2.4, bank: 0.87 } };
 const FOOT_KEYS = ['main', 'side', 'melee']; // a marine's two guns and the melee weapon (1 / 2 / 3, the wheel, the WEAPON button)
@@ -211,6 +213,22 @@ export const player = {
     this.hint = 'W/S collective  Mouse tilt  A/D turn  Space level out  X flares  LMB fire' + (u.type === 'transport' ? '  Land on pads, decks and islands' : '');
   },
   leaveHeli(h) { const s = h.pilot; if (!s) return; h.isPlayer = false; wearEmblem(h, ''); h.ctl.collective = -1; s.alight(h); this.setUnit(s); if (h.type === 'transport') attachAI(h); },
+  // A marine on foot (MOVE in js/core/movecfg.js). First person: the eyes rise and fall a little with each step (the Head bob
+  // setting scales it: 0 = none; less while aiming) and a lean tilts the view. Either view, on a ship's open deck: the
+  // deck's own roll and pitch rock the view by a share (the third-person camera keeps its height: it never bobs).
+  footView(u, cam, dt) {
+    if (u.hideBody) {
+      const m = u.grounded ? clamp(u.moving || 0, 0, 1) : 0, run = u.state === 'run';
+      this._bob = (this._bob || 0) + dt * (run ? 10.4 : u.state === 'crawl' ? 5 : 9.7) * m;
+      const amp = (run ? MOVE.headBobRun : MOVE.headBob) * m * (save.data.settings.headBob ?? 1) * (1 - 0.7 * clamp(u.ads || 0, 0, 1));
+      this._bobA = (this._bobA || 0) + (amp - (this._bobA || 0)) * (1 - Math.exp(-8 * dt));
+      cam.position.y += (Math.abs(Math.cos(this._bob)) - 0.64) * this._bobA;   // two dips a stride, one a step
+      if (u.leanK) cam.rotateZ(-u.leanK * MOVE.leanRoll);
+    }
+    const sh = u.on; if (!sh || !sh.quat || u.inside || !MOVE.deckRock) return;
+    _re.setFromQuaternion(sh.quat, 'YXZ'); _ry.setFromAxisAngle(_f.set(0, 1, 0), _re.y).invert(); _ry.premultiply(sh.quat);   // the deck's tilt in the world, without its heading
+    _rq.slerpQuaternions(QI, _ry, MOVE.deckRock); cam.quaternion.premultiply(_rq);
+  },
 
   // ---- on foot ---------------------------------------------------------------------------------------------------------------
   foot(u, dt) {
@@ -237,6 +255,9 @@ export const player = {
       this.hint = 'Mouse aim  LMB fire  RMB zoom  E leave'; return;
     }
     c.mx = input.axis('left', 'right'); c.mz = input.axis('throttleDown', 'throttleUp'); c.run = input.on('run'); c.crouch = input.on('crouch'); c.jump = input.tap('jump'); c.fire = this.lmb;
+    // B / PRONE: down flat, or up again; the crouch, a jump or a run (moving) also gets him up. Z / X (LEAN buttons): lean.
+    if (input.tap('prone')) c.prone = !c.prone; else if (c.prone && (input.tap('crouch') || c.jump || (c.run && (c.mx || c.mz)))) { c.prone = false; c.jump = false; }
+    c.lean = input.axis('leanLeft', 'leanRight');
     if (input.tap('reload')) u.reload();
     if (input.tap('light') && u.toggleLight()) audio.play('click');
     if (input.tap('shield') && u.toggleShield()) audio.play('click');   // G / SHIELD: raise it, or put it away
@@ -268,8 +289,8 @@ export const player = {
     }
     if (act) { this.prompt = act.text; if (input.tap('use')) act.run(); }
     this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard'
-      : u.melee && u.melee.held ? `WASD move  Shift run  C crouch  Space jump  LMB swing  RMB ${u.melee.cfg.second}  X inspect  1/2 gun` + (u.shield ? '  G shield' : '') + '  E use'
-        : 'WASD move  Shift run  C crouch  Space jump  LMB fire  RMB aim  R reload  1/2 gun  3 melee  Q quick melee' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
+      : u.melee && u.melee.held ? `WASD move  Shift run  C crouch  B prone  Space jump  LMB swing  RMB ${u.melee.cfg.second}  X inspect  1/2 gun` + (u.shield ? '  G shield' : '') + '  E use'
+        : 'WASD move  Shift run  C crouch  B prone  Z/X lean  Space jump  LMB fire  RMB aim  R reload  1/2 gun  3 melee  Q quick melee' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
   },
 
   // ---- camera ----------------------------------------------------------------------------------------------------------------
@@ -360,6 +381,7 @@ export const player = {
         aboveWater(cam.position, 0.3);
       }
       cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+      if (!u.aboard && !u.gun && u.alive) this.footView(u, cam, dt);
     }
     // first person in an aircraft: the outside model is hidden and a cockpit frame is drawn instead
     const hide = cockpit && u.alive, was = this._cockUnit;

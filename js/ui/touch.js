@@ -42,6 +42,9 @@ const ICON = {
   cloak: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 6l1.6 4.6L18 13l-4.4.6L12 18l-1.6-4.4L6 13l4.4-2.4z"/>',
   jump: '<path d="M12 20V8M6 13l6-6 6 6M5 3.5h14"/>',
   crouch: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  prone: '<path d="M3 17h18M5 13.5h9l3-2.5h3M7 13.5l-1.5-3"/>',
+  leanL: '<path d="M14 20l-5-15M9 5L5 9M9 5l4 2.5"/>',
+  leanR: '<path d="M10 20l5-15M15 5l4 4M15 5l-4 2.5"/>',
   sprint: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   light: '<path d="M3 9h9l5-3v12l-5-3H3zM20 8l2-1M20 12h2.5M20 16l2 1"/>',
@@ -90,6 +93,10 @@ const CONTROLS = {
   // marines
   jump: { type: 'tap', act: 'jump', icon: 'jump', label: 'JUMP', when: (c) => onFoot(c) && !c.u.gun },
   crouch: { type: 'toggle', act: 'crouch', icon: 'crouch', label: 'CROUCH', when: (c) => onFoot(c) && !c.u.gun },
+  // lying down (a tap down, a tap up) and the lean (held): the keys are B and Z / X (Q and E are taken)
+  prone: { type: 'tap', act: 'prone', icon: 'prone', label: 'PRONE', when: (c) => onFoot(c) && !c.u.gun && !c.u.swim, lit: (c) => !!c.u.ctl.prone },
+  leanL: { type: 'hold', act: 'leanLeft', icon: 'leanL', label: 'LEAN L', when: (c) => onFoot(c) && !c.u.gun && !c.u.swim && c.u.slot !== 2 },
+  leanR: { type: 'hold', act: 'leanRight', icon: 'leanR', label: 'LEAN R', when: (c) => onFoot(c) && !c.u.gun && !c.u.swim && c.u.slot !== 2 },
   sprint: { type: 'toggle', act: 'run', icon: 'sprint', label: 'SPRINT', when: (c) => onFoot(c) && !c.u.gun },
   // the shield: shown only while the marine carries one (Armory, Loadout); one tap raises it, the next puts it away. Lit while it is up or on its way up
   shield: { type: 'tap', act: 'shield', icon: 'shield', label: 'SHIELD', when: (c) => !!c.u.shield && onFoot(c) && !c.u.gun, lit: (c) => !!(c.u.shield && c.u.shield.want) },
@@ -116,7 +123,7 @@ export const LAYOUTS = {
   heli: [...SYS, ['coll', 'br', 8, 38, 12.5], ['fire', 'br', 31, 31, 22], ['ads', 'br', 22, 9, 13], ['flares', 'br', 37, 9, 13], ['weapon', 'br', 53, 24, 13], ['use', 'br', 53, 39, 13]],
   soldier: [...SYS, ['fire', 'br', 17, 31, 22], ['ads', 'br', 24, 9, 13], ['crouch', 'br', 39, 9, 13], ['jump', 'br', 39, 24, 13], ['sprint', 'br', 54, 24, 13], ['use', 'br', 39, 37.5, 13],
     ['takeControls', 'br', 54, 39, 13], ['reload', 'br', 9, 51, 13], ['shield', 'br', 24, 51, 13], ['weapon', 'br', 39, 51, 13], ['light', 'br', 54, 52.5, 13],
-    ['melee', 'br', 9, 9, 13], ['inspect', 'br', 54, 9, 13]],
+    ['melee', 'br', 9, 9, 13], ['inspect', 'br', 54, 9, 13], ['prone', 'br', 69, 24, 13], ['leanR', 'br', 69, 9, 13], ['leanL', 'br', 84, 9, 13]],
 };
 export const CLASS_NAMES = { ship: 'Ship', sub: 'Submarine', jet: 'Plane', heli: 'Helicopter', soldier: 'Marine' };
 // how the joystick reads for each class: ships and submarines need a firm push for the throttle, so steering does not nudge it

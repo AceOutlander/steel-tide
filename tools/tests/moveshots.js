@@ -124,3 +124,25 @@ export async function pair(before, after, name, dir = DIR) {
   g.fillStyle = '#8affa0'; g.fillText('AFTER', 8, a.height + 36); g.drawImage(b, 0, a.height + 60);
   return post(out, name, dir);
 }
+/**
+ * Stances side by side: for each [label, controls held, seconds], the figure from the side (a camera standing still 4 m to
+ * his right, or `side` = [right, up, ahead] metres) and the first-person view at that moment, one column each.
+ */
+export async function stances(name, list, side = [4, 0.8, 0], dir = DIR) {
+  const s = S(), T = s.THREE, r = s.gfx.renderer, W = 420, H = 315, out = document.createElement('canvas'); out.width = list.length * (W + 4) + 4; out.height = 2 * H + 12 + 24;
+  const g = out.getContext('2d'); g.fillStyle = '#0b0d10'; g.fillRect(0, 0, out.width, out.height); g.font = '600 14px system-ui, sans-serif'; g.textBaseline = 'top';
+  for (let i = 0; i < list.length; i++) {
+    const [label, on, secs] = list[i], u = setup('first'); s.player.unit.ctl.prone = false; release(); s.app.advance(0.8);
+    hold(...on.filter((k) => k !== 'prone')); if (on.includes('prone')) { s.input.act('prone', true); s.app.advance(0.05); s.input.act('prone', false); }
+    s.app.advance(secs);
+    const fp = grab(1), src = r.domElement, k = Math.min(src.width / 4, src.height / 3), sx = (src.width - 4 * k) / 2, sy = (src.height - 3 * k) / 2, x = 4 + i * (W + 4);
+    g.drawImage(fp, sx, sy, 4 * k, 3 * k, x, 24 + H + 8, W, H);
+    // the figure from the side, at this same moment
+    const fw = _v().set(-Math.sin(u.look), 0, -Math.cos(u.look)), rt = _v().set(Math.cos(u.look), 0, -Math.sin(u.look)), cam = new T.PerspectiveCamera(36, 4 / 3, 0.05, 500), at = u.pos.clone();
+    cam.position.copy(at).addScaledVector(rt, side[0]).addScaledVector(fw, side[2]); cam.position.y += side[1]; at.y += 0.75; cam.lookAt(at); cam.updateMatrixWorld();
+    u.hideBody = false; u.root.visible = true; r.render(s.gfx.scene, cam); g.drawImage(src, sx, sy, 4 * k, 3 * k, x, 24, W, H);
+    const e = _v(); u.eye(e); const l = `${label}  eye ${(e.y - u.pos.y).toFixed(2)} m  ${u.state}`; g.fillStyle = '#fff'; g.fillText(l, x + 4, 5);
+    release(); s.player.unit.ctl.prone = false; s.app.advance(0.8);
+  }
+  return post(out, name, dir);
+}

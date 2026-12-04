@@ -1011,7 +1011,7 @@ function aimUpper(P, pitch, blade = 1, low = 0) {
   P.srx += -0.08 + pc * 0.2; P.crx += -0.07 + pc * 0.18; P.nrx = pc * 0.22 - 0.1; P.erx = pc * 0.26 + 0.06; P.erz = -0.13; P.nrz = -0.06; P.ndy = -0.022;
   P.ikL = P.ikR = 1; P.rv = 1; P.rrx = pc - low; P.fcR = 1; P.fcL = 0.85; P.eye = blade;
 }
-const RATE = { walk: 9.7, run: 10.4, jog: 10.4, crouchwalk: 8.2, patrol: 8.3 };
+const RATE = { walk: 9.7, run: 10.4, jog: 10.4, crouchwalk: 8.2, patrol: 8.3, crawl: 5 };
 const POSES = {
   stand(P, c) { // at ease: weight on one leg (which one differs from person to person), the other knee soft, arms hanging
     breathe(P, c); const k = c.seed > 0.5 ? 1 : -1, sw = Math.sin(c.t * 0.5 + c.seed * 6) * 0.012;
@@ -1038,6 +1038,15 @@ const POSES = {
     breathe(P, c); P.txL = 1.42; P.knL = 1.85; P.anL = 0.42; P.txR = 0.22; P.knR = 1.75; P.anR = -0.2; P.tzL = 0.1; P.tzR = 0.05; P.srx = -0.1; aimUpper(P, c.pitch, 0.8);
   },
   crouchwalk(P, c) { legs(P, c.ph, 0.3, 1.85, 0.3, 1.12); P.srx = -0.28; P.crx = -0.1; aimUpper(P, c.pitch, 0.6, 0.04); P.nrx += 0.2; P.hry -= c.strafe * 0.4; P.cry += c.strafe * 0.4; },
+  prone(P, c) { // lying flat on the deck, up on the elbows behind the gun, feet turned out
+    breathe(P, c); P.gnd = 0; P.hy = 0.15 - BASE; P.hrx = -1.42; P.hrz = 0.03;
+    P.txL = 0.03; P.txR = 0.01; P.knL = 0.08; P.knR = 0.12; P.tzL = 0.16; P.tzR = 0.12; P.tyL = 0.5; P.tyR = 0.45; P.anL = P.anR = 0.25;
+    aimUpper(P, c.pitch, 0.25); P.srx += 0.22; P.crx += 0.16; P.nrx += 0.5; P.erx += 0.52;
+  },
+  crawl(P, c) { // the same, the knees drawn up in turn
+    POSES.prone(P, c); const s = Math.sin(c.ph), a = Math.max(0, s), b = Math.max(0, -s);
+    P.tzL += 0.45 * a; P.knL += 1.0 * a; P.txL -= 0.15 * a; P.tzR += 0.45 * b; P.knR += 1.0 * b; P.txR -= 0.15 * b; P.hry = 0.07 * s; P.hrz += 0.04 * s; P.sry = -0.05 * s;
+  },
   air(P, c) { // jumping or falling
     const up = clamp((c.ex.vy || 0) / 4, -1, 1), f = up < 0 ? -up : 0;
     P.gnd = 0; P.hy = 0.04; P.shd = 0; P.txL = 0.5 + 0.25 * up - 0.2 * f; P.knL = 0.95 + 0.3 * up - 0.5 * f; P.txR = 0.16 - 0.1 * f; P.knR = 0.6 - 0.25 * f; P.anL = P.anR = -0.35; P.srx = -0.08;
@@ -1275,6 +1284,8 @@ export function animateSoldier(model, state, t = 0, moving = 0, pitch = 0, ex) {
     if (ex.reload !== undefined && ex.reload >= 0) { const q = reloadPose(ex.reload, _rl, rig.rifle.userData.rl); P.lhx += q.lx; P.lhy += q.ly; P.lhz += q.lz; P.mgx = q.mx; P.mgy = q.my; P.mgz = q.mz; P.mag = q.mag; P.rrz -= 0.38 * q.tilt; P.rrx += 0.2 * q.tilt * (1 - clamp(P.rrx + 0.2, 0, 1)); P.rry += 0.22 * q.tilt; P.erx -= 0.2 * q.tilt; P.fcL = lerp(P.fcL, 0.7, q.grab); }
   }
   if (ex.land > 0.01 && P.gnd > 0.5) { const l = Math.min(1, ex.land); P.txL += 0.5 * l; P.txR += 0.42 * l; P.knL += 0.95 * l; P.knR += 0.85 * l; P.anL += 0.45 * l; P.anR += 0.43 * l; P.srx -= 0.18 * l; }
+  // a lean (ex.lean -1 left .. 1 right): the spine and chest bend that way, the head stays nearly upright
+  if (ex.lean) { const l = ex.lean; P.srz -= 0.36 * l; P.crz -= 0.26 * l; P.nrz += 0.16 * l; P.erz += 0.12 * l; P.hx += 0.04 * l; }
   // the shield: how far it is up and where the slab stands come from the marine (ex.shield = u.shield), or from a caller's own { k, aim, rect }
   const sh = rig.shield; if (sh) { const S = ex.shield; sh.S = S || null; sh.k = S ? S.k : 0; sh.aim = S ? S.aim || 0 : 0; sh.rect = S && S.rect ? S.rect : null; }
   // behind a raised shield: the hands close on its handles, and a crouched marine hunches down behind it

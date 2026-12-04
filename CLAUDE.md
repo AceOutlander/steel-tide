@@ -246,6 +246,17 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
 - **Sprint-out:** `sprintT` (no firing until the gun is back up) is `MOVE.sprintOut`, longer with a heavier gun.
 - **Crouch:** `crouchK` eases 0..1; `eye()` (the first-person camera, the third-person camera's target and where rounds
   start) goes smoothly between 1.68 and 1.15 m.
+- **Lying down and leaning (keys: Q is quick melee and E is use, so these took free keys):** B (touch PRONE, a tap)
+  toggles `ctl.prone`; the crouch, a jump or a run with movement gets him up. `proneK` eases over `MOVE.proneTime`: crawl
+  speed, eye 0.38 m, hit box top 0.6 m, tighter scatter, no firing while getting down or up, not swimming or behind a shield.
+  Figure poses `prone` and `crawl` (human.js). Z / X (touch LEAN L / LEAN R, held) set `ctl.lean`; `leanStep` eases `leanK`,
+  never while sprinting, swimming, lying down, with the blade in hand (X is then inspect) or behind a shield, and stops
+  short of a wall. `eye()` moves out to the side (so rounds start there too); first person tilts the view
+  (`MOVE.leanRoll`); the figure bends at the spine and chest (`ex.lean`). The hit box does not lean (known).
+- **First-person view on foot:** `player.footView`: a small head bob (`MOVE.headBob`, the Settings slider "Head bob", 0 =
+  off; less while aiming), the lean's tilt, and on a ship's open deck the view takes `MOVE.deckRock` of the deck's roll and
+  pitch (both views). The weapon's own sway, bob and landing dip are fpview's, as before. The third-person camera follows
+  `eye()` and never bobs.
 - **Jumping:** each jump adds `MOVE.jumpAdd` to `jumpPen` (up to `jumpMax`), which widens `spread()` and dies away on the
   ground: no accurate spam-jumping. The landing dips the first-person gun (fpview, as before) and the figure's hips.
 - **Third-person stride (the old bounce is gone):** `animateSoldier` (`js/units/v2/human.js`) gets the marine's real speed

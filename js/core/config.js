@@ -127,6 +127,9 @@ export const DEFAULT_KEYS = {
   run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC', 'ControlLeft'], jump: ['Space'],
   use: ['KeyE'], camera: ['KeyV'], map: ['Tab'], pause: ['Escape'], takeControls: ['KeyT'], launchSub: ['KeyU'], returnShip: ['KeyB'], reload: ['KeyR'], light: ['KeyF'], shield: ['KeyG'],
   melee: ['KeyQ'], inspect: ['KeyX'],   // a marine's quick melee, and a look at the melee weapon in hand (3 takes it in hand: weapon3)
+  // a marine's lean and lying down. Q and E are taken (quick melee, use), so the lean is Z / X (X stays inspect while the melee
+  // weapon is in hand: no lean then) and lying down is B (a tap goes down, another gets up)
+  leanLeft: ['KeyZ'], leanRight: ['KeyX'], prone: ['KeyB'],
   // fixed-wing aircraft: W/S pitch, A/D a banked turn, Q/E rudder, Shift/Ctrl throttle (the mouse only looks around)
   jetPitchDown: ['KeyW', 'ArrowUp'], jetPitchUp: ['KeyS', 'ArrowDown'], jetLeft: ['KeyA', 'ArrowLeft'], jetRight: ['KeyD', 'ArrowRight'],
   jetRudderLeft: ['KeyQ'], jetRudderRight: ['KeyE'], jetThrottleUp: ['ShiftLeft', 'ShiftRight'], jetThrottleDown: ['ControlLeft', 'ControlRight'],
@@ -141,6 +144,7 @@ export const KEY_LABELS = {
   run: 'Marine: run', crouch: 'Marine: crouch', jump: 'Marine: jump', use: 'Get in or out / take a gun', camera: 'Change camera', map: 'Score and map', pause: 'Pause',
   takeControls: 'Helicopter passenger: take the controls', launchSub: 'Battlecruiser, Super Destroyer: board and launch the docked sub', returnShip: 'Submarine: return to the ship (the crew brings the sub home)', reload: 'Marine: reload', light: 'Marine: flashlight on / off', shield: 'Marine: raise or put away the shield',
   melee: 'Marine: quick melee (strike and go back to the gun)', inspect: 'Marine: inspect the melee weapon in hand',
+  leanLeft: 'Marine: lean left (hold)', leanRight: 'Marine: lean right (hold)', prone: 'Marine: lie down / get up',
   radarIn: 'Radar: zoom in', radarOut: 'Radar: zoom out',
   weapon1: 'Weapon 1', weapon2: 'Weapon 2', weapon3: 'Weapon 3', weapon4: 'Weapon 4',
 };

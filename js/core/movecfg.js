@@ -21,6 +21,18 @@ export const MOVE = {
   jumpAdd: 0.6,       // each jump widens the scatter by this share (on top of the old doubling of the moving scatter in the air) ...
   jumpMax: 1.5,       // ... up to this much (three quick jumps) ...
   jumpDecay: 0.8,     // ... and it dies away by this share each second on the ground (one jump is gone in 0.75 s)
+  proneTime: 0.6,     // seconds to get down flat (and up again)
+  proneSpeed: 0.75,   // crawling speed (m/s, times the gun's move)
+  proneEye: 0.38,     // eye height lying down (m)
+  proneBox: 0.6,      // top of the hit box lying down (m; crouched 1.25, standing 1.85)
+  proneSpread: 0.6,   // scatter lying down (x; crouched is HANDLING.crouchSpread)
+  leanSide: 0.36,     // how far a full lean puts the eyes out to the side (m; 20% less crouched)
+  leanDown: 0.06,     // and how much lower (m)
+  leanTime: 0.18,     // seconds to lean out fully (or come back)
+  leanRoll: 0.16,     // the first-person view tilts this much at a full lean (rad)
+  headBob: 0.022,     // first person: how far the eyes rise and fall with each step at full walking speed (m; x the Head bob setting) ...
+  headBobRun: 0.04,   // ... and at a run
+  deckRock: 0.5,      // the first-person and third-person view take this share of the deck's own roll and pitch (big waves rock the view)
 };
 
 // ---- THE THIRD-PERSON STRIDE (js/units/v2/human.js) ---------------------------------------------------------------------------
