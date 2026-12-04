@@ -135,7 +135,7 @@ export const LOOK = {
     rain: { elev: 24, az: 128, sun: 0xc8d0d8, sunI: 0.9, hemiSky: 0x8b97a4, hemiGround: 0x22282e, hemiI: 0.85, fog: 0x7d8790, glint: 0x8090a0, turbidity: 18, rayleigh: 0.35, mie: 0.03, exposure: 0.62, env: 0.4, fogMul: 3.2, clouds: 1.6 },
   },
   vm: { fovHip: 54, fovAds: 44, key: 0.9, keyShare: 0.35, keyDir: [0.55, 0.75, 0.6], rim: 1.1, rimShare: 0.3, rimDir: [-0.7, 0.35, -0.9], rimColor: 0xdfe8ff, sunShare: 0.75, env: 1.25 },
-  post: { grain: 0.045, vignette: 0.32, dof: 3.2, ssaoRadius: 0.9, ssao: 0.75, rays: 0.9, haze: 0.0016, hazeFall: 0.045, hazeSun: 0.8 },
+  post: { grain: 0.03, vignette: 0.32, dof: 3.2, ssaoRadius: 0.9, ssao: 0.75, rays: 0.9, haze: 0.00025, hazeFall: 0.045, hazeSun: 0.8 },
   rain: { drops: 2600, box: 26, speed: 15, slant: 0.18, wet: 0.7, darken: 0.45, overcast: 0.55 },
 };
 
