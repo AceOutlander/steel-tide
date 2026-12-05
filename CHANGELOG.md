@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.15 (clean sights)
+
+- **Reticles fixed:** thin and small, never a filled shape, so the target always shows through. Prismatic now only
+  shifts the colour of the lines and dot (no more rainbow disc), and the reticle stays readable on sky and water
+  without glowing. On phones the shapes are drawn a little larger so rings stay rings.
+- **New sights:** 2x Compact, 2.5x Compact (with holdover marks) and 4x Prism (lit chevron and crosshair). The Red
+  Dot, Holographic and Reflex were rebuilt to sit low on the rail with clear glass and tinted edges, and now carry
+  plain names.
+
 ## Beta 0.19.14 (natural wrists)
 
 - **No more twisted wrists.** The hand now stays within a natural range of the forearm (about 70 degrees up and
