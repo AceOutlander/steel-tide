@@ -255,15 +255,16 @@ function krakenGrowth(g, C) {
   const ten = addMat('kraken.tentacle', { color: 0x46224f, roughness: 0.4, metalness: 0.05 }, 'float s = (1.0 - smoothstep(0.12, 0.2, length(fract(skP * 240.0) - 0.5))) * step(skN.y, -0.2); skC = mix(vec3(0.3, 0.12, 0.34), vec3(0.75, 0.55, 0.65), smoothstep(0.0, -0.6, skN.y)) * (0.8 + skF(skP * 400.0) * 0.3); skE = vec3(0.2, 0.95, 0.85) * s * (0.4 + 0.4 * sin(uSkT * 1.3));', 'transformed += normal * 0.0008 * sin(uSkT * 1.3);');
   addOn(g, taperTube(pts2, 0.0062, 0.0022, 110, 8), ten, 'tentacle');
 }
-// Phantom Tide (Ethereal): drifting mist round the gun (points that never leave FAIR.reach of it)
+// Phantom Tide (Ethereal): drifting mist round the gun (points that never leave FAIR.reach of it). It fades out within
+// uNear (0.65 m) of the eye, so it never clouds the sight picture (the knife's motes keep uNear 0)
 function mist(g, C, o) {
   const n = o.fp ? 26 : 14, P = new Float32Array(n * 3), A = new Float32Array(n); seed = 11;
   for (let i = 0; i < n; i++) { P.set([(rnd() - 0.5) * 0.06, -0.06 + rnd() * 0.12, -0.45 + rnd() * 0.75], i * 3); A[i] = rnd(); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('aPh', new THREE.BufferAttribute(A, 1));
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uSkT: T, uPx: { value: 800 } },
-    vertexShader: `uniform float uSkT; uniform float uPx; attribute float aPh; varying float vA;
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uSkT: T, uPx: { value: 800 }, uNear: { value: 0.65 } },
+    vertexShader: `uniform float uSkT; uniform float uPx; uniform float uNear; attribute float aPh; varying float vA;
       void main(){ float t = uSkT * 0.25 + aPh * 6.28; vec3 p = position + vec3(sin(t) * 0.012, sin(t * 1.3) * 0.01, cos(t * 0.7) * 0.015);
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = uPx * 0.03 / max(0.05, -mv.z); vA = 0.5 + 0.5 * sin(t * 2.0); }`,
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = uPx * 0.03 / max(0.05, -mv.z); vA = (0.5 + 0.5 * sin(t * 2.0)) * smoothstep(uNear * 0.55, uNear, -mv.z); }`,
     fragmentShader: `varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d)); gl_FragColor = vec4(vec3(0.5, 0.8, 0.8) * a * 0.4 * vA, 1.0); }` });
   const pt = new THREE.Points(geo, mat); pt.name = 'skin-mist'; pt.userData.skinAdd = true; pt.frustumCulled = false;
   pt.onBeforeRender = (r) => { T.value = skinClock.value = now(); const v = r.getDrawingBufferSize(_px); mat.uniforms.uPx.value = v.y; }; g.add(pt);
@@ -319,7 +320,7 @@ function leviathanParts(g, C) {
   addOn(g, finGeo([[0, 0], [0.05, 0], [0.05, -0.03], [0.02, -0.012]]), fin, 'tail').position.set(0, -0.098, 0.268);
 }
 // Abyss (Ethereal knife): motes drifting round the blade; Aethian Dawn (Godly knife): a slow halo of dawn rays at the ring
-function motes(g, C, o) { mist(g, C, o); const pt = g.getObjectByName('skin-mist'); const P = pt.geometry.attributes.position; seed = 5; for (let i = 0; i < P.count; i++) P.setXYZ(i, (rnd() - 0.5) * 0.03, -0.05 + rnd() * 0.07, -0.08 + rnd() * 0.16); pt.material.fragmentShader = pt.material.fragmentShader.replace('vec3(0.5, 0.8, 0.8)', 'vec3(0.2, 0.45, 1.0)'); }
+function motes(g, C, o) { mist(g, C, o); const pt = g.getObjectByName('skin-mist'); pt.material.uniforms.uNear.value = 0; const P = pt.geometry.attributes.position; seed = 5; for (let i = 0; i < P.count; i++) P.setXYZ(i, (rnd() - 0.5) * 0.03, -0.05 + rnd() * 0.07, -0.08 + rnd() * 0.16); pt.material.fragmentShader = pt.material.fragmentShader.replace('vec3(0.5, 0.8, 0.8)', 'vec3(0.2, 0.45, 1.0)'); }
 function dawnRays(g, C) {
   const ray = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uSkT: T },
     vertexShader: 'uniform float uSkT; attribute float aPh; varying float vA; varying float vR; void main(){ float a = aPh * 6.2832 + uSkT * 0.3; vec3 p = position; float c = cos(a), s = sin(a); p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); vR = length(position.yz) / 0.04; vA = 0.5 + 0.5 * sin(uSkT * 1.5 + aPh * 20.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(p + vec3(0.0, CY, CZ), 1.0); }'.replace('CY', (C.ring ? C.ring.y : 0).toFixed(4)).replace('CZ', (C.ring ? C.ring.z : 0).toFixed(4)),
@@ -358,7 +359,7 @@ export function dressGun(g, skinId, o = {}) {
 /** a finish on a knife built by buildMelee (its blade mesh, and its handle and ring) */
 export function dressKnife(g, skinId, o = {}) {
   const look = LOOKS[LOOK_OF[skinId]], S = SKIN[skinId]; if (!look || !S || S.item !== g.userData.id) return g;
-  const far = (o.lod | 0) >= 2, fire = fireOf(LOOK_OF[skinId]), C = { fire, ring: g.userData.ring ? g.userData.ring.pos : null };
+  const far = (o.lod | 0) >= FAIR.far, fire = fireOf(LOOK_OF[skinId]), C = { fire, ring: g.userData.ring ? g.userData.ring.pos : null };
   g.traverse((m) => { if (!m.isMesh || !m.material || !m.material.isMeshStandardMaterial) return; const blade = /blade/.test(m.material.name) || /blade/.test(m.name);
     const L = blade ? look : { ...look, props: look.handle ? {} : look.props, frag: look.handle || look.frag };
     m.material = skinned(m.material, LOOK_OF[skinId] + (blade ? '' : '.h'), L, far, fire); tickOn(m); });

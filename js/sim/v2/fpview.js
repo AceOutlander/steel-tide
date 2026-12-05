@@ -62,7 +62,7 @@ weapons.fpMuzzle = (out) => {
   return out.set(_mz.x, _mz.y, 0.5).unproject(wc).sub(wc.position).normalize().multiplyScalar(dist).add(wc.position);
 };
 // the gun inspect's keys: [share of INSPECT.len, x, y, z, rx, ry, rz] (metres, radians), eased between
-const INSP = [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.07, 0.035, 0.07, 0.12, 0.95, 0.55], [0.42, -0.075, 0.04, 0.075, 0.2, 1.05, 0.62], [0.58, -0.06, 0.05, 0.06, -0.25, -0.35, -1.25], [0.82, -0.06, 0.05, 0.065, -0.2, -0.45, -1.35], [1, 0, 0, 0, 0, 0, 0]];
+const INSP = [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.07, 0.035, 0.07, 0.12, 0.95, 0.55], [0.42, -0.075, 0.04, 0.075, 0.2, 1.05, 0.62], [0.58, 0.01, 0.0, -0.07, -0.12, -0.55, -1.2], [0.82, 0.01, 0.005, -0.07, -0.08, -0.6, -1.3], [1, 0, 0, 0, 0, 0, 0]];
 const _ik = [0, 0, 0, 0, 0, 0];
 function inspectPose(f) { let i = 0; while (i < INSP.length - 2 && f > INSP[i + 1][0]) i++; const a = INSP[i], b = INSP[i + 1], t = sm((f - a[0]) / (b[0] - a[0])); for (let j = 0; j < 6; j++) _ik[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * t; return _ik; }
 export const inspectKeys = INSP;
