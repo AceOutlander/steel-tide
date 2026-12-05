@@ -25,6 +25,7 @@ import { devlock } from './core/devlock.js';
 import { BUILDERS } from './sim/factory.js';
 import { hud } from './ui/hud.js';
 import { menus } from './ui/menus.js';
+import { intro } from './ui/intro.js';
 import { touch } from './ui/touch.js';
 import { phone } from './ui/phone.js';
 import { loadPeople } from './units/v2/people.js';
@@ -102,7 +103,9 @@ export const app = {
         loading.mark('models');
         battle.start(save.data.last.nation); world.playerKills = 0;
         loading.mark('fleets'); prog(100, 'Ready'); loading.finish();
-        this.state = 'menu'; menus.show('title'); el('boot').hidden = true;
+        this.state = 'menu'; el('boot').hidden = true;
+        // the first launch of a save opens on the story's intro (js/ui/intro.js; never on a test page unless ?intro=1), then the title
+        if (intro.wanted()) intro.start(menus, 'title', true); else menus.show('title');
         audio.setVolumes(save.settings.sfx, save.settings.music);
         const q = new URLSearchParams(location.search);
         // Ctrl is the plane's throttle-down key and Ctrl+W closes a browser tab: ask before leaving a battle

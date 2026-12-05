@@ -148,3 +148,7 @@ html.mobile .csrow { gap: .5em; }
 /* the Hangar's and the Armory's tabs: each as wide as its word needs, wrapping onto as many rows as it takes (never a clipped label) */
 html.mobile .htabs button { flex: 1 0 auto; padding: 0 .3em; }
 html.mobile #h-shield { top: calc(50% + 4.6em); font-size: .7em; }
+/* the story (item 11): the intro's pages, the unit screen's lore line and the War Report on a landscape phone */
+html.mobile .itext { font-size: 1.4em; } html.mobile .ipage { bottom: calc(9vh + 2.6em); width: min(40em, 78vw); } html.mobile .ibar { height: 7vh; }
+html.mobile .idots { bottom: calc(7vh + .8em); } html.mobile .ihint { left: calc(1em + var(--sl)); bottom: calc(3.5vh - .5em); } html.mobile .iskip { right: calc(.8em + var(--sr)); bottom: calc(3.5vh - 1.3em); }
+html.mobile .lorecell { padding: 0 .4em .5em; } html.mobile .lore { font-size: .82em; padding: .5em .9em; }

@@ -18,6 +18,8 @@ const defaults = () => ({
   profile: { callsign: '', picked: false, asked: false },
   // names the player has reported, waiting for a backend to take them (js/core/report.js)
   reports: [],
+  // the story (js/core/story.js): intro = the first-launch intro has been seen or skipped (js/ui/intro.js)
+  story: { intro: false },
 });
 
 export const save = {
@@ -31,7 +33,7 @@ export const save = {
         if (d && d.v === 1) this.legacyXp = !(d.econ && typeof d.econ.xp === 'number');
         if (d && d.v === 1) this.data = { v: 1, settings: { ...def.settings, ...d.settings }, last: { ...def.last, ...d.last }, stats: { ...def.stats, ...d.stats }, econ: { ...def.econ, ...(d.econ || {}), equip: { aethia: {}, extro: {}, ...((d.econ || {}).equip || {}) }, names: { aethia: {}, extro: {}, ...((d.econ || {}).names || {}) } },
           // (added after the first saves were written: an older save simply gets the defaults)
-          profile: { ...def.profile, ...(d.profile && typeof d.profile === 'object' ? d.profile : {}) }, reports: Array.isArray(d.reports) ? d.reports : [] };
+          profile: { ...def.profile, ...(d.profile && typeof d.profile === 'object' ? d.profile : {}) }, reports: Array.isArray(d.reports) ? d.reports : [], story: { ...def.story, ...(d.story && typeof d.story === 'object' ? d.story : {}) } };
         // (before the maps, the time of day and weather were Midday / Clear unless chosen: from now on they follow the map)
         const st = this.data.settings; if (st && !(d && d.settings && d.settings.lookV === 2)) { if (st.timeOfDay === 'day') st.timeOfDay = 'map'; if (st.weather === 'clear') st.weather = 'map'; st.lookV = 2; }
       }

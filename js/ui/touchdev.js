@@ -53,6 +53,7 @@ export async function uishot(name = 'ui', dir = 'phase1_5', scale = 2, fp = fals
   const img = new Image();
   await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('the page could not be drawn')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc); });
   c.drawImage(img, 0, 0, out.width, out.height);
+  if (name === null) return out; // (no name: the picture itself, for a test that puts several together: tools/tests/storyshots.js)
   const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.9));
   await fetch(`/__save?dir=${dir}&name=${name}.jpg`, { method: 'POST', body: blob });
   return `${name}.jpg ${out.width}x${out.height}`;

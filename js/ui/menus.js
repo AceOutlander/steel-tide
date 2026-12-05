@@ -32,6 +32,8 @@ import { melee } from '../units/v2/melee.js';
 import { meleeView } from '../sim/v2/meleeview.js';
 import { animOf } from '../sim/v2/meleeanim.js';
 import { studio } from './studio.js';
+import { intro } from './intro.js';
+import { STORY_RULES, STORY_TEXT, NATION_LORE, CHAPTERS, chapterFor, chapterState, loreLine } from '../core/story.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -77,10 +79,25 @@ function battleSetup() {
     <div class="bsrow"><span class="bslab">Time</span>${lookSeg('timeOfDay')}<span class="bslab">Weather</span>${lookSeg('weather')}</div></div>`;
 }
 
+// ---- the story (item 11; every word in js/core/story.js) ----
+// a lore line for the map the next battle is fought on, from the side being played: on the unit screen before a battle
+// (and on the loading screen, js/boot.js). It moves on each time the screen opens and every STORY_RULES.lore.every s.
+let loreI = Math.floor(Math.random() * 4), loreT = 0;
+const loreBox = (n) => { const m = wantedMap(), c = chapterFor(m); return `<div class="lore" data-lore="${m}"><div class="lorehead">${esc(STORY_TEXT.loreHead(c.n, c.title))}</div><p class="loretext" id="lore-text">${esc(loreLine(m, n, loreI))}</p></div>`; };
+const wr = { nation: '' }; // the War Report: whose view is shown ('' = the side last played)
+const fmtDate = (d) => d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+function chapterCard(c, n) {
+  const st = chapterState(c, econ.data.battles || 0), m = MAPS[c.map];
+  if (!st.open) return `<div class="wrcard locked" data-chapter="${c.n}"><div class="wrn">${esc(STORY_TEXT.chapter(c.n))} · ${LOCK} ${esc(STORY_TEXT.locked)}</div><h3>${esc(c.title)}</h3><div class="wrmap">${esc(m ? m.name : '')}</div>
+    <p class="wrteaser">${esc(c.teaser)}</p><p class="wrwhen">${esc(STORY_TEXT.opensLine(STORY_TEXT.unlockWhen(st.left || 0, st.date ? fmtDate(st.date) : '')))}</p></div>`;
+  return `<div class="wrcard" data-chapter="${c.n}"><div class="wrn">${esc(STORY_TEXT.chapter(c.n))}</div><h3>${esc(c.title)}</h3><div class="wrmap">${esc(m ? m.name : '')}</div>
+    <p>${esc(c[n])}</p>${m && m.islands ? `<button class="btn small" data-wrplay="${c.map}">${esc(STORY_TEXT.playMap)}</button>` : ''}</div>`;
+}
+
 const SCREENS = {
   title: () => `<div class="screen dim"><div class="title-col">
       <div class="logo">STEEL<br>TIDE<small>MODERN NAVAL WARFARE</small></div>
-      <div class="menu"><button class="btn primary" data-go="nation">Play</button><span class="menurow"><button class="btn" data-go="hangar" title="Paint, emblems and names for ships, submarines and aircraft">Hangar</button><button class="btn" data-go="armory" title="The marines' guns, shields and outfits">Armory</button></span><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="howto">How to Play</button></div>
+      <div class="menu"><button class="btn primary" data-go="nation">Play</button><span class="menurow"><button class="btn" data-go="hangar" title="Paint, emblems and names for ships, submarines and aircraft">Hangar</button><button class="btn" data-go="armory" title="The marines' guns, shields and outfits">Armory</button></span><span class="menurow tight"><button class="btn" data-go="warreport" title="The story so far: the chapters of the war, from both sides">${STORY_TEXT.button}</button><button class="btn" data-go="settings">Settings</button></span><button class="btn" data-go="howto">How to Play</button></div>
       ${rankChip()}
       ${wallet()}
       ${store.enabled ? `<div class="storerow"><button class="btn small" data-go="store">Get Credits</button><button class="btn small" data-go="account">${store.signedIn ? 'Account' : 'Sign in'}</button></div>` : '<div class="soon">Store coming soon</div>'}
@@ -104,7 +121,20 @@ const SCREENS = {
     return `<div class="screen"><div class="topbar"><h1 style="color:${N.color}">${N.name} · choose your unit</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${opts.redeploy ? '' : '<button class="btn small" data-back>Back</button>'}</span></div>
       ${opts.redeploy ? `<div class="redeploy-banner">${opts.change ? 'Change unit' : opts.next ? (battle.lastWinner === nation ? 'Victory! The enemy carrier is sunk. A new battle begins' : battle.lastWinner ? 'Defeat. Our carrier is lost. A new battle begins' : 'New battle') : 'Unit lost. Redeploy'}</div>` : ''}
       <div class="unitsel"><div class="unitlist">${cats.map((c) => `<h4>${c}</h4>${UNIT_ORDER.filter((k) => UNITS[k].cat === c).map((k) => `<button class="unitbtn${k === unit ? ' on' : ''}" data-unit="${k}">${UNITS[k].label}${cosmetics.unlocked(k) ? '' : ' ' + LOCK}<small>${N.classes[k]}</small></button>`).join('')}`).join('')}
-        ${opts.redeploy ? '<button class="btn small" data-menu style="margin-top:1em;width:100%">Main menu</button>' : ''}</div><div></div><div class="unitinfo" id="unitinfo"></div></div></div>`;
+        ${opts.redeploy ? '<button class="btn small" data-menu style="margin-top:1em;width:100%">Main menu</button>' : ''}</div><div class="lorecell">${loreBox(nation)}</div><div class="unitinfo" id="unitinfo"></div></div></div>`;
+  },
+  // the intro (js/ui/intro.js): pages of the story over the live battle scene
+  intro: () => intro.html(),
+  // the War Report: the war so far, the chapters as cards (opening over time: STORY_RULES.unlock), each nation's view, the intro again
+  warreport: () => {
+    const n = wr.nation || save.data.last.nation || 'aethia', L = NATION_LORE[n], N = NATIONS[n], T = STORY_TEXT;
+    return `<div class="screen center"><div class="panel warreport" style="width:64em;--nation:${N.color}"><div class="wrtop"><h2>${esc(T.title)}</h2>
+      <div class="wrside"><span class="bslab">${esc(T.viewAs)}</span><div class="seg">${['aethia', 'extro'].map((k) => `<button data-wrnation="${k}" class="${n === k ? 'on' : ''}"${n === k ? '' : ` style="color:${NATIONS[k].color}"`}>${NATIONS[k].name}</button>`).join('')}</div></div></div>
+      <h3>${esc(T.warSoFar)}</h3>${T.warSoFarText.map((p) => `<p class="wrp">${esc(p)}</p>`).join('')}
+      <h3>${esc(T.chapters)}</h3><div class="wrcards">${CHAPTERS.map((c) => chapterCard(c, n)).join('')}</div>
+      <h3>${esc(N.name)} · <i class="wrmotto">${esc(L.motto)}</i></h3>
+      <div class="wrnation">${Object.keys(T.sections).map((k) => `<div><b>${esc(T.sections[k])}</b><p>${esc(L[k])}</p></div>`).join('')}</div>
+      <div class="actions"><button class="btn" data-introreplay>${esc(T.replay)}</button><button class="btn primary" data-back>Back</button></div></div></div>`;
   },
   settings: () => {
     const s = save.settings, q = s.quality;
@@ -637,7 +667,7 @@ export const menus = {
     // first play (and the first visit after signing in to a fresh account): the title screen asks for a callsign, once
     if (name === 'title' && names.ask) { name = 'callsign'; cs.first = true; cs.msg = ''; stack = []; }
     else if (name === 'callsign' && cur !== 'callsign') { cs.first = !!o.first; cs.msg = ''; }
-    if (cur && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'armory' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
+    if (cur && cur !== 'intro' && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'armory' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize' || name === 'warreport')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
     if ((name === 'hangar' || name === 'armory') && !hg.seen) { hg.seen = true; hg.nation = world.playerNation || nation; }   // the first visit opens on the nation being played
@@ -650,6 +680,7 @@ export const menus = {
     if (name === 'hangar' || name === 'armory') { hangarPreview(); hangarInfo(); }
     if (name === 'store' && store.signedIn && !store.packs) store.loadPacks().then(() => { if (cur === 'store') this.refresh(); });
     if (name === 'account' && store.signedIn && !st.fresh) { st.fresh = true; store.refresh().then(() => { if (cur === 'account') this.refresh(); }); }
+    if (name === 'units') { loreI++; clearInterval(loreT); loreT = setInterval(() => { const t = el('lore-text'), b = t && t.parentNode; if (!t || cur !== 'units') { clearInterval(loreT); return; } loreI++; t.textContent = loreLine(b.dataset.lore, nation, loreI); }, STORY_RULES.lore.every * 1000); }
     if (name === 'units') { showroomSet(); unitInfo(); document.documentElement.style.setProperty('--nation', NATIONS[nation].color); }
     if (name === 'settings') this.syncFast();
   },
@@ -670,7 +701,13 @@ export const menus = {
   },
   notice(text, btn, fn) { const n = el('notice'); n.innerHTML = `<span>${text}</span>${btn ? `<button class="btn small" data-act="1">${btn}</button>` : ''}<button class="btn small">OK</button>`; n.hidden = false; this._noticeFn = fn; clearTimeout(this._nt); this._nt = setTimeout(() => { n.hidden = true; }, 12000); },
   click(e) {
+    if (cur === 'intro' && !e.target.closest('button')) { intro.next(); return; } // a click or tap on the intro: the next page
     const t = e.target.closest('button, a'); if (!t || t.tagName === 'A') return; const d = t.dataset; audio.init(); audio.play('click');
+    // ---- the story: the intro's Skip, the War Report's side, its map buttons and the intro again ----
+    if (d.introskip !== undefined) { intro.end(); return; }
+    if (d.wrnation) { wr.nation = d.wrnation; this.refresh(); return; }
+    if (d.introreplay !== undefined) { intro.start(this, 'warreport'); stack = []; return; }
+    if (d.wrplay) { save.settings.map = d.wrplay; save.write(); if (app.state === 'menu' && world.mapId !== wantedMap()) setTimeout(() => battle.start(world.playerNation), 30); stack = []; this.show('nation'); return; }
     if (d.fast !== undefined) { app.setFast(!save.settings.fast, true); return; }
     if (d.report !== undefined) { reportClick(e); return; } // a "Report name" control (js/ui/reportbtn.js)
     // ---- the callsign (free) ----

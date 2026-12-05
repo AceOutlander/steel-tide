@@ -246,7 +246,7 @@ html:not(.mobile) .screen.armory .unitsel.gsm { grid-template-columns: 27em 1fr 
 .screen.armory .btn.primary { background: linear-gradient(180deg, #c98a35, #96601c); border-color: #f0c078; } .screen.armory .btn.primary:hover { background: linear-gradient(180deg, #dc9a42, #a66b20); }
 .screen.armory .gsbar u { background: #d9c3a0; } .screen.armory .hitem.na small { color: #d7dde2; }
 /* the title screen: Hangar (vehicles) and Armory (marines) side by side */
-.menurow { display: flex; gap: .7em; } .menurow .btn { flex: 1; padding: 0 1em; }
+.menurow { display: flex; gap: .7em; } .menurow .btn { flex: 1; padding: 0 1em; } .menurow.tight .btn { padding: 0 .55em 0 1em; letter-spacing: .05em; white-space: nowrap; }
 
 /* ---- store and account ---- */
 .storerow { display: flex; gap: .5em; margin: 0 0 .6em; } .soon { color: var(--dim); font-size: .8em; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 .6em; }
@@ -326,3 +326,35 @@ html:not(.mobile) .screen.armory .unitsel.gsm { grid-template-columns: 27em 1fr 
 #h-shield .fg { stroke: var(--warn); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; } #h-shield path { fill: rgba(232, 241, 247, .85); transform: rotate(90deg); transform-origin: 22px 22px; }
 #h-shield.up { border-color: rgba(123, 224, 138, .6); color: var(--good); } #h-shield.up .fg { stroke: var(--good); stroke-dashoffset: 0 !important; } #h-shield.up path { fill: var(--good); }
 #h-shield.busy { color: var(--warn); }
+
+/* ---- the story (item 11): lore lines, the intro, the War Report ---- */
+#boot-lore { max-width: 34em; margin-top: 1.4em; text-align: center; }
+.lorehead { color: var(--accent); font-size: .72em; letter-spacing: .24em; text-transform: uppercase; }
+.loretext { margin: .45em 0 0; color: var(--ink); font-style: italic; line-height: 1.5; opacity: .9; }
+.lorecell { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 1.6em 2.4em; pointer-events: none !important; }
+.lore { max-width: 30em; padding: .8em 1.3em; text-align: center; background: linear-gradient(90deg, transparent, rgba(4, 12, 20, .62) 18%, rgba(4, 12, 20, .62) 82%, transparent); }
+.lore .lorehead { color: var(--nation); }
+.loretext::before { content: "\201C"; } .loretext::after { content: "\201D"; }
+.screen.intro { cursor: pointer; background: radial-gradient(ellipse at 50% 55%, rgba(4, 12, 20, .05), rgba(4, 12, 20, .55) 85%); }
+.ibar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; } .ibar.top { top: 0; } .ibar.bot { bottom: 0; }
+.ipage { position: absolute; left: 50%; bottom: 18vh; transform: translateX(-50%); width: min(46em, 86vw); text-align: center; animation: ipin var(--fade, .7s) ease-out both; }
+.ipage.out { animation: ipout var(--fade, .7s) ease-in both; }
+@keyframes ipout { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -.6em); } }
+@keyframes ipin { from { opacity: 0; transform: translate(-50%, .8em); } to { opacity: 1; transform: translate(-50%, 0); } }
+.ikick { color: var(--accent); font-size: 1.05em; font-weight: 700; letter-spacing: .34em; text-transform: uppercase; text-shadow: 0 0 1em rgba(0, 0, 0, .8); }
+.itext { margin: .5em 0 0; font-size: 1.85em; line-height: 1.45; font-weight: 500; text-shadow: 0 .08em .5em rgba(0, 0, 0, .95), 0 0 1.6em rgba(0, 0, 0, .6); }
+.idots { position: absolute; left: 50%; bottom: calc(9vh + 1.2em); transform: translateX(-50%); display: flex; gap: .5em; } .idots i { width: .5em; height: .5em; border-radius: 50%; background: rgba(255, 255, 255, .25); } .idots i.done { background: rgba(255, 255, 255, .6); } .idots i.on { background: var(--accent); }
+.ihint { position: absolute; left: 2em; bottom: calc(4.5vh - .6em); color: var(--dim); font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
+.iskip { position: absolute; right: 2em; bottom: calc(4.5vh - 1.1em); }
+.warreport .wrtop { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; } .warreport .wrtop h2 { margin: 0; } .wrside { display: flex; align-items: center; gap: .5em; }
+.warreport h3 { color: var(--nation); } .wrmotto { color: var(--dim); font-weight: 400; letter-spacing: .06em; text-transform: none; }
+.wrp { color: var(--dim); line-height: 1.55; margin: 0 0 .6em; }
+.wrcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9em; }
+.wrcard { display: flex; flex-direction: column; padding: 1em 1.1em; border: 1px solid var(--line); border-top: .2em solid var(--nation); border-radius: .45em; background: rgba(8, 20, 31, .7); }
+.wrcard .wrn { color: var(--dim); font-size: .75em; letter-spacing: .2em; text-transform: uppercase; } .wrcard h3 { margin: .3em 0 .1em; color: var(--ink); letter-spacing: .06em; }
+.wrcard .wrmap { color: var(--nation); font-size: .8em; letter-spacing: .1em; text-transform: uppercase; margin-bottom: .6em; }
+.wrcard p { color: var(--dim); line-height: 1.55; margin: 0 0 .8em; font-size: .92em; } .wrcard .btn { margin-top: auto; align-self: flex-start; }
+.wrcard.locked { border-top-color: rgba(160, 200, 230, .3); background: repeating-linear-gradient(135deg, rgba(8, 20, 31, .75) 0 .8em, rgba(14, 30, 44, .75) .8em 1.6em); }
+.wrcard.locked h3 { color: var(--dim); } .wrcard.locked .wrmap { color: var(--dim); } .wrteaser { font-style: italic; color: var(--ink) !important; } .wrwhen { color: var(--warn) !important; font-size: .85em !important; margin-top: auto !important; }
+.wrnation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2em 1.6em; } .wrnation b { font-size: .78em; letter-spacing: .16em; text-transform: uppercase; color: var(--ink); } .wrnation p { margin: .25em 0 .8em; color: var(--dim); line-height: 1.5; font-size: .92em; }
+.wrnation > div:last-child { grid-column: 1 / -1; }

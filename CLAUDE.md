@@ -824,3 +824,22 @@ Every later phase must also work on a phone: check it at a phone size before pus
   `EDGE.hard` past the line (unit.js). The radar and big map draw the real island outlines (`islandMask`) and the line.
 - **Pictures and frame times:** tools/tests/mapshots.js (fixed cameras: `shots`, `edgeShots`, `pair`, `frameTimes`;
   `useMap(id, tod, weather)`, `siteShots`, `view`).
+
+## Story (item 11, 5 Dec 2026)
+
+- **The lore** is `docs/STORY.md` (the nations, the war, the three chapters from both sides, names of our own, what is
+  left open). **Every word a player reads** of it is in `js/core/story.js` (imports nothing, so js/boot.js can use it):
+  `INTRO`, `STORY_TEXT`, `NATION_LORE`, `CHAPTERS` (one per map, `map` = a `MAPS` id), `LORE` (four lines per map per
+  side) and the rules `STORY_RULES` (placeholders: page and fade seconds, seconds between lore lines, and `unlock`).
+  Change the two files together. Both sides fair; no real countries, flags or people; no named leaders yet.
+- **Intro:** `js/ui/intro.js`, the menu screen `intro` (so the HUD stays off and the menu camera circles the live
+  battle). Shown by main.js after loading on the first launch of a save (`save.data.story.intro`, set when it ends or is
+  skipped), else the title. Skip button, Esc, a click / tap for the next page; about 35 s. **Test pages never see it**
+  (`?devtest`, `?debugtest`, `?auto=`), unless `?intro=1` (and `?intro=0` turns it off anywhere).
+- **Lore lines:** the loading screen (`#boot-lore` in index.html, filled by js/boot.js straight from the saved map and
+  last nation) and the unit screen before a battle (`loreBox` in menus.js, the middle column). Do not give `#boot-lore`
+  a `data-nation` or `data-map`: menus and checks find buttons by those.
+- **War Report:** screen `warreport` (title screen button): the war so far, chapter cards (`chapterState`: chapter 1
+  always open; 2 and 3 open after `battles` finished battles, `econ.data.battles`, OR on `date`, whichever comes
+  first), the chosen nation's view (`data-wrnation`), Fight here (sets the map, opens the battle set-up) and Replay the
+  intro. Pictures: mega-phase2 `i11-*.jpg` (`tools/tests/storyshots.js`).
