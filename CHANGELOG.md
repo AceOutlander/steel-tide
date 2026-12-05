@@ -1,5 +1,12 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.16 (the Armory studio)
+
+- **A new display studio behind the Loadout, Gunsmith and Outfits:** a dark backdrop fading to black, a round
+  dark-metal turntable with a glow ring, a white key light and a rim light (blue for Aethia, orange for Extro, easing
+  across when you switch tabs), a soft shadow, light haze, and on PC a faint floor reflection and far-off racks.
+- The item turns slowly on its own, stops while you drag it (mouse or touch) and starts again a moment later.
+
 ## Beta 0.19.15 (clean sights)
 
 - **Reticles fixed:** thin and small, never a filled shape, so the target always shows through. Prismatic now only
