@@ -1,5 +1,12 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.20 (new music)
+
+- **New music, our own:** a main theme, an Aethia theme (strings, horn, sea), an Extro theme (heavy industrial
+  drums and metal), a calm Armory piece, battle music that adds brass and drums as the fight gets close, and win and
+  loss stingers. Music crossfades between menus and battle.
+- **New Voice slider** in Settings next to Music and Effects.
+
 ## Beta 0.19.19 (the story)
 
 - **The Steel Tide story:** Extro, the factory nation, strikes Aethia's Outer Isles without warning. A short intro
