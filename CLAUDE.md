@@ -253,7 +253,7 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   toggles `ctl.prone`; the crouch, a jump or a run with movement gets him up. `proneK` eases over `MOVE.proneTime`: crawl
   speed, eye 0.38 m, hit box top 0.6 m, tighter scatter, no firing while getting down or up, not swimming or behind a shield.
   Figure poses `prone` and `crawl` (human.js). Z / X (touch LEAN R / LEAN L, held: a column right of the SPRINT column, PRONE beside them) set `ctl.lean`; `leanStep` eases `leanK`,
-  never while sprinting, swimming, lying down, with the blade in hand (X is then inspect) or behind a shield, and stops
+  never while sprinting, swimming, lying down, with the blade in hand (X is then inspect) or behind a shield, and stops (with a gun, a TAP of X under `INSPECT.tap` s is the gun inspect, item 13; lean right waits out that tap window)
   short of a wall. `eye()` moves out to the side (so rounds start there too); first person tilts the view
   (`MOVE.leanRoll`); the figure bends at the spine and chest (`ex.lean`). The hit box does not lean (known).
 - **First-person view on foot:** `player.footView`: a small head bob (`MOVE.headBob`, the Settings slider "Head bob", 0 =
@@ -879,3 +879,48 @@ Every later phase must also work on a phone: check it at a phone size before pus
   `sheet(name)` waveforms and meters, `cpu()` offline render time, `flow()` the live paths: 15 checks, `bytes()`).
   For a render inside `audio.offline`, use `audio.musicInto(slot, secs, heat)`.
   At the default sliders (Music 35%): peaks 0.15 to 0.36 and RMS -30 to -26 dBFS for every slot.
+
+## Weapon skins (item 13 run A, 5 Dec 2026)
+
+- **Where:** `js/core/skins.js` (tiers, the catalogue, drop odds, trade-up, fairness limits; imports nothing, runs under
+  Node), `js/core/skininv.js` (the inventory in `save.data.econ.skins`), `js/units/v2/skinlook.js` (the looks),
+  `js/ui/skinsui.js` + `css/skins.css` (the Armory's Skins tab, drop chances, drop screen). Every number is a placeholder.
+- **Never money:** skins come from free drops after a battle and from trade-up only. `SOURCES` has shop, battlepass and
+  event `false`: the UI shows "Coming soon" for them. No paid boxes, no trading or selling, no cash-out. skinsui.js,
+  skins.js and skininv.js make no store, Stripe, fetch or `econ.spend` call (skincheck.node checks that).
+- **Tiers** (`RARITIES`, 11): Common, Uncommon, Rare, Epic, Legendary (#E6C35C), Mythic, Elite, Exotic (shimmer border),
+  Ethereal (particles), Sovereign, Godly (prismatic border, rainbow name, its own drop reveal). `STRUCTURE` says what each
+  tier may change: paint and materials up to Legendary, then small glowing add-ons (Mythic), replaced parts (Elite), a
+  changed silhouette (Exotic), moving and floating parts (Ethereal), most of the gun rebuilt (Sovereign), nearly
+  unrecognisable (Godly).
+- **Catalogue** (`SKINS`): the M4A1 ladder (Rusted, Green Camo, Digital Ocean, Deepfreeze, Glass, Prismatic, Pulse Rifle,
+  Kraken, Phantom Tide, Crown Forge, Leviathan) and the Karambit (Tidal, Abyss, Gilded, Molten, Aethian Dawn). Ids are
+  `item.name`. Knives are Exotic and up only.
+- **Inventory:** `{ items: [{ u, s, kc, t, src }], eq: { item: u }, week, n, seq, last }`. `kc` is the Kill Counter
+  (null on a plain copy, a count per copy). `skinInv.look(item)` gives the equipped `{ skin, kc }`. unit.js `kill()`
+  counts the player's kills with the gun or knife in hand (`countKill`).
+- **Drops:** `DROPS` (weights per tier, `knife` chance and `knifeWeights`, `perWeek` cap, `killCounter` share). main.js
+  `onBattleEnd` calls `dropAfterBattle(played)`; a drop opens the `skindrop` screen and the results line says what came.
+  The week is Monday-based (`weekKey`). The "Drop chances" panel (`skinodds` screen) is reached from the Skins tab and
+  the drop screen and is built from `dropChances()`, so it always shows the live numbers.
+- **Trade-up:** `TRADEUP.n` (10) skins of one tier give one random skin of the next tier. From `knifeFrom` (Elite) up,
+  `TRADEUP.knife` of the results are a knife of the next tier.
+- **Looks** (skinlook.js): `buildGun(id, fit, { skin, kc })` / `buildMelee(id, { skin })` dress the built model.
+  Shader patches (`onBeforeCompile` on cloned materials, cached per source and look) make the paint in the model's own
+  space. Code-built add-ons (`skin-*` meshes) do the rest: a see-through body with parts inside (Glass), an energy cell
+  (Pulse Rifle), barnacles, coral and a tentacle (Kraken), drifting mist (Phantom Tide), a crystal stock, shroud and
+  orbiting shards (Crown Forge), scales, jaws that open on a shot, eyes and fins (Leviathan). One shared clock
+  (`skinClock`; `holdSkinClock(t)` for pictures). No lights. Glow is capped at `FAIR.glow`. From `FAIR.far` (lod 1) up,
+  paint only, no add-ons. The Kill Counter is a small screen on the left of the receiver.
+- **Where it shows:** the first-person gun and knife (fpview, meleeview), the player's own figure (`soldier.figGun`), the
+  Armory's Skins tab (gun bench, `knife` stand, or the knife in first-person hands), the Loadout bench.
+- **Inspect:** Armory: drag to turn, wheel / pinch to zoom (the item 9 studio). In battle: a tap of X (or the touch
+  INSPECT button) with a gun runs `INSPECT.len` s of the gun inspect (fpview `INSP` keys). ADS, reload, sprint, melee or a
+  shot end it. With the knife, X is the knife's own inspect.
+- **Fairness** (`FAIR`): `tools/tests/skincheck.js` `run()` (any ?devtest page, 137 checks) renders each skin beside the
+  plain model: same muzzle, sight, eye, hands; reach <= `FAIR.grow` past the plain model from three sides over time and
+  after a shot; ADS through the iron sights covers <= plain + `FAIR.ads`, and the middle (`FAIR.centre`) no more; particles
+  start within `FAIR.reach`; no lights; far levels plain. Mist fades within 0.65 m of the eye so it never clouds the sight.
+- **Pictures:** `tools/tests/skinshots.js` (grantAll / restore keep the real save in `steelTide.save.v1.skinbak`).
+- **A server version** (not built): drops and trade-ups rolled by the server, the inventory on the account, the weekly cap
+  and Kill Counter counted from checked battle results, the client never trusted for what it owns. See docs/SKINS.md.

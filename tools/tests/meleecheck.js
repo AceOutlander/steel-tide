@@ -236,7 +236,7 @@ export async function run() {
     if (S.dev && S.dev.touch) {
       const T = S.dev.touch, shown = (id) => { const r = touch.rect(id); return !!r && !r.hidden; }; clearDeck();
       const p = T.look(1, 0); adv(0.3); const sM = shown('melee'), sI = shown('inspect'); const m = spawn(foe, 1.4); T.tap('melee'); adv(0.3); const struck = !m.alive; adv(0.8);
-      ok('touch: the MELEE button shows for a marine on foot, and a tap is a quick strike that kills', sM && !sI && struck && u.slot === 0, `MELEE ${sM}, INSPECT ${sI}, struck ${struck}`);
+      ok('touch: the MELEE button shows for a marine on foot (INSPECT too, for the gun inspect of item 13), and a tap is a quick strike that kills', sM && sI && struck && u.slot === 0, `MELEE ${sM}, INSPECT ${sI}, struck ${struck}`);
       u.switchTo(2); adv(M[u.melee.id].equip + 0.3); const sI2 = shown('inspect'); if (sI2) T.tap('inspect'); adv(0.2); const an = u.melee.anim; const n0 = u.melee.n, f = T.down('fire'); adv(0.4); T.up(f); adv(0.5);
       ok('touch: with the weapon in hand INSPECT shows and inspects, and FIRE swings', sI2 && an === 'inspect' && u.melee.n > n0, `${sI2}, ${an}, ${u.melee.n - n0} swings`);
       u.switchTo(0); adv(0.5); input.mode = 'mouse'; input.releaseTouch(); if (input.onMode) input.onMode('mouse'); adv(0.3);

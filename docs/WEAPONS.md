@@ -533,3 +533,9 @@ number of play is `MELEE` in `js/core/arsenal.js`; CLAUDE.md, "Melee", has the w
 - **In a hand** the game draws the Navy Knife 1.12x, the Butterfly Knife 1.25x the file's size, and the Karambit at its true size (1.0, since the Karambit run)
   (`MOUNT.scale` in melee.js); on the body and in the files they are real size.
 - **Our own designs:** no maker's marks, no logos, no real model names, nothing copied from another game.
+
+## Skins (item 13)
+
+Skins are made in code on top of the built gun (`buildGun(id, fit, { skin, kc })`, js/units/v2/skinlook.js): no new
+files, and nothing a gun file has to provide. They never move the muzzle, sight, eye or hand points, and from lod 1 up
+they are paint only. See docs/SKINS.md.

@@ -314,7 +314,7 @@ export const player = {
     if (act) { this.prompt = act.text; if (input.tap('use')) act.run(); }
     this.hint = u.swim ? 'WASD swim  Swim to a ship and press E to climb aboard'
       : u.melee && u.melee.held ? `WASD move  Shift run  C crouch  B prone  Space jump  LMB swing  RMB ${u.melee.cfg.second}  X inspect  1/2 gun` + (u.shield ? '  G shield' : '') + '  E use'
-        : 'WASD move  Shift run  C crouch  B prone  Z/X lean  Space jump  LMB fire  RMB aim  R reload  1/2 gun  3 melee  Q quick melee' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
+        : 'WASD move  Shift run  C crouch  B prone  Z/X lean  tap X inspect  Space jump  LMB fire  RMB aim  R reload  1/2 gun  3 melee  Q quick melee' + (u.w.st.light ? '  F light' : '') + (u.shield ? '  G shield' : '') + '  E use';
   },
 
   // ---- camera ----------------------------------------------------------------------------------------------------------------

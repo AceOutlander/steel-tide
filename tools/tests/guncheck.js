@@ -488,7 +488,7 @@ export async function armory() {
     ok('the title screen has Hangar and Armory side by side', !!hb && !!ab && Math.abs(hb.getBoundingClientRect().top - ab.getBoundingClientRect().top) < 2 && ab.getBoundingClientRect().left >= hb.getBoundingClientRect().right, hb && ab ? `${Math.round(hb.getBoundingClientRect().right)} | ${Math.round(ab.getBoundingClientRect().left)}` : 'missing');
     click('[data-go="armory"]');
     ok('the Armory opens, in its room', menus.showing.screen === 'armory' && !!q('.screen.armory') && menus.showing.room, menus.showing.screen);
-    ok('its tabs are Loadout, Gunsmith, Outfits', text('[data-atab]').join() === 'Loadout,Gunsmith,Outfits', text('[data-atab]').join());
+    ok('its tabs are Loadout, Gunsmith, Outfits, Skins', text('[data-atab]').join() === 'Loadout,Gunsmith,Outfits,Skins', text('[data-atab]').join());
     click('[data-atab="loadout"]');
     const slots = qa('[data-aslot]').map((b) => b.dataset.aslot);
     ok('the Loadout has six slots: primary, pistol, melee, shield, night vision, parachute', slots.join() === 'main,side,melee,shield,nvg,chute', slots.join());

@@ -116,7 +116,7 @@ export async function unit(type, nation = 'aethia', opts = {}) {
       u().setShield(had); u().switchTo(gun0); adv(0.6); }   // (the gun that was in hand is in hand again: the checks below go on from it)
     // the MELEE button: a quick strike from the gun in hand, and back to the gun. With the melee weapon in hand (the third
     // weapon), INSPECT shows, FIRE swings and each tap of AIM is the second attack
-    { const gun0 = u().slot, M = u().melee; ok('MELEE shows for a marine on foot; INSPECT does not while a gun is in hand', shown('melee') && !shown('inspect'));
+    { const gun0 = u().slot, M = u().melee; ok('MELEE shows for a marine on foot; INSPECT shows with a gun in hand too (the gun inspect, item 13)', shown('melee') && shown('inspect'));
       const n0 = M.n; T.tap('melee'); adv(0.3); const quick = M.quick, struck = M.n === n0 + 1; adv(0.9);
       ok('MELEE is a quick strike, and the gun comes back', quick && struck && !M.quick && !M.held && u().slot === gun0, `quick ${quick}, struck ${struck}, gun ${u().slot}`);
       u().switchTo(2); adv(M.cfg.equip + 0.3); const sI = shown('inspect'); if (sI) T.tap('inspect'); adv(0.2); ok('with the melee weapon in hand, INSPECT shows and inspects', sI && M.anim === 'inspect', M.anim);
