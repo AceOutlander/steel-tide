@@ -620,6 +620,7 @@ export async function armory() {
 // The reticle shader, by its pixels (any ?devtest page). Each sight's reticle is drawn in each colour by the game's renderer
 // with the material the sight uses in battle, alone over flat mid grey (js/ui/retpreview.js readReticle), and read back.
 //   const m = await import('./tools/tests/guncheck.js'); await m.reticles()
+const LIT_MIN = 24, LIT_MAX = 0.05;   // lit pixels of a reticle's 200 x 200 close-up: at least a small dot's, at most 5% of it
 export async function reticles() {
   const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
   const S = window.__steelTide, P = await import('../../js/ui/retpreview.js'), GM = await import('../../js/units/v2/guns.js'), ren = S.gfx.renderer, N = 200, clock0 = GM.reticleClock.value;
@@ -641,8 +642,11 @@ export async function reticles() {
   try {
     ok('twelve sights, twelve reticle shapes', sights.length === 12 && new Set(sights.map((id) => GM.RETICLE_KIND[id])).size === 12, sights.join(' '));
     const red = Object.fromEntries(sights.map((id) => [id, scan(id, 'red')]));
-    const thin = sights.filter((id) => red[id].lit.length < N * N * 0.004);
-    ok('every shape\'s lit parts are thick enough to read (never a single tiny dot)', !thin.length, sights.map((id) => id + ' ' + red[id].lit.length).join(', '));
+    // (item 8: reticles are thin and small, a dot a few pixels, never a filled shape. The picture closes in on each one, so a
+    // filled disc or a thick ring would light a big share of it)
+    const thin = sights.filter((id) => red[id].lit.length < LIT_MIN), fat = sights.filter((id) => red[id].lit.length > N * N * LIT_MAX);
+    ok('every shape lights something that reads (a dot at least a few pixels)', !thin.length, sights.map((id) => id + ' ' + red[id].lit.length).join(', '));
+    ok('every shape is thin lines and small dots, never a filled shape (lit share of the close-up under ' + LIT_MAX * 100 + '%)', !fat.length, fat.map((id) => id + ' ' + red[id].lit.length).join(', '));
     const off = sights.filter((id) => Math.abs(red[id].cx) > 0.02 || (['dot', 'finedot', 'ringticks', 'dashline', 'ringcross', 'scope'].includes(A.ATT[id].reticle) && Math.abs(red[id].cy) > 0.02));
     ok('every reticle is drawn about the point of aim (the middle of the picture)', !off.length, off.map((id) => id + ' ' + red[id].cx.toFixed(3) + ',' + red[id].cy.toFixed(3)).join(' '));
     // every colour entry with every shape
@@ -650,7 +654,7 @@ export async function reticles() {
     for (const r of A.RETICLES) for (const id of sights) {
       const v = r.id === 'red' ? red[id] : scan(id, r.id);
       if (r.none) { if (v.lit.length) bad.push(id + '+none lights ' + v.lit.length); continue; }
-      if (v.lit.length < N * N * 0.004) { bad.push(id + '+' + r.id + ' ' + v.lit.length); continue; }
+      if (v.lit.length < LIT_MIN || v.lit.length > N * N * LIT_MAX) { bad.push(id + '+' + r.id + ' ' + v.lit.length); continue; }
       if (r.prismatic) { if (v.hues < 2) pris.push(id + ' ' + v.hues); continue; }
       const c0 = hex(r.colors[0]), c1 = hex(r.colors[1] || r.colors[0]);
       if (r.colors.length === 1) { if (dist(v.all, c0) > 70) wrong.push(id + '+' + r.id + ' ' + v.all.map(Math.round)); }
@@ -658,7 +662,7 @@ export async function reticles() {
       else { const first = A.ATT[id].reticle === 'dashline' ? v.left : v.top, second = A.ATT[id].reticle === 'dashline' ? v.right : v.bot;   // (the dashed line's gradient runs along it)
         if (!(dist(first, c0) + 10 < dist(second, c0) && dist(second, c1) + 10 < dist(first, c1))) flat.push(id + '+' + r.id + ' ' + first.map(Math.round) + ' / ' + second.map(Math.round)); }
     }
-    ok(`every colour entry draws on every reticle shape (${A.RETICLES.length} colours x 12 shapes; No Reticle lights nothing)`, !bad.length, bad.join('; '));
+    ok(`every colour entry draws on every reticle shape, thin and small (${A.RETICLES.length} colours x ${sights.length} shapes; No Reticle lights nothing; Prismatic never a filled disc)`, !bad.length, bad.join('; '));
     ok('a solid colour: the lit parts are that colour, on every shape', !wrong.length, wrong.join('; '));
     ok('a gradient runs ACROSS the lit parts: the first colour at the top, the second at the bottom, on every shape (Sunset, Ocean, Cupcakes)', !flat.length, flat.join('; '));
     ok('Candy Cane shows red and white at once on every shape', !cane.length, cane.join('; '));

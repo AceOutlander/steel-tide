@@ -96,6 +96,20 @@ export const SIGHT_TYPES = [
 ];
 // every reticle shape there is, in the order the shader numbers them (js/units/v2/guns.js `RF`: uKind)
 export const RETICLE_SHAPES = ['dot', 'ringchevron', 'finedot', 'ringticks', 'arcschevron', 'dashline', 'ringcross', 'triangle', 'chevronbars', 'triangledot', 'acog', 'scope'];
+// HOW BIG A RETICLE IS (item 8 of the Mega Build: thin and small, never a filled shape; the shader in js/units/v2/guns.js).
+// A collimated sight's sizes are tangents of the first-person view (44 degrees tall when aiming: at 1920 x 1080 one pixel
+// is about 0.00075). A magnifying sight's are in its lens's own units (its edge is 0.05).
+//   dot / dotPx ........ a dot's radius: this many tangents, but never under dotPx pixels (a dot of 1-2 minutes of angle
+//                        would be under a pixel on any screen, so the pixel floor is what sets it: about 3 pixels across)
+//   line / linePx ...... half the width of a lit line: tangents, never under linePx pixels (lines about 1-1.5 pixels wide)
+//   lineLens ........... the same on a magnifying sight's lens
+//   glow / glowPx ...... how strong a lit part's glow is next to it, and the most pixels it reaches
+//   pxRef / scMax ...... where pixels are coarser than pxRef tangents (a phone's small canvas) a collimated shape is drawn
+//                        larger in angle, up to scMax times, so a ring stays a ring with the target visible inside it
+//   adapt .............. brightness against the background (js/sim/v2/fpview.js): `min` over the darkest (night, indoors,
+//                        dark water), 1 over a bright sky
+export const RETICLE_SIZE = { dot: 0.001, dotPx: 1.3, line: 0.0004, linePx: 0.55, lineLens: 0.00022, glow: 0.3, glowPx: 3, pxRef: 0.0013, scMax: 2.2,
+  adapt: { min: 0.8 }, placeholder: P };
 // WHICH GUN TAKES WHAT (the owner's rule): rifles take every Red Dot, Holo and Reflex variant plus the ACOG and the 3x;
 // pistols take Reflex A, Reflex C and Red Dot B only. Guns not built yet keep their old lists by the same rule: a gun that
 // could take the holographic takes Holo (all four), the reflex -> Reflex, the cobra -> Red Dot; machine pistols follow the

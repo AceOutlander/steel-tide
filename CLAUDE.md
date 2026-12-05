@@ -379,7 +379,10 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   black; LIT parts take the reticle colour and glow, and are a term of their own in the shader (`emis`, `uGain`) for a
   later night-vision pass to keep. A gradient runs ACROSS the lit parts (first colour at the top), `bands` repeats the
   two colours on a slant (Candy Cane), Prismatic is a slow rainbow wave, No Reticle lights nothing (etched lines stay).
-  A lit line is never under about two pixels. Kinds 0 to 9 are collimated; the two lens kinds sit on the lens's axis.
+  THIN AND SMALL (item 8): sizes in `RETICLE_SIZE` (arsenal.js): a dot about 3 pixels, lines about a pixel, rings 12-24
+  pixels from the middle at 1080p, glow at most 3 pixels, never a filled shape; drawn up to 2.2x larger in angle on a
+  coarse (phone) canvas so rings stay rings. Brightness follows the background a little (`reticleAdapt`, fpview.js).
+  Kinds 0 to 9 are collimated; the lens kinds sit on the lens's axis.
   A new shape: a name in `RETICLE_SHAPES`, a branch in `RF`, its reach in `RETICLE_REACH`, a drawing in
   `js/ui/sighticons.js` `GLYPH`, and `tools/tests/guncheck.js` `reticles()` checks it in every colour.
 - **How a gun is held** lives with its model (`MODELS` in guns.js; `file: {}` holds the numbers used while the file

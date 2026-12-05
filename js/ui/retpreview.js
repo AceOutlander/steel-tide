@@ -9,7 +9,7 @@
 // The scene and the housings are painted once, here, on small canvases (no files): this game's own drawings.
 import * as THREE from 'three';
 import { ATT, RET, DEFAULT_RETICLE } from '../core/arsenal.js';
-import { reticleMaterial, RETICLE_KIND, RETICLE_REACH } from '../units/v2/guns.js';
+import { reticleMaterial, reticleAdapt, RETICLE_KIND, RETICLE_REACH } from '../units/v2/guns.js';
 import { SIGHT_ICONS, ICON_W, ICON_H } from './sighticons.js';
 
 const WINDOW = 0.74, LENS = 0.84;   // how much of the picture's half-size a 1x window's longer side, and a scope's lens, take
@@ -93,7 +93,7 @@ export function shoot(renderer, sightId, retId, o = {}) {
   const pr = renderer.getPixelRatio(), buf = renderer.getDrawingBufferSize(_sz), px = Math.floor(Math.min(o.size || 384, buf.x, buf.y)), s = px / pr;
   renderer.getViewport(_vp); renderer.getScissor(_sc); const st = renderer.getScissorTest(), ac = renderer.autoClear, rt = renderer.getRenderTarget();
   renderer.setRenderTarget(null); renderer.setViewport(0, 0, s, s); renderer.setScissor(0, 0, s, s); renderer.setScissorTest(true); renderer.autoClear = true;
-  renderer.render(scene, cam);
+  const ad = reticleAdapt.value; reticleAdapt.value = 1; renderer.render(scene, cam); reticleAdapt.value = ad;   // (the picture is lit by itself, not by the battle's background)
   renderer.setViewport(_vp); renderer.setScissor(_sc); renderer.setScissorTest(st); renderer.autoClear = ac; renderer.setRenderTarget(rt);
   return px;
 }

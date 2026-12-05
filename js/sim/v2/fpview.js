@@ -15,11 +15,11 @@
 // The flashlight is here too: ONE spot light in the world scene, the player's alone, made the first time it is switched on
 // and hidden whenever it is off.
 import * as THREE from 'three';
-import { LIGHT, GUN, recoilOf, recoilSide } from '../../core/arsenal.js';
+import { LIGHT, GUN, recoilOf, recoilSide, RETICLE_SIZE } from '../../core/arsenal.js';
 import { LOOK } from '../../core/config.js';
 import { buildSoldier, holdRifle, reloadPose, reachArm } from '../../units/v2/human.js';
 import { buildShield, shields, shieldDamage } from '../../units/v2/shields.js';
-import { buildGun, guns, reticleClock, scopeEye } from '../../units/v2/guns.js';
+import { buildGun, guns, reticleClock, reticleAdapt, scopeEye } from '../../units/v2/guns.js';
 import { melee } from '../../units/v2/melee.js';
 import { meleeView } from './meleeview.js';
 import { save } from '../../core/save.js';
@@ -181,6 +181,10 @@ export const fpview = {
   update(dt, player, gfx) {
     const pu = player.unit, u = pu && pu.kind === 'soldier' ? pu : null; gfxRef = gfx;
     reticleClock.value += dt;
+    // the reticle's brightness against what is behind it (arsenal.js RETICLE_SIZE.adapt): full over a bright sky, a little
+    // dimmer looking down at the water, indoors and at night (the sun and sky light the world: 3.6 + 0.75 at noon)
+    { const day = clamp((gfx.sun.intensity + gfx.hemi.intensity) / 4, 0, 1), up = sm((player.pitch + 0.12) / 0.3), bg = gfx.indoors ? 0.15 : day * (0.4 + 0.6 * up), mn = RETICLE_SIZE.adapt.min;
+      reticleAdapt.value = lerp(reticleAdapt.value, mn + (1 - mn) * bg, clamp(dt * 4, 0, 1)); }
     if (pu) guns.live = true; if (u) guns.need();   // gun model files are fetched from the first real need on (js/units/v2/guns.js)
     if (!guns.warm) guns.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };   // a new gun file's textures go to the graphics card when it arrives, not on its first frame
     lightUp(u, gfx);

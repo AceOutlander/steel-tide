@@ -249,8 +249,8 @@ in arsenal.js (`RETICLE_SHAPES`); nothing about it is in a model file.
 | Holo A | ring with four tick marks and a centre dot | all lit |
 | Holo B | small ring of four arcs with a chevron | all lit |
 | Holo C | dashed level line with a centre dot | all lit |
-| Holo D | ring with a cross-hair | all lit |
-| Reflex A | triangle (its tip is the point of aim) | all lit |
+| Holo D | ring with a cross-hair and a centre dot | all lit |
+| Reflex A | open triangle (its tip is the point of aim) | all lit |
 | Reflex B | chevron, a short post below it, two side bars | all lit |
 | Reflex C | open triangle with a dot | all lit |
 | 1.5x ACOG | segmented ring round a chevron, over a range ladder and two side lines | ring and chevron lit; stadia etched |
@@ -261,19 +261,30 @@ in arsenal.js (`RETICLE_SHAPES`); nothing about it is in a model file.
   night-vision pass (not built) can keep exactly that term.
 - **Colours** (`RETICLES` in arsenal.js): solid; a gradient that runs ACROSS the lit parts, the first colour at the
   top and the second at the bottom (along Holo C's line: left to right), so both show on every shape; `bands` (Candy
-  Cane, an exclusive that is not for sale) repeats the two colours on a slant; Prismatic is a slow rainbow wave over
-  the same parts, never flashing; No Reticle lights nothing and a scope's etched lines stay.
+  Cane, an exclusive that is not for sale) repeats the two colours on a slant; Prismatic recolours the same lines and
+  dot only, one hue drifting slowly through the rainbow with a little spread across the shape, never flashing, never a
+  filled disc; No Reticle lights nothing and a scope's etched lines stay.
+- **Thin and small** (item 8 of the Mega Build, 5 Dec 2026; before it the dot was a filled disc about 13 pixels across at
+  1080p, the triangle was filled, rings reached 36 pixels from the middle and lines at least two pixels, and on a
+  phone's small canvas the rings closed up into solid blobs: with Prismatic, a rainbow disc over the target). The sizes
+  are `RETICLE_SIZE` in arsenal.js: a dot about 3 pixels across (1-2 minutes of angle is under a pixel on any screen,
+  so the pixel floor sets it), lines about a pixel wide, rings 12 to 24 pixels from the middle at 1920 x 1080, a glow
+  of at most 3 pixels, never a filled shape. On a coarse canvas (a phone) a collimated shape is drawn up to 2.2 times
+  larger in angle so a ring stays a ring. Brightness follows the background a little (`reticleAdapt`, set in
+  fpview.js: 0.8 over dark water, indoors and at night, 1 over a bright sky); a lit part is at most 1.0 and not tone
+  mapped, far under the bloom threshold (6.5), so it never blooms.
 - The ten non-magnifying shapes are collimated (drawn by the direction the eye looks along, from the sight's own
   axis), so they stay on the point of aim wherever the eye is; they must fit the smallest window they are seen
   through (a pistol's Reflex window is about 0.02 of a radian from its middle to its edge at arm's length). The two
-  lens shapes are in the lens's own UVs, the eye on its axis. A lit line is never thinner than about two pixels.
+  lens shapes are in the lens's own UVs, the eye on its axis.
 - **Cost:** measured aimed through each sight on the build PC (1366 x 1256, Ultra). Before the rebuild, looking along
   the deck: iron sights 1.62 ms a frame, the old holographic 1.62, ACOG 1.61, 3x 1.59, the pistol's two sights 1.66
   and 1.67. After it, the same view: 1.63 to 1.70 for the sights measured; looking out to sea: iron sights 1.72, the
   twelve rifle sights 1.67 to 1.76, the pistol's three 1.78 to 1.82. A sight costs the same as iron sights in the same
   view: the reticle is a few thousand pixels of one shader. `tools/tests/sightshots.js` `frame(sight)` measures it again.
 - **Checks:** `guncheck.js` `await reticles()` (any devtest page) draws every shape in every colour with the game's
-  renderer and reads the pixels; `await run()` aims through every sight and finds its reticle on the middle of the
+  renderer and reads the pixels (each lights at least a small dot's pixels and at most 5% of its close-up: never a
+  filled shape); `await run()` aims through every sight and finds its reticle on the middle of the
   screen. **The Gunsmith's picture** of a reticle colour is the same material, drawn large through the sight's housing
   over sky and sea (`js/ui/retpreview.js`).
 
