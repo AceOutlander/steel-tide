@@ -12,6 +12,17 @@ sights (`cobra`, `reflex`) and pistol-sized makes of the laser, flashlight, supp
 arsenal.js; only the FILE differs: `assets/weapons/att/p_<id>.glb` (`p_laser`, `p_light`, `p_supp`, `p_brake`), which
 guns.js takes when the gun is a pistol (`PISTOL_PARTS`). Nothing is a stand-in any more unless its file fails to load.
 
+**The five clean optics (item 8 of the Mega Build, 5 Dec 2026).** `tools/weapons/sights.py` `reddot_a`, `holo_a`,
+`reflex_a`, `compact2`, `compact25`, `prism4`: our own designs, no names or logos. The A of each type (Red Dot, Holographic,
+Reflex: called by the type's plain name in the game) was rebuilt: a short red-dot tube 37 mm long whose bore narrows
+toward the eye (the eye sees the lens through a thin rim, not down a tunnel), a holographic window 33 x 27.5 mm under a
+hood thicker over the top, a small open reflex with a 2 mm frame round a curved-top window. The 2x and 2.5x Compact (a
+short scope on an integrated low mount; the 2.5x is 10 mm longer and has its power painted on the saddle) and the 4x
+Prism (an eight-sided prism body) are new attachments (`compact2`, `compact25`, `prism4`; rifles only). Each sits LOW:
+the optical axis 36-40 mm over the rail (the irons' height). Every pane and lens has a thin TINTED EDGE (`glass_edge`,
+`glass_rear_edge`, `glass_front_edge`: a ring of glass, drawn by the game's sight glass with its own blue-green tint),
+the reticle plane just behind the glass. Files: 117 to 221 KB (phone copies 56 to 113 KB).
+
 **Sight types and variants (Mega Build run 5).** The three 1x sights became three TYPES with letter VARIANTS, ten in
 all: Red Dot A B C, Holo A B C D, Reflex A B C (`SIGHT_TYPES` in arsenal.js; one stat block a type). The three files
 that exist keep serving the variants the old sights became: `att/holo.glb` is **Holo A**, `att/reflex.glb` is
@@ -243,17 +254,20 @@ in arsenal.js (`RETICLE_SHAPES`); nothing about it is in a model file.
 
 | Sight | Reticle | Lit / etched |
 |---|---|---|
-| Red Dot A | single dot | all lit |
+| Red Dot (A) | single dot | all lit |
 | Red Dot B | segmented ring with a chevron | all lit |
 | Red Dot C | single (finer) dot | all lit |
-| Holo A | ring with four tick marks and a centre dot | all lit |
-| Holo B | small ring of four arcs with a chevron | all lit |
-| Holo C | dashed level line with a centre dot | all lit |
-| Holo D | ring with a cross-hair and a centre dot | all lit |
-| Reflex A | open triangle (its tip is the point of aim) | all lit |
+| Holographic (A) | thin circle with a centre dot | all lit |
+| Holographic B | small ring of four arcs with a chevron | all lit |
+| Holographic C | dashed level line with a centre dot | all lit |
+| Holographic D | ring with a cross-hair and a centre dot | all lit |
+| Reflex (A) | single dot, a touch bigger than the Red Dot's | all lit |
 | Reflex B | chevron, a short post below it, two side bars | all lit |
 | Reflex C | open triangle with a dot | all lit |
 | 1.5x ACOG | segmented ring round a chevron, over a range ladder and two side lines | ring and chevron lit; stadia etched |
+| 2x Compact | fine cross-hair open at the middle, thicker at its outer ends; a dot in a thin circle | lines etched; dot and circle lit |
+| 2.5x Compact | the 2x's, with three holdover bars below the circle | lines etched; dot and circle lit |
+| 4x Prism | a chevron (its tip the point of aim) over a fine cross-hair and a range ladder below | lines etched; chevron lit |
 | 3x telescopic (later the 4x and the 6x / 12x) | thick outer posts thinning toward the middle, a fine centre cross-hair, mil hash marks, holdover bars below the centre; a centre dot, two curved arcs and a segmented outer ring | lines etched; dot, arcs and ring lit |
 
 - **Etched** lines are black whatever the colour. **Lit** parts take the loadout's reticle colour and glow softly; in

@@ -60,21 +60,21 @@ export function config() {
   ok('damage falls off between the near and far range', A.falloff(s0, 0) === 1 && A.falloff(s0, 260) < 1 && A.falloff(s0, 260) > s0.rangeMin && A.falloff(s0, 9999) === s0.rangeMin);
   // ---- sight types and variants ----
   const T = Object.fromEntries(A.SIGHT_TYPES.map((t) => [t.id, t])), vars = (t) => T[t].variants.map((v) => v.id), all10 = A.SIGHT_TYPES.flatMap((t) => t.variants.map((v) => v.id)), same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-  ok('three sight types with letter variants: Red Dot A B C, Holo A B C D, Reflex A B C', A.SIGHT_TYPES.map((t) => t.name + ' ' + t.variants.map((v) => v.letter).join('')).join(', ') === 'Red Dot ABC, Holo ABCD, Reflex ABC' && all10.every((id) => A.ATT[id] && A.ATT[id].slot === 'sight' && A.ATT[id].name === T[A.ATT[id].type].name + ' ' + A.ATT[id].letter), all10.join(' '));
+  ok('three sight types with letter variants: Red Dot A B C, Holographic A B C D, Reflex A B C (the A by the plain name: Red Dot, Holographic, Reflex)', A.SIGHT_TYPES.map((t) => t.name + ' ' + t.variants.map((v) => v.letter).join('')).join(', ') === 'Red Dot ABC, Holographic ABCD, Reflex ABC' && all10.every((id) => A.ATT[id] && A.ATT[id].slot === 'sight' && A.ATT[id].name === T[A.ATT[id].type].name + (A.ATT[id].letter === 'A' ? '' : ' ' + A.ATT[id].letter)), all10.join(' '));
   const strip = (st) => { const o = { ...st }; delete o.sight; delete o.fit; return JSON.stringify(o); };
   const uneven = A.SIGHT_TYPES.filter((t) => t.variants.some((v) => { const a = A.ATT[v.id], a0 = A.ATT[t.variants[0].id]; return a.mul !== t.mul || a.zoom !== t.zoom || a.good !== t.good || a.cost !== t.cost || strip(A.gunStats('m4a1', { sight: v.id })) !== strip(A.gunStats('m4a1', { sight: a0.id })) || 'mul' in v || 'zoom' in v || 'stats' in v; }));
   ok('stats are the same within a sight type (one stat block a type, none on a variant)', !uneven.length, uneven.map((t) => t.id));
   ok('the old sights map: holographic -> Holo A, reflex -> Reflex A, cobra -> Red Dot B', JSON.stringify(A.OLD_SIGHTS) === JSON.stringify({ cobra: 'reddot_b', holo: 'holo_a', reflex: 'reflex_a' }) && A.ATT.holo_a.file === 'holo' && A.ATT.reflex_a.file === 'reflex' && A.ATT.reddot_b.file === 'cobra' && !A.ATT.holo && !A.ATT.reflex && !A.ATT.cobra, JSON.stringify(A.OLD_SIGHTS));
   ok('each type keeps the stats, price and challenge of the sight it was made from', JSON.stringify([T.holo.mul, T.holo.unlock.credits, T.holo.unlock.challenge.kind, T.holo.unlock.challenge.n]) === '[{"ads":0.88,"aim":1.06},1500,"kills",25]' && JSON.stringify([T.reflex.mul, T.reflex.unlock.credits, T.reflex.unlock.challenge.kind, T.reflex.unlock.challenge.n]) === '[{"ads":0.92,"aim":1.03},1500,"ads",8]' && JSON.stringify([T.reddot.mul, T.reddot.unlock.credits, T.reddot.unlock.challenge.kind, T.reddot.unlock.challenge.n]) === '[{"ads":0.86,"aim":1.1},1000,"kills",12]');
-  ok('rifles take every Red Dot, Holo and Reflex variant plus the ACOG and the 3x', A.GUNS.filter((g) => g.class === 'rifle').length === 2 && A.GUNS.filter((g) => g.class === 'rifle').every((g) => same(g.slots.sight, [...all10, 'acog', 'scope3'])));
+  ok('rifles take every Red Dot, Holographic and Reflex variant plus the ACOG, the 2x and 2.5x Compact, the 3x and the 4x Prism', A.GUNS.filter((g) => g.class === 'rifle').length === 2 && A.GUNS.filter((g) => g.class === 'rifle').every((g) => same(g.slots.sight, [...all10, ...MAGS])));
   ok('pistols take Reflex A, Reflex C and Red Dot B only', A.GUNS.filter((g) => g.class === 'pistol').length === 2 && A.GUNS.filter((g) => g.class === 'pistol').every((g) => same(g.slots.sight, ['reflex_a', 'reflex_c', 'reddot_b'])));
   ok('guns not built yet follow the same rule as their old lists', same(A.GUN.mp5.slots.sight, all10) && same(A.GUN.mpx.slots.sight, all10) && same(A.GUN.tec9.slots.sight, ['reflex_a', 'reflex_c', 'reddot_b']) && same(A.GUN.mac11.slots.sight, ['reflex_a', 'reflex_c', 'reddot_b', ...vars('holo')]) && same(A.GUN.m249.slots.sight, [...vars('holo'), 'acog']) && same(A.GUN.rpk.slots.sight, [...vars('holo'), 'acog']) && same(A.GUN.hk417.slots.sight, ['scope4', 'acog']) && same(A.GUN.amr50.slots.sight, ['scope612']));
-  ok('magnifying sights stay apart: ACOG 1.5x, 3x telescopic, and the 4x and 6x / 12x of guns not built', same(A.ATTACHMENTS.filter((a) => A.magnifies(a.id)).map((a) => a.id), ['acog', 'scope3', 'scope4', 'scope612']) && all10.every((id) => !A.magnifies(id)));
+  ok('magnifying sights stay apart: ACOG 1.5x, 2x and 2.5x Compact, 3x telescopic, 4x Prism, and the 4x and 6x / 12x of guns not built', same(A.ATTACHMENTS.filter((a) => A.magnifies(a.id)).map((a) => a.id), ['acog', 'compact2', 'compact25', 'scope3', 'prism4', 'scope4', 'scope612']) && all10.every((id) => !A.magnifies(id)) && A.ATT.compact2.zoom === 2 && A.ATT.compact25.zoom === 2.5 && A.ATT.prism4.zoom === 4);
   const badLook = A.SIGHT_TYPES.flatMap((t) => t.variants.filter((v, i) => (i === 0 ? v.letter !== 'A' || v.look : !v.look || v.look.credits !== 999 || v.look.placeholder !== true || badUnlock(v.look, false))).map((v) => v.id));
   ok('variant A comes with its type; B, C and D are 999 Credits or a challenge (placeholders)', !badLook.length && JSON.stringify(A.unlockFor('m4a1', 'holo_a')) === JSON.stringify(A.typeUnlock('m4a1', 'holo')) && A.unlockFor('m4a1', 'holo_b').credits === 999 && A.unlockFor('m4a1', 'holo_b').needs === 'holo' && A.unlockFor('m4a1', 'holo_b').cosmetic === true && A.unlockFor('aug', 'reddot_b').credits === 999 && A.unlockFor('aug', 'reflex_c').needs === 'reflex', badLook);
   ok('a pistol\'s Red Dot type brings Red Dot B, at the old cobra\'s price and (halved) challenge', A.sightBase('usp45', 'reddot') === 'reddot_b' && A.sightBase('m4a1', 'reddot') === 'reddot_a' && A.sightBase('usp45', 'reflex') === 'reflex_a' && A.sightBase('usp45', 'holo') === '' && A.unlockFor('usp45', 'reddot_b').credits === 1000 && A.unlockFor('usp45', 'reddot_b').challenge.n === 6 && !A.unlockFor('usp45', 'reddot_b').needs && A.unlockFor('usp45', 'reflex_a').challenge.n === 4 && A.unlockFor('usp45', 'reflex_c').needs === 'reflex', JSON.stringify(A.unlockFor('usp45', 'reddot_b')));
   const sights = A.ATTACHMENTS.filter((a) => a.slot === 'sight');
-  ok('every sight has a reticle shape the shader knows, and the ten variants and two scopes use all twelve', sights.every((a) => A.RETICLE_SHAPES.includes(a.reticle)) && new Set(sights.map((a) => a.reticle)).size === 12 && A.RETICLE_SHAPES.length === 12, sights.map((a) => a.reticle).join(' '));
+  ok('every sight has a reticle shape the shader knows, and the ten variants and five magnifiers use all fifteen', sights.every((a) => A.RETICLE_SHAPES.includes(a.reticle)) && new Set(sights.map((a) => a.reticle)).size === 15 && A.RETICLE_SHAPES.length === 15, sights.map((a) => a.reticle).join(' '));
   ok('"Cobra" is off TRADEMARKS and no sight carries the name; "ACOG" stays', !A.TRADEMARKS.includes('Cobra') && A.TRADEMARKS.includes('ACOG') && !/cobra/i.test(JSON.stringify(A.ATTACHMENTS.map((a) => [a.name, a.good, a.cost, a.housing, a.shape]))));
   // sidegrades: no buyable gun beats its nation's default in the same slot on every stat (and none is worse on every stat)
   const cmp = []; for (const g of A.GUNS.filter((x) => x.price !== 0)) for (const n of (g.nation === 'both' ? A.NATION_KEYS : [g.nation])) {
@@ -233,7 +233,7 @@ export async function run() {
         input.mrmb = false; adv(0.4); if (side) { u.selKey = 'main'; adv(0.6); }
       };
       for (const id of A.GUN[mainId].slots.sight) through(id, false);
-      ok('every sight the rifle takes is built and aims with its own reticle on the middle of the screen (ten variants, the ACOG, the 3x)', seen.length === 12 && !bad.length, bad.join('; ') || seen.join(' '));
+      ok('every sight the rifle takes is built and aims with its own reticle on the middle of the screen (ten variants and the five magnifiers)', seen.length === 15 && !bad.length, bad.join('; ') || seen.join(' '));
       seen.length = 0; bad.length = 0; for (const id of A.GUN[sideId].slots.sight) through(id, true);
       ok('the pistol aims through Red Dot B, Reflex A and Reflex C, each with its own reticle on the middle of the screen', seen.length === 3 && !bad.length, bad.join('; ') || seen.join(' ')); }
     // every reticle colour reaches every reticle shape (solid, gradient, No Reticle, Prismatic and any exclusive)
@@ -243,7 +243,7 @@ export async function run() {
         const good = !!un && un.uKind.value === GM.RETICLE_KIND[a.id] && un.uKind.value === A.RETICLE_SHAPES.indexOf(a.reticle) && un.uMode.value === (r.prismatic ? 1 : r.none ? 2 : 0) && un.uBands.value === (r.bands || 0) && un.uGain.value === 1 && (r.colors.length ? hexOf(un.uA.value) === r.colors[0] && hexOf(un.uB.value) === (r.colors[1] || r.colors[0]) : true);
         if (!good) bad.push(a.id + '+' + r.id);
       }
-      ok(`every reticle colour with every reticle shape: ${A.RETICLES.length} colours x ${shapes.length} sights`, shapes.length === 12 && !bad.length, bad.join(' ')); }
+      ok(`every reticle colour with every reticle shape: ${A.RETICLES.length} colours x ${shapes.length} sights`, shapes.length === 15 && !bad.length, bad.join(' ')); }
     // reticle colours reach the sight
     { const look = (ret) => { giv({ sight: 'holo_a' }, {}, ret); draw(); const m = fp.scene.getObjectByName('reticle').material.uniforms; return [m.uMode.value, '#' + m.uA.value.getHexString(), '#' + m.uB.value.getHexString()]; };
       const a = look('green'), b = look('ocean'), c = look('none'), d = look('prismatic');
@@ -506,9 +506,9 @@ export async function armory() {
     { const { loadout } = await import('../../js/core/loadout.js'), nat = q('[data-hnation].on').dataset.hnation, gun = A.defaultGun(nat, 'main').id, side = A.defaultGun(nat, 'side').id;
       S.input.mode = 'mouse'; click('[data-gspage="main"]');
       const cards = () => qa('.sgcard[data-gsatt]:not(.iron)'), ids = () => cards().map((c) => c.dataset.gsatt).join(), heads = () => text('.sghead').join('|').toUpperCase();
-      ok('the rifle\'s sight slot lists NON-MAGNIFYING (ten cards) and MAGNIFYING (two)', heads() === 'NON-MAGNIFYING|MAGNIFYING' && ids() === 'reddot_a,reddot_b,reddot_c,holo_a,holo_b,holo_c,holo_d,reflex_a,reflex_b,reflex_c,acog,scope3' && !!q('.sgcard.iron'), heads() + ' ' + ids());
+      ok('the rifle\'s sight slot lists NON-MAGNIFYING (ten cards) and MAGNIFYING (five)', heads() === 'NON-MAGNIFYING|MAGNIFYING' && ids() === 'reddot_a,reddot_b,reddot_c,holo_a,holo_b,holo_c,holo_d,reflex_a,reflex_b,reflex_c,acog,compact2,compact25,scope3,prism4' && !!q('.sgcard.iron'), heads() + ' ' + ids());
       const whole = cards().filter((c) => c.querySelector('b').textContent.trim() === A.ATT[c.dataset.gsatt].name && c.querySelector('svg.sgi > path') && c.querySelector('svg.sgi g g') && c.querySelector('svg.sgi g g').children.length > 0 && c.querySelector('.sgsel') && c.querySelector('.st').textContent.trim());
-      ok('each card has the sight\'s name, its icon with its reticle, a selection circle and its lock state or price', whole.length === 12, whole.length + ' of 12');
+      ok('each card has the sight\'s name, its icon with its reticle, a selection circle and its lock state or price', whole.length === 15, whole.length + ' of 15');
       const layout = () => { const list = q('.unitlist'), L = list.getBoundingClientRect(), R = qa('.sgcard').map((c) => c.getBoundingClientRect()); let over = 0, out = 0, inner = 0;
         for (let i = 0; i < R.length; i++) { if (R[i].left < L.left - 1 || R[i].right > L.right + 1) out++; for (let j = i + 1; j < R.length; j++) if (R[i].left < R[j].right - 1 && R[j].left < R[i].right - 1 && R[i].top < R[j].bottom - 1 && R[j].top < R[i].bottom - 1) over++; }
         // inside a card: the name, the lock line and the circle stay clear of the icon, and everything stays inside the card
@@ -527,7 +527,7 @@ export async function armory() {
       // selecting: a locked card is tried on and shows its price (nothing is bought); an owned one is fitted at once
       const d = loadout.data; d.att = d.att.filter((k) => !k.startsWith(gun + ':') && !k.startsWith(side + ':')); d.ch[gun] = {}; d.ch[side] = {}; d.ch.any = {}; loadout.fitAtt(nat, gun, 'sight', ''); loadout.fitAtt(nat, side, 'sight', ''); click('[data-gspage="main"]');
       click('.sgcard[data-gsatt="holo_b"]'); const lockTxt = q('.sgcard[data-gsatt="holo_b"] .st').textContent, info1 = q('#hinfo').textContent;
-      ok('a locked cosmetic variant: tried on the bench, its card and the details show 999 and that its type comes first', menus.showing.gun.fit.sight === 'holo_b' && loadout.fit(nat, gun).sight === '' && /999/.test(lockTxt) && /Needs Holo/.test(lockTxt) && /Holo B/.test(info1) && /Holo A/.test(info1) && !!q('#hinfo [data-gsgo]') && q('.sgcard[data-gsatt="holo_b"]').classList.contains('locked'), lockTxt);
+      ok('a locked cosmetic variant: tried on the bench, its card and the details show 999 and that its type comes first', menus.showing.gun.fit.sight === 'holo_b' && loadout.fit(nat, gun).sight === '' && /999/.test(lockTxt) && /Needs Holographic/.test(lockTxt) && /Holographic B/.test(info1) && /Holographic(?! B)/.test(info1) && !!q('#hinfo [data-gsgo]') && q('.sgcard[data-gsatt="holo_b"]').classList.contains('locked'), lockTxt);
       click('#hinfo [data-gsgo]'); ok('"See Holo A first" goes to the card that unlocks the type', q('.sgcard.on').dataset.gsatt === 'holo_a' && /1,500/.test(q('.sgcard[data-gsatt="holo_a"] .st').textContent) && /Buy for/.test(q('#hinfo').textContent), q('.sgcard.on').dataset.gsatt);
       d.att.push(gun + ':holo', gun + ':holo_b'); click('[data-gspage="main"]');
       click('.sgcard[data-gsatt="holo_b"]'); const f1 = loadout.fit(nat, gun).sight, c1 = q('.sgcard[data-gsatt="holo_b"]');
@@ -586,7 +586,7 @@ export async function armory() {
           if (y < n * 0.42 && b > 150 && b > r + 15) sky++; if (y > n * 0.6 && b > r + 25 && b < 190 && r < 110) sea++; if (r > 215 && g < 185 && b < 90) warm++; if (b > 200 && r < 120) cool++; if (r < 30 && g < 32 && b < 34) black++; }
         return { sky, sea, warm, cool, black, sum, n }; };
       click('[data-gsret="sunset"]'); const rs = qa('[data-gsrsight]').map((b) => b.dataset.gsrsight);
-      ok('the picture can be seen through every sight the nation\'s guns take (twelve)', rs.length === 12 && rs.includes('scope3') && rs.includes('reddot_a') && qa('[data-gsrsight].on').length === 1, rs.join());
+      ok('the picture can be seen through every sight the nation\'s guns take (fifteen)', rs.length === 15 && rs.includes('scope3') && rs.includes('reddot_a') && qa('[data-gsrsight].on').length === 1, rs.join());
       click('[data-gsrsight="holo_a"]'); const a = look(); click('[data-gsrsight="scope3"]'); const b = look(); click('[data-gsret="ocean"]'); const c = look(); click('[data-gsret="none"]'); const e = look();
       ok('the picture shows sky and sea through the sight\'s housing, with the reticle in the colour (Sunset is red to orange)', a.n >= 256 && a.sky > a.n * a.n * 0.02 && a.sea > a.n * a.n * 0.03 && a.black > a.n * a.n * 0.1 && a.warm > 300, JSON.stringify(a));
       ok('another sight, another picture: the 3x shows its own reticle through a dark eyepiece ring', b.sum !== a.sum && b.black > b.n * b.n * 0.15 && b.warm > 150 && q('[data-gsrsight="scope3"]').classList.contains('on') && /3x Telescopic/.test(q('#hinfo .gsrsn').textContent), JSON.stringify(b));
@@ -620,6 +620,7 @@ export async function armory() {
 // The reticle shader, by its pixels (any ?devtest page). Each sight's reticle is drawn in each colour by the game's renderer
 // with the material the sight uses in battle, alone over flat mid grey (js/ui/retpreview.js readReticle), and read back.
 //   const m = await import('./tools/tests/guncheck.js'); await m.reticles()
+const MAGS = ['acog', 'compact2', 'compact25', 'scope3', 'prism4'];   // the magnifying sights the built guns take
 const LIT_MIN = 24, LIT_MAX = 0.05;   // lit pixels of a reticle's 200 x 200 close-up: at least a small dot's, at most 5% of it
 export async function reticles() {
   const out = [], ok = (name, pass, detail = '') => out.push([name, pass ? 'pass' : 'FAIL', String(detail)]);
@@ -640,14 +641,14 @@ export async function reticles() {
       top: mean(core.filter((q) => q[1] > cy + 1)), bot: mean(core.filter((q) => q[1] < cy - 1)), left: mean(core.filter((q) => q[0] < cx - 1)), right: mean(core.filter((q) => q[0] > cx + 1)), all: mean(core) };   // (row 0 is the bottom row)
   };
   try {
-    ok('twelve sights, twelve reticle shapes', sights.length === 12 && new Set(sights.map((id) => GM.RETICLE_KIND[id])).size === 12, sights.join(' '));
+    ok('fifteen sights, fifteen reticle shapes', sights.length === 15 && new Set(sights.map((id) => GM.RETICLE_KIND[id])).size === 15, sights.join(' '));
     const red = Object.fromEntries(sights.map((id) => [id, scan(id, 'red')]));
     // (item 8: reticles are thin and small, a dot a few pixels, never a filled shape. The picture closes in on each one, so a
     // filled disc or a thick ring would light a big share of it)
     const thin = sights.filter((id) => red[id].lit.length < LIT_MIN), fat = sights.filter((id) => red[id].lit.length > N * N * LIT_MAX);
     ok('every shape lights something that reads (a dot at least a few pixels)', !thin.length, sights.map((id) => id + ' ' + red[id].lit.length).join(', '));
     ok('every shape is thin lines and small dots, never a filled shape (lit share of the close-up under ' + LIT_MAX * 100 + '%)', !fat.length, fat.map((id) => id + ' ' + red[id].lit.length).join(', '));
-    const off = sights.filter((id) => Math.abs(red[id].cx) > 0.02 || (['dot', 'finedot', 'ringticks', 'dashline', 'ringcross', 'scope'].includes(A.ATT[id].reticle) && Math.abs(red[id].cy) > 0.02));
+    const off = sights.filter((id) => Math.abs(red[id].cx) > 0.02 || (['dot', 'finedot', 'circledot', 'dashline', 'ringcross', 'reflexdot', 'scope', 'compact', 'compactbdc'].includes(A.ATT[id].reticle) && Math.abs(red[id].cy) > 0.02));
     ok('every reticle is drawn about the point of aim (the middle of the picture)', !off.length, off.map((id) => id + ' ' + red[id].cx.toFixed(3) + ',' + red[id].cy.toFixed(3)).join(' '));
     // every colour entry with every shape
     const bad = [], wrong = [], flat = [], cane = [], pris = [];
@@ -672,8 +673,8 @@ export async function reticles() {
       const a = shot(10), b = shot(10 + 1 / 60), c = shot(10 + A.RET.prismatic.cycle / 2), n1 = red.holo_a.lit.length * 3, step = diff(a, b) / n1, half = diff(a, c) / n1;
       ok('Prismatic drifts slowly and smoothly, never flashing', step > 0 && step < 6 && half > 40, `${step.toFixed(2)} a channel in one frame, ${half.toFixed(1)} in half a cycle`); GM.reticleClock.value = clock0; }
     // etched lines: there on the two magnifying sights, black whatever the colour, and still there with No Reticle
-    { const etched = {}; for (const id of ['acog', 'scope3']) etched[id] = ['red', 'green', 'sunset', 'candycane', 'prismatic', 'none'].map((r) => (r === 'red' ? red[id] : scan(id, r)).dark);
-      ok('a scope\'s etched lines stay black whatever the colour, and stay with No Reticle', ['acog', 'scope3'].every((id) => etched[id][0] > 50 && etched[id].slice(0, 5).every((d) => Math.abs(d - etched[id][0]) <= etched[id][0] * 0.12 + 12) && etched[id][5] >= etched[id][0]), JSON.stringify(etched));
+    { const etched = {}; for (const id of MAGS) etched[id] = ['red', 'green', 'sunset', 'candycane', 'prismatic', 'none'].map((r) => (r === 'red' ? red[id] : scan(id, r)).dark);
+      ok('a scope\'s etched lines stay black whatever the colour, and stay with No Reticle', MAGS.every((id) => etched[id][0] > 50 && etched[id].slice(0, 5).every((d) => Math.abs(d - etched[id][0]) <= etched[id][0] * 0.12 + 12) && etched[id][5] >= etched[id][0]), JSON.stringify(etched));
       ok('the non-magnifying reticles are wholly lit (nothing etched)', sights.filter((id) => !A.magnifies(id)).every((id) => red[id].dark === 0), sights.filter((id) => !A.magnifies(id) && red[id].dark).join()); }
   } catch (e) { ok('the check ran to the end', false, e.stack || e.message); }
   finally { GM.reticleClock.value = clock0; }

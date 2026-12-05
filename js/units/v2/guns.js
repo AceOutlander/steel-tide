@@ -270,7 +270,26 @@ const MODELS = {
 // are miniatures, p_<id>): the stand-ins here are only drawn until a file is in, or if it fails. They are shaped after the
 // housings described in js/core/arsenal.js SIGHT_TYPES, each with a tinted window to look through.
 // Nothing may stand between the eye and the window: what is behind a window stays under the line from the eye to its lower edge.
+// the 2x / 2.5x Compact's stand-in (k: how much longer the 2.5x is), item 8
+function compactB(P, k) {
+  const dk = K.dark, mt = K.metal;
+  P.box(0.03, 0.012, 0.048 + k, 0, 0.006, -0.002 - k / 2, mt); P.box(0.018, 0.016, 0.038, 0, 0.018, -0.002, dk);
+  P.cyl(0.013, 0.013, 0.05 + k, 0, 0.038, 0.001 - k / 2, dk, 14); P.cyl(0.0166, 0.0158, 0.0125, 0, 0.038, 0.044, dk, 14); P.cyl(0.0163, 0.0158, 0.022, 0, 0.038, -0.038 - k, dk, 14);
+  P.box(0.031, 0.029, 0.026, 0, 0.038, -0.002 - k / 2, dk); P.cylY(0.0074, 0.005, 0, 0.0565, -0.002 - k / 2, mt, 10); P.cylX(0.0074, 0.005, 0.0195, 0.038, -0.002 - k / 2, mt, 10);
+  P.lens(0.0141, 0, 0.038, -0.0391 - k, true);
+  return { cy: 0.038, eb: 0.107, ret: { r: 0.0145, z: 0.0372, mask: true } };
+}
 const ATTB = {
+  compact2(P) { return compactB(P, 0); },
+  compact25(P) { return compactB(P, 0.01); },
+  prism4(P) {   // an eight-sided prism body on an integrated mount
+    const dk = K.dark, mt = K.metal;
+    P.box(0.03, 0.012, 0.064, 0, 0.006, -0.002, mt); P.box(0.018, 0.012, 0.05, 0, 0.017, -0.002, dk);
+    P.cyl(0.0188, 0.0188, 0.05, 0, 0.04, 0.001, dk, 8); P.cyl(0.0162, 0.0148, 0.024, 0, 0.04, 0.04, dk, 14); P.cyl(0.0185, 0.0168, 0.042, 0, 0.04, -0.05, dk, 14);
+    P.box(0.012, 0.004, 0.044, 0, 0.06, -0.002, dk); P.cylY(0.007, 0.006, 0, 0.065, -0.008, mt, 10); P.cylX(0.007, 0.006, 0.024, 0.04, -0.008, mt, 10);
+    P.lens(0.0164, 0, 0.04, -0.0587, true);
+    return { cy: 0.04, eb: 0.111, ret: { r: 0.0152, z: 0.0392, mask: true } };
+  },
   reddot_a(P) { // a round tube on a low mount, a battery box on its right side, a cap on top
     const dk = K.dark, mt = K.metal;
     P.box(0.03, 0.012, 0.056, 0, 0.006, 0, mt); for (const z of [-0.016, 0.016]) P.cylX(0.006, 0.008, -0.019, 0.006, z, K.steel, 6);   // clamp, its two bolts
@@ -391,17 +410,17 @@ const ATTB = {
 };
 
 // ---- reticles ------------------------------------------------------------------------------------------------------------------------
-// ONE small shader, on a plane inside the sight; no textures. It draws the fourteen shapes of js/core/arsenal.js
+// ONE small shader, on a plane inside the sight; no textures. It draws the fifteen shapes of js/core/arsenal.js
 // RETICLE_SHAPES (uKind is the shape's place in that list):
-//   0 dot · 1 segmented ring + chevron · 2 fine dot · 3 ring with ticks + centre dot · 4 small ring of arcs + chevron ·
-//   5 dashed level line + centre dot · 6 ring + cross-hair + centre dot · 7 open triangle (its tip is the point of aim) ·
+//   0 dot · 1 segmented ring + chevron · 2 fine dot · 3 circle + centre dot · 4 small ring of arcs + chevron ·
+//   5 dashed level line + centre dot · 6 ring + cross-hair + centre dot · 7 a dot a touch bigger (the Reflex) ·
 //   8 chevron + short post + two side bars · 9 open triangle + dot  (the ten non-magnifying variants: WHOLLY lit) ·
 //   10 the 1.5x: a lit segmented ring round a lit chevron, over fine black stadia (a range ladder and side lines) ·
 //   11 the telescopic (3x; the marksman and sniper scopes will use it): black etched lines (thick outer posts thinning
 //      toward the middle, a fine centre cross-hair, mil hash marks, holdover bars below the centre) and LIT parts (the
 //      centre dot, two curved arcs round the centre, a segmented outer ring) ·
-//   12 the 2x / 2.5x compact: a fine black cross-hair open at the middle, a lit dot in a thin lit circle ·
-//   13 the 4x prism: a lit chevron over a fine black cross-hair and a range ladder.
+//   12 the 2x compact: a fine black cross-hair open at the middle, a lit dot in a thin lit circle ·
+//   13 the 4x prism: a lit chevron over a fine black cross-hair and a range ladder · 14 the 2.5x: 12 with holdover bars.
 // THIN AND SMALL (item 8 of the Mega Build: the old ones were up to 10x bigger and the dot and triangle were filled
 // shapes): lines about a pixel wide, a dot of about three pixels, rings a few dozen pixels across at 1920 x 1080, never a
 // filled shape, a glow of at most RETICLE_SIZE.glowPx pixels. The sizes are js/core/arsenal.js RETICLE_SIZE.
@@ -419,7 +438,7 @@ const ATTB = {
 // Kinds 0 to 9 are collimated like the real thing: the shape is drawn by the direction the eye looks along, measured from
 // the sight's own axis, so it sits on the gun's line of sight wherever the eye is (it is on the window's plane and only
 // seen through the glass; as the eye moves off the axis it slides a little against the housing: the edge parallax).
-// Kinds 10 to 13 are etched on the lens (the plane's own UVs; the eye is on its axis when aiming), so they too are
+// Kinds 10 to 14 are etched on the lens (the plane's own UVs; the eye is on its axis when aiming), so they too are
 // exactly on the point of aim.
 export const reticleClock = { value: 0 };
 /** the lit parts' brightness against the background (0.8 .. 1), shared by every reticle; js/sim/v2/fpview.js sets it */
@@ -464,14 +483,12 @@ void main() {
   if (uKind == 0) { lit = l - dr; ext = dr; }
   else if (uKind == 1) { lit = min(arcs(q, 0.0125, 6.0, 0.3, 0.25), chevron(q, vec2(0.0042, 0.0052))) - w; ext = 0.0135; }
   else if (uKind == 2) { lit = l - max(${RS.dot} * 0.7, px * ${RS.dotPx} * 0.85); ext = 0.0008; }
-  else if (uKind == 3) { lit = min(abs(l - 0.0135) - w, l - dr);
-    lit = min(lit, min(box(vec2(ax - 0.0158, q.y), vec2(0.0019, w)), box(vec2(q.x, ay - 0.0158), vec2(w, 0.0019)))); ext = 0.0177; }
+  else if (uKind == 3) { lit = min(abs(l - 0.0135) - w, l - dr); ext = 0.0137; }   // a thin circle round a dot (the Holographic)
   else if (uKind == 4) { lit = min(arcs(q, 0.009, 4.0, 0.34, 0.125), chevron(q, vec2(0.0032, 0.004))) - w; ext = 0.0098; }
   else if (uKind == 5) { float wd = w * 1.3; lit = min(l - dr, min(box(vec2(ax - 0.006, q.y), vec2(0.0018, wd)), min(box(vec2(ax - 0.012, q.y), vec2(0.0025, wd)), box(vec2(ax - 0.0185, q.y), vec2(0.0018, wd)))));
     gax = vec2(-1.0, 0.0); ext = 0.0203; }
   else if (uKind == 6) { lit = min(min(abs(l - 0.0125) - w, l - dr), min(box(vec2(ax - 0.0078, q.y), vec2(0.0048, w)), box(vec2(q.x, ay - 0.0078), vec2(w, 0.0048)))); ext = 0.013; }
-  else if (uKind == 7) { vec2 bl = vec2(-0.0042, -0.007), br = vec2(0.0042, -0.007);   // an open triangle: its tip is the point of aim
-    lit = min(min(seg(q, vec2(0.0), bl), seg(q, vec2(0.0), br)), seg(q, bl, br)) - w; gc = -0.0035; ext = 0.0045; }
+  else if (uKind == 7) { lit = l - dr * 1.15; ext = dr * 1.15; }   // the Reflex: one dot, a touch bigger than the Red Dot's
   else if (uKind == 8) { lit = min(chevron(q, vec2(0.0045, 0.0054)), min(seg(q, vec2(0.0, -0.0078), vec2(0.0, -0.0118)), seg(vec2(ax, q.y), vec2(0.0072, 0.0), vec2(0.0125, 0.0)))) - w; gc = -0.0055; ext = 0.0068; }
   else if (uKind == 9) { vec2 t = vec2(0.0, 0.0078), bl = vec2(-0.0072, -0.0047), br = vec2(0.0072, -0.0047);
     lit = min(min(seg(q, t, bl), seg(q, t, br)), seg(q, bl, br)) - w; lit = min(lit, l - dr); gc = 0.0015; ext = 0.0075; }
@@ -490,9 +507,10 @@ void main() {
     etch = min(etch, max(max(abs(mod(q.y + 0.002, 0.004) - 0.002) - e, ax - (mod(ky, 2.0) < 0.5 ? 0.0019 : 0.0011)), max(0.003 - q.y, q.y - 0.0212)));
     for (int i = 1; i <= 3; i++) etch = min(etch, box(q - vec2(0.0, -0.006 * float(i)), vec2(0.0014 + 0.0014 * float(i), e)));   // holdover bars below the centre, wider with range
     lit = min(l - max(0.0006, px * 1.2), min(arcs(q, 0.0092, 2.0, 0.42, 0.0), arcs(q, 0.03, 12.0, 0.34, 0.041667)) - w); ext = 0.0306; }   // centre dot, two arcs, the segmented outer ring
-  else if (uKind == 12) {   // the 2x and 2.5x compact: a fine black cross-hair open at the middle, a lit dot in a thin lit circle
+  else if (uKind == 12 || uKind == 14) {   // the 2x and 2.5x compact: a fine black cross-hair open at the middle, a lit dot in a thin lit circle
     etch = min(box(vec2(ax - 0.029, q.y), vec2(0.021, e)), box(vec2(q.x, ay - 0.029), vec2(e, 0.021)));
     etch = min(etch, min(box(vec2(ax - 0.046, q.y), vec2(0.004, e * 3.0)), box(vec2(q.x, ay - 0.046), vec2(e * 3.0, 0.004))));   // thicker outer ends
+    if (uKind == 14) for (int i = 1; i <= 3; i++) etch = min(etch, box(q - vec2(0.0, -0.0072 - 0.0052 * float(i)), vec2(0.0016 + 0.0009 * float(i), e)));   // the 2.5x: holdover bars below
     lit = min(l - max(0.0006, px * 1.3), abs(l - 0.0068) - w); ext = 0.0072; }
   else {   // the 4x prism: a lit chevron (its tip the point of aim) over a fine black cross-hair and a range ladder
     lit = chevron(q, vec2(0.0042, 0.005)) - w * 1.2; gc = -0.0025; ext = 0.003;
@@ -552,7 +570,7 @@ export function sightGlass(src) {
 /** the reticle kind each sight draws, by attachment id (the shader's uKind: the place of its shape in RETICLE_SHAPES) */
 export const RETICLE_KIND = Object.fromEntries(ATTACHMENTS.filter((a) => a.reticle).map((a) => [a.id, RETICLE_SHAPES.indexOf(a.reticle)]));
 /** how far each kind's lit parts reach from the point of aim, [across, up and down] (the shader's own units: tangents; a lens's edge is 0.05). The Gunsmith's preview sizes its picture by it. */
-export const RETICLE_REACH = [[0.0012, 0.0012], [0.0135, 0.0135], [0.0012, 0.0012], [0.0177, 0.0177], [0.0098, 0.0098], [0.0203, 0.0012], [0.013, 0.013], [0.0046, 0.0072], [0.0125, 0.012], [0.0076, 0.0082], [0.05, 0.05], [0.05, 0.05], [0.05, 0.05], [0.05, 0.05]];
+export const RETICLE_REACH = [[0.0012, 0.0012], [0.0135, 0.0135], [0.0012, 0.0012], [0.0137, 0.0137], [0.0098, 0.0098], [0.0203, 0.0012], [0.013, 0.013], [0.0014, 0.0014], [0.0125, 0.012], [0.0076, 0.0082], [0.05, 0.05], [0.05, 0.05], [0.05, 0.05], [0.05, 0.05], [0.05, 0.05]];
 
 // ---- files (run 3b and later) ----------------------------------------------------------------------------------------------------------
 // assets/weapons/index.json: { "guns": ["m4a1"], "att": ["holo"] }. Nothing is asked for that the list does not name, so a

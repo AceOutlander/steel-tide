@@ -319,8 +319,10 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   type's `unlock` (per gun: Credits or a challenge) brings the type's first variant that fits the gun (`sightBase`: A on
   a rifle, Red Dot B on a pistol); any other variant is cosmetic, its own `look` unlock on top (999 Credits or a
   challenge: placeholders). Read both through `unlockFor(gun, sight)` (`needs` = the type that must come first).
-  Which gun takes what: rifles all ten plus the ACOG and the 3x; pistols Reflex A, Reflex C and Red Dot B only.
-  Magnifying sights (ACOG 1.5x, 3x, and the 4x and 6x / 12x of guns not built) are plain entries with `zoom` above 1.
+  Which gun takes what: rifles all ten plus the ACOG, the 2x and 2.5x Compact, the 3x and the 4x Prism (item 8); pistols
+  Reflex A, Reflex C and Red Dot B only. The A of each type is called by the type's plain name (Red Dot, Holographic,
+  Reflex; the Holo type is "Holographic" since item 8); B, C, D keep their letter.
+  Magnifying sights (ACOG 1.5x, 2x / 2.5x Compact, 3x, 4x Prism, and the 4x and 6x / 12x of guns not built) are plain entries with `zoom` above 1.
   The old sights map by `was`: holographic -> Holo A, reflex -> Reflex A, cobra -> Red Dot B (`OLD_SIGHTS`).
 - **Buying with an account:** signed in, the Credits are the server's, so the server sells: the Gunsmith and the
   Armory ask `loadout.quote(...)` what a purchase would be (`gun.mp5`, `att.m4a1:holo`, `ret.green`, `shield.heavy`,
@@ -366,7 +368,7 @@ island, back on the carrier, landed short, lost) for both nations; `dev.rearmLog
   camera after the player has deployed), the stand-in is drawn meanwhile, and `guns.onLoad` tells the holders (first
   person, every armed figure, the Gunsmith's bench) to rebuild once. Phones and Fast Graphics take the copies in `assets/weapons/m/`
   (`tools/mobile/build.py -- --weapons`). Every sight has a model file of its own id (`att/reddot_a.glb` ... `reflex_c.glb`,
-  `acog`, `scope3`; a pistol's three are miniatures, `p_reflex_a`, `p_reflex_c`, `p_reddot_b`), all built by
+  `acog`, `compact2`, `compact25`, `scope3`, `prism4`; a pistol's three are miniatures, `p_reflex_a`, `p_reflex_c`, `p_reddot_b`), all built by
   `tools/weapons/sights.py`; the code-built housings (`ATTB`) are only the fallback when a file is missing. A file's
   `glass*` meshes are drawn with `sightGlass` (see-through, tinted, a coating that shifts blue to amber; no reflection
   on phones or Fast Graphics). `scopeEye` is the scope shadow: `fpview.js` sets how far the eye is off a magnifying

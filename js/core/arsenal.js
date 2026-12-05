@@ -65,17 +65,17 @@ export const SIGHT_TYPES = [
     good: 'A bright aiming point: tighter aimed fire', cost: 'Slower to bring up',
     unlock: { credits: 1000, challenge: { kind: 'kills', n: 12, text: 'Get 12 kills with this gun' }, placeholder: P },
     variants: [
-      { id: 'reddot_a', letter: 'A', housing: 'Round tube with a side battery box', reticle: 'dot', shape: 'Single dot' },
+      { id: 'reddot_a', letter: 'A', housing: 'Short round tube on a low mount, a brightness dial on its right', reticle: 'dot', shape: 'Single dot' },
       { id: 'reddot_b', letter: 'B', housing: 'Round window on a tall box mount', reticle: 'ringchevron', shape: 'Segmented ring with a chevron', file: 'cobra', was: 'cobra',
         look: { credits: LOOK, challenge: { kind: 'kills', n: 40, text: 'Get 40 kills with this gun' }, placeholder: P } },
       { id: 'reddot_c', letter: 'C', housing: 'Tube with top and side turrets and a big illumination dial', reticle: 'finedot', shape: 'Single dot',
         look: { credits: LOOK, challenge: { kind: 'ads', n: 30, text: 'Get 30 aimed kills with this gun' }, placeholder: P } },
     ] },
-  { id: 'holo', name: 'Holo', zoom: 1, mul: { ads: 0.88, aim: 1.06 },
+  { id: 'holo', name: 'Holographic', zoom: 1, mul: { ads: 0.88, aim: 1.06 },
     good: 'A wide window with a ring to aim by: tighter aimed fire', cost: 'Slightly slower to bring up',
     unlock: { credits: 1500, challenge: { kind: 'kills', n: 25, text: 'Get 25 kills with this gun' }, placeholder: P },
     variants: [
-      { id: 'holo_a', letter: 'A', housing: 'Boxy hooded housing with four corner screws', reticle: 'ringticks', shape: 'Ring with tick marks and a centre dot', file: 'holo', was: 'holo' },
+      { id: 'holo_a', letter: 'A', housing: 'Rectangular window under a hood, minus and plus buttons behind', reticle: 'circledot', shape: 'Circle with a centre dot', file: 'holo', was: 'holo' },
       { id: 'holo_b', letter: 'B', housing: 'Housing with minus and plus brightness buttons below the window', reticle: 'arcschevron', shape: 'Small segmented ring with a chevron',
         look: { credits: LOOK, challenge: { kind: 'kills', n: 50, text: 'Get 50 kills with this gun' }, placeholder: P } },
       { id: 'holo_c', letter: 'C', housing: 'Wide armoured housing with angular side buttons', reticle: 'dashline', shape: 'Dashed horizontal line with a centre dot',
@@ -87,7 +87,7 @@ export const SIGHT_TYPES = [
     good: 'A small open sight: a little tighter aimed fire', cost: 'A touch slower to bring up',
     unlock: { credits: 1500, challenge: { kind: 'ads', n: 8, text: 'Get 8 aimed kills with this gun' }, placeholder: P },
     variants: [
-      { id: 'reflex_a', letter: 'A', housing: 'Low-profile open housing with a curved-top window', reticle: 'triangle', shape: 'Triangle', file: 'reflex', was: 'reflex' },
+      { id: 'reflex_a', letter: 'A', housing: 'Small open sight: a thin frame round a curved-top window', reticle: 'reflexdot', shape: 'Single dot', file: 'reflex', was: 'reflex' },
       { id: 'reflex_b', letter: 'B', housing: 'Round window with a side box and a rear rail post', reticle: 'chevronbars', shape: 'Chevron, a short post and two side bars',
         look: { credits: LOOK, challenge: { kind: 'ads', n: 25, text: 'Get 25 aimed kills with this gun' }, placeholder: P } },
       { id: 'reflex_c', letter: 'C', housing: 'Small boxy housing with a side battery', reticle: 'triangledot', shape: 'Triangle with a dot',
@@ -95,7 +95,9 @@ export const SIGHT_TYPES = [
     ] },
 ];
 // every reticle shape there is, in the order the shader numbers them (js/units/v2/guns.js `RF`: uKind)
-export const RETICLE_SHAPES = ['dot', 'ringchevron', 'finedot', 'ringticks', 'arcschevron', 'dashline', 'ringcross', 'triangle', 'chevronbars', 'triangledot', 'acog', 'scope'];
+// (item 8: Holographic A's ring lost its ticks and became 'circledot', Reflex A's triangle became a dot, 'reflexdot'; the 2x
+// and 2.5x Compact and the 4x Prism added 'compact', 'compactbdc' and 'prism')
+export const RETICLE_SHAPES = ['dot', 'ringchevron', 'finedot', 'circledot', 'arcschevron', 'dashline', 'ringcross', 'reflexdot', 'chevronbars', 'triangledot', 'acog', 'scope', 'compact', 'prism', 'compactbdc'];
 // HOW BIG A RETICLE IS (item 8 of the Mega Build: thin and small, never a filled shape; the shader in js/units/v2/guns.js).
 // A collimated sight's sizes are tangents of the first-person view (44 degrees tall when aiming: at 1920 x 1080 one pixel
 // is about 0.00075). A magnifying sight's are in its lens's own units (its edge is 0.05).
@@ -120,7 +122,7 @@ const PISTOL_SIGHTS = ['reddot_b', 'reflex_a', 'reflex_c'];
 // ---- GUNS ---------------------------------------------------------------------------------------------------------------------
 // slots: which attachments fit which slot. defaults: what a new gun wears ({} = iron sights and nothing else).
 // none: what an empty slot is called. noEmpty: slots that must hold something.
-const RIFLE_SLOTS = { sight: [...variants('reddot', 'holo', 'reflex'), 'acog', 'scope3'], under: ['vgrip', 'agrip', 'laser', 'light'], muzzle: ['fhider', 'supp', 'brake'] };
+const RIFLE_SLOTS = { sight: [...variants('reddot', 'holo', 'reflex'), 'acog', 'compact2', 'compact25', 'scope3', 'prism4'], under: ['vgrip', 'agrip', 'laser', 'light'], muzzle: ['fhider', 'supp', 'brake'] };
 const PISTOL_SLOTS = { sight: PISTOL_SIGHTS, under: ['laser', 'light'], muzzle: ['supp', 'brake'] };
 const SMG_SLOTS = { sight: variants('reddot', 'holo', 'reflex'), under: ['vgrip', 'agrip', 'laser', 'light'], muzzle: ['fhider', 'supp', 'brake'], stock: ['collapsed'] };
 const LMG_SLOTS = { sight: [...variants('holo'), 'acog'], under: ['bipod', 'vgrip'], muzzle: ['fhider', 'brake'], mag: ['extmag'] };
@@ -213,15 +215,26 @@ export const GUNS = [
 //   unlock: the TYPE's unlock.   look: a cosmetic variant's own unlock (read both through unlockFor() at the foot of this file).
 export const ATTACHMENTS = [
   // sights, non-magnifying: Red Dot A B C, Holo A B C D, Reflex A B C
-  ...SIGHT_TYPES.flatMap((T) => T.variants.map((v) => ({ id: v.id, name: T.name + ' ' + v.letter, slot: 'sight', zoom: T.zoom, mul: T.mul, good: T.good, cost: T.cost,
+  // (the A of each type, the one that comes with the type, is called by the type's plain name: Red Dot, Holographic, Reflex)
+  ...SIGHT_TYPES.flatMap((T) => T.variants.map((v) => ({ id: v.id, name: v.letter === 'A' ? T.name : T.name + ' ' + v.letter, slot: 'sight', zoom: T.zoom, mul: T.mul, good: T.good, cost: T.cost,
     type: T.id, letter: v.letter, housing: v.housing, shape: v.shape, reticle: v.reticle, file: v.file || '', was: v.was || '', unlock: T.unlock, look: v.look || null }))),
   // sights, magnifying
   { id: 'acog', name: '1.5x ACOG', slot: 'sight', zoom: 1.5, mul: { ads: 0.78, aim: 1.16, hip: 1.05 }, reticle: 'acog', shape: 'Segmented ring around a chevron, over a range ladder',
     good: '1.5x magnification: steadier at range', cost: 'Slower to bring up, a little worse from the hip',
     unlock: { credits: 2500, challenge: { kind: 'ads', n: 20, text: 'Get 20 aimed kills with this gun' }, placeholder: P } },
+  // item 8 (5 Dec 2026): the 2x and 2.5x Compact and the 4x Prism. Every number a PLACEHOLDER, set between the ACOG's and the 3x's
+  { id: 'compact2', name: '2x Compact', slot: 'sight', zoom: 2, mul: { ads: 0.72, aim: 1.22, hip: 1.08 }, reticle: 'compact', shape: 'Fine cross-hair, a lit dot in a thin lit circle',
+    good: '2x magnification: steadier at range', cost: 'Slower to bring up, a little worse from the hip',
+    unlock: { credits: 2800, challenge: { kind: 'ads', n: 25, text: 'Get 25 aimed kills with this gun' }, placeholder: P } },
+  { id: 'compact25', name: '2.5x Compact', slot: 'sight', zoom: 2.5, mul: { ads: 0.67, aim: 1.3, hip: 1.11 }, reticle: 'compactbdc', shape: 'Fine cross-hair, a lit dot in a thin lit circle, holdover bars below',
+    good: '2.5x magnification: precise aimed fire', cost: 'Slow to bring up, worse from the hip',
+    unlock: { credits: 3200, challenge: { kind: 'long', n: 8, m: 60, text: 'Get 8 kills from 60 m or more with this gun' }, placeholder: P } },
   { id: 'scope3', name: '3x Telescopic', slot: 'sight', zoom: 3, mul: { ads: 0.62, aim: 1.38, hip: 1.15, move: 0.98 }, reticle: 'scope', shape: 'Tactical cross-hair with a lit ring, arcs and centre dot',
     good: '3x magnification: the most precise aimed fire', cost: 'Slow to bring up, worse from the hip, a little heavier',
     unlock: { credits: 3500, challenge: { kind: 'long', n: 10, m: 80, text: 'Get 10 kills from 80 m or more with this gun' }, placeholder: P } },
+  { id: 'prism4', name: '4x Prism', slot: 'sight', zoom: 4, mul: { ads: 0.56, aim: 1.45, hip: 1.18, move: 0.98 }, reticle: 'prism', shape: 'Lit chevron over a fine cross-hair and a range ladder',
+    good: '4x magnification: the tightest aimed fire', cost: 'Slowest to bring up, worse from the hip, a little heavier',
+    unlock: { credits: 4500, challenge: { kind: 'long', n: 15, m: 120, text: 'Get 15 kills from 120 m or more with this gun' }, placeholder: P } },
   // (built into guns that are not made yet; they will use the telescopic reticle too)
   { id: 'scope4', name: '4x Marksman Scope', slot: 'sight', zoom: 4, mul: {}, reticle: 'scope', good: 'Built in', cost: '', unlock: null },
   { id: 'scope612', name: '6x / 12x Scope', slot: 'sight', zoom: 6, zoom2: 12, mul: {}, reticle: 'scope', good: 'Built in', cost: '', unlock: null },

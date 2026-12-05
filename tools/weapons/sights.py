@@ -1,4 +1,5 @@
-# Steel Tide: the sights rebuilt (Mega Build run 6) -> assets/weapons/att/<file id>.glb
+# Steel Tide: the sights rebuilt (Mega Build run 6; item 8 of 5 Dec 2026 rebuilt Red Dot A, Holographic A and Reflex A and added
+# the 2x / 2.5x Compact and the 4x Prism: see "item 8" below) -> assets/weapons/att/<file id>.glb
 #   blender -b --python tools/weapons/sights.py [-- scope3 ... --probe --preview <folder>]      (no ids: all of them)
 # scope3: a variable-power riflescope (the 3x Telescopic's model; any later magnified scope can use the same file): a long
 # one-inch tube, a large objective bell, two ring mounts with their bolts, an elevation turret on top and a windage turret
@@ -238,10 +239,6 @@ def raised(kind, k, lift):
              views=[('front', (0.06, 0.05, -0.2), (0, cy * 0.6, 0), 60), ('quarter', (0.13, 0.09, 0.14), (0, cy * 0.6, 0), 60)])
     return o
 
-def reflex_a():
-    """Reflex A: a low-profile open housing with a curved-top window, on a short rail clamp"""
-    o = raised('a', 1.35, 0.011); clamp(0.066, 0.034, (0.004,)); return o
-
 def reddot_b():
     """Red Dot B: a round window on a tall box mount: two battery doors in the mount's rear face, a knob on its right"""
     lift = 0.031; o = raised('b', 1.5, lift); clamp(0.064, 0.036, (-0.018, 0.018))
@@ -252,55 +249,9 @@ def reddot_b():
     add(cyl('mount_knob', 0.0052, 0.0167, 0.0215, (0.021, 0.004), 'x', 12, 'knurl', bevel=0.0006), small=True)
     return o
 
-def holo_a():
-    """Holo A: a boxy hooded housing, a rounded window 38 x 32 mm, four cross-head screws in the corners of the rear face
-    under it, a battery cap on the left, two buttons, two adjusters on the right, a two-bolt rail clamp."""
-    gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
-    arc = gk.arc; hw = 0.0235; cy = 0.058; ww = 0.038; wh = 0.032; wy0 = cy - wh / 2; wy1 = cy + wh / 2; top = wy1 + 0.0045; ro = 0.007
-    clamp(0.084, 0.036, (-0.024, 0.02))
-    h = side('housing', [(0.004, 0.0105), (0.004, top + 0.001), (0.039, top + 0.001), (0.046, wy0 + 0.004), (0.046, 0.0105)], hw * 2 + 0.004, mat='dotblk', bevel=0.0008)
-    outer = [(-hw, 0.01), (hw, 0.01)] + arc((hw - ro, top - ro), ro, 0, 90, 5) + arc((-hw + ro, top - ro), ro, 90, 180, 5)
-    cut(h, extrude('h_outer', outer, -0.06, 0.02, 'xy', mat='dotblk', bevel=0), 'INTERSECT')
-    win = gk.rrect(-ww / 2, wy0, ww / 2, wy1, 0.0045, 4)
-    cut(h, extrude('h_window', win, -0.06, 0.02, 'xy', mat='dotblk', bevel=0))
-    add(h)
-    # the electronics box behind, low and narrow: it must not stand in the aimed view
-    add(side('rear_box', [(-0.036, 0.0105), (-0.036, 0.0185), (-0.031, 0.0225), (0.005, 0.0225), (0.005, 0.0105)], 0.036, mat='dotblk', bevel=0.0018, seg=2))
-    # the four corner screws of the rear face, cross-headed
-    for sx in (-1, 1):
-        for y in (0.0265, 0.0375):
-            add(cyl('corner_screw', 0.0029, -0.0042, -0.0032, (sx * 0.0165, y), 'z', 10, 'steel', bevel=0.0003), small=True)
-            add(box('screw_cross_a', (0.0042, 0.0006, 0.0004), (sx * 0.0165, y, -0.0031), mat='rubber', bevel=0), small=True)
-            add(box('screw_cross_b', (0.0006, 0.0042, 0.0004), (sx * 0.0165, y, -0.0031), mat='rubber', bevel=0), small=True)
-    add(cyl('battery_cap', 0.0085, -hw - 0.0062, -hw + 0.0005, (0.031, -0.026), 'x', 16, 'knurl', bevel=0.0008), small=True)
-    add(box('battery_slot', (0.0006, 0.0014, 0.011), (-hw - 0.0062, 0.031, -0.026), mat='rubber', bevel=0), small=True)
-    for z in (0.012, 0.025): add(cyl('button', 0.0038, -0.0196, -0.0174, (0.0155, z), 'x', 10, 'rubber', bevel=0.0007), small=True)
-    for z in (-0.016, -0.032): add(cyl('adjuster', 0.0032, hw - 0.0003, hw + 0.0014, (0.03, z), 'x', 10, 'steel', bevel=0.0004), small=True)
-    add(box('hood_rib', (0.03, 0.0012, 0.026), (0, top + 0.0003, -0.022), mat='dotblk', bevel=0.0005), small=True)
-    ex = [gk.reticle((0, cy, -0.032), w=ww, h=wh), pane('glass', win, -0.035, (0.2, 0.3, 0.34), 0.15)]
-    views = [('front', (0.09, 0.08, -0.3), (0, 0.04, -0.01), 60), ('quarter', (0.19, 0.13, 0.22), (0, 0.04, -0.01), 60)]
-    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.115)}, extras=ex, size=0.3, at=(0, 0.04, -0.01), views=views)
-
 def tube(cy, prof, seg=32, mat='dotblk'):
     """a sight tube the eye looks through: a hollow turned ring (both caps off), prof going round its section"""
     add(lathe('tube', prof + [prof[0]], seg, (0, cy), 'z', mat, False, False, bevel=0.0006))
-
-def reddot_a():
-    """Red Dot A: a short round tube on a low mount, a battery box on its right side with a slotted cap, a cap on top"""
-    gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
-    cy = 0.038
-    clamp(0.058, 0.032, (-0.017, 0.017))
-    add(box('saddle', (0.022, 0.012, 0.042), (0, 0.0165, 0), mat='dotblk', bevel=0.002))
-    tube(cy, [(0.037, 0.015), (0.037, 0.0196), (0.03, 0.0196), (0.029, 0.0183), (-0.029, 0.0183), (-0.03, 0.0196), (-0.037, 0.0196), (-0.037, 0.015)])
-    add(box('battery_box', (0.0135, 0.025, 0.033), (0.0245, cy - 0.002, 0.002), mat='dotblk', bevel=0.0022, seg=2))
-    add(cyl('battery_cap', 0.0082, 0.031, 0.0346, (cy - 0.002, 0.002), 'x', 16, 'knurl', bevel=0.0007), small=True)
-    add(box('battery_slot', (0.0005, 0.0013, 0.0105), (0.0346, cy - 0.002, 0.002), mat='rubber', bevel=0), small=True)
-    for z in (-0.006, 0.01): add(box('button', (0.0085, 0.0012, 0.0062), (0.0245, cy + 0.0108, z), mat='rubber', bevel=0.0005), small=True)
-    add(gear('top_cap', 0.0072, 0.0005, 16, cy + 0.0175, cy + 0.0245, 'xz', (0, 0.0), 'knurl'))
-    add(cyl('side_cap', 0.0058, -0.0238, -0.0178, (cy, 0.0), 'x', 12, 'knurl', bevel=0.0006), small=True)
-    ex = [gk.reticle((0, cy, -0.026), r=0.0149), disc('glass', 0.015, (0, cy, -0.0305), (0.2, 0.3, 0.34), 0.16, 1, 28)]
-    views = [('front', (0.07, 0.06, -0.22), (0, 0.03, 0), 60), ('quarter', (0.15, 0.1, 0.16), (0, 0.03, 0), 60)]
-    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.14)}, extras=ex, size=0.22, at=(0, 0.03, 0), views=views)
 
 def reddot_c():
     """Red Dot C: a longer tube in two ring mounts, turrets on top and on the right, a big illumination dial low on the left"""
@@ -411,12 +362,188 @@ def acog():
     views = [('front', (0.07, 0.06, -0.24), (0, 0.03, 0), 60), ('quarter', (0.16, 0.1, 0.17), (0, 0.03, 0), 60)]
     return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.068)}, extras=ex, size=0.24, at=(0, 0.03, 0), views=views)
 
+
+# ------------------------------------------------------------------ item 8: the five clean optics (5 Dec 2026)
+# Red Dot, Holographic and Reflex (the A variant of each type: Red Dot A, Holographic A, Reflex A keep their ids, so saves
+# keep working), the 2x and 2.5x Compact and the 4x Prism. Our own designs, no names or logos. Each sits LOW on the rail:
+# the optical axis (ap_eye's height, the centre of the reticle plane) 36-40 mm over the rail's top, about where an M4's
+# iron sights look. A clear pane or lens, a thin TINTED EDGE round it (`glass_edge`: drawn by the game's sight glass,
+# its own colour and alpha the tint), the reticle plane just behind the glass (the eye sees the reticle only through it).
+def glass_ring(name, outer, inner, z, color, alpha):
+    """a flat ring of glass between two outlines of as many points (the tinted edge of a pane), facing the eye"""
+    bm = bmesh.new(); O = [bm.verts.new(kit.B((x, y, z))) for x, y in outer]; I = [bm.verts.new(kit.B((x, y, z))) for x, y in inner]; n = len(O)
+    for i in range(n): bm.faces.new((O[i], O[(i + 1) % n], I[(i + 1) % n], I[i]))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); ob = kit.link(bpy.data.objects.new(name, me))
+    for p in me.polygons:
+        if p.normal.y > 0: p.flip()
+    me.materials.append(kit.gltf_material(name, color=color, rough=0.04, metal=0.0, alpha=alpha)); return ob
+
+def circle(c, r, n=32): return [(c[0] + math.cos(2 * PI * i / n) * r, c[1] + math.sin(2 * PI * i / n) * r) for i in range(n)]
+EDGE = (0.09, 0.2, 0.26)     # the tint of a pane's edge: a cool blue-green, as coated glass looks seen through its edge
+def blk(): gk.surface('dotblk', (0.018, 0.019, 0.021), 0.52, 0.45, wearcol=(0.38, 0.39, 0.41), wear=0.32, grain=(1400, 0.08), scuff=0.3)
+
+def reddot_a():
+    """Red Dot: a small tube sight. A short tube 37 mm long, a little wider at the lens, a low saddle on a one-bolt clamp,
+    a capped elevation turret on top, the brightness dial on the right (the battery is under its cap), a windage cap on
+    the left. The bore narrows toward the eye, from 25 mm at the lens to 19.6 at the rear rim: seen from the eye the
+    inside wall lies edge-on, so the eye sees the lens through a thin rim, not down a tunnel."""
+    blk(); cy = 0.036
+    clamp(0.046, 0.03, (0.0,))
+    add(box('saddle', (0.017, cy - 0.0158 - 0.0105 + 0.002, 0.028), (0, 0.0105 + (cy - 0.0158 - 0.0105) / 2, 0.0), mat='dotblk', bevel=0.0015))
+    tube(cy, [(0.018, 0.0098), (0.018, 0.0133), (0.0152, 0.0142), (-0.011, 0.0152), (-0.0135, 0.0164), (-0.019, 0.0164), (-0.019, 0.0126)], 40)
+    add(cyl('elev_base', 0.0075, cy + 0.0148, cy + 0.0172, (0, 0.0), 'y', 18, 'dotblk', bevel=0.0004))
+    add(gear('elev_cap', 0.0068, 0.0004, 18, cy + 0.0172, cy + 0.0218, 'xz', (0, 0.0), 'knurl'))
+    add(cyl('dial_base', 0.0088, 0.0148, 0.0175, (cy, 0.0), 'x', 18, 'dotblk', bevel=0.0004))
+    add(gear('dial', 0.0092, 0.0006, 20, 0.0175, 0.0235, 'zy', (0.0, cy), 'knurl'))
+    add(cyl('dial_cap', 0.0072, 0.0235, 0.0242, (cy, 0.0), 'x', 18, 'dotblk', bevel=0.0003), small=True)
+    add(box('dial_slot', (0.0005, 0.0012, 0.009), (0.0243, cy, 0.0), mat='rubber', bevel=0), small=True)
+    add(cyl('wind_cap', 0.0062, -0.0205, -0.0148, (cy, 0.0), 'x', 16, 'knurl', bevel=0.0005), small=True)
+    M = Marks('dial_marks')
+    for i in range(9): M.quad(f_side((cy, 0.0), 0.0093, math.radians(-120 + i * 30), 0.0176), 0.0, -0.0002, 0.0014 if i % 2 == 0 else 0.0008, 0.0002)
+    M.done()
+    zg = -0.0165; rg = 0.0122
+    ex = [gk.reticle((0, cy, zg + 0.0025), r=rg - 0.0004), disc('glass', rg - 0.0016, (0, cy, zg), (0.2, 0.3, 0.34), 0.12, 1, 40),
+          glass_ring('glass_edge', circle((0, cy), rg, 40), circle((0, cy), rg - 0.0016, 40), zg, EDGE, 0.5)]
+    views = [('front', (0.07, 0.06, -0.22), (0, 0.028, 0), 60), ('quarter', (0.15, 0.1, 0.16), (0, 0.028, 0), 60), ('eye', (0.0, cy, 0.14), (0, cy, -0.05), 40)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.14)}, extras=ex, size=0.2, at=(0, 0.028, 0), views=views)
+
+def holo_a():
+    """Holographic: a rectangular window 33 x 27.5 mm (a fifth of the aimed view's height, gunfiles.node.mjs) under a hood that is thicker over the top, the body below it low
+    and narrow, the battery across the front, minus and plus buttons on the rear face, a two-bolt clamp."""
+    blk(); arc = gk.arc; hw = 0.02; cy = 0.04; ww = 0.033; wh = 0.0275; wy0 = cy - wh / 2; wy1 = cy + wh / 2; top = wy1 + 0.0042; ro = 0.0055
+    clamp(0.07, 0.034, (-0.02, 0.018))
+    # the hood: one piece round the window, raked back at the front, the window cut through it
+    h = side('hood', [(0.006, 0.0105), (0.006, top + 0.001), (0.034, top + 0.001), (0.044, wy0 + 0.002), (0.044, 0.0105)], hw * 2 + 0.004, mat='dotblk', bevel=0.0008)
+    outer = [(-hw, 0.0105), (hw, 0.0105)] + arc((hw - ro, top - ro), ro, 0, 90, 5) + arc((-hw + ro, top - ro), ro, 90, 180, 5)
+    cut(h, extrude('h_outer', outer, -0.06, 0.02, 'xy', mat='dotblk', bevel=0), 'INTERSECT')
+    win = gk.rrect(-ww / 2, wy0, ww / 2, wy1, 0.003, 4)
+    cut(h, extrude('h_window', win, -0.06, 0.02, 'xy', mat='dotblk', bevel=0))
+    add(h)
+    # the body behind, low: under the line from the eye to the window's lower edge
+    add(side('rear_box', [(-0.03, 0.0105), (-0.03, 0.0185), (-0.027, 0.0215), (0.0065, 0.0215), (0.0065, 0.0105)], 0.033, mat='dotblk', bevel=0.0016, seg=2))
+    for s in (-1, 1):       # minus and plus on the rear face, a paint-filled sign on each
+        add(box('button', (0.011, 0.0065, 0.0016), (s * 0.0085, 0.016, 0.0303), mat='rubber', bevel=0.0006), small=True)
+        add(box('sign_bar', (0.0048, 0.0009, 0.0004), (s * 0.0085, 0.016, 0.0313), mat='white', bevel=0), small=True)
+    add(box('sign_upright', (0.0009, 0.0048, 0.0004), (0.0085, 0.016, 0.0313), mat='white', bevel=0), small=True)
+    # the battery across the front, its knurled cap on the right
+    add(cyl('battery', 0.0064, -hw - 0.001, hw + 0.001, (0.0185, -0.05), 'x', 16, 'dotblk', bevel=0.0006))
+    add(gear('battery_cap', 0.0068, 0.0004, 16, hw + 0.001, hw + 0.0055, 'zy', (-0.05, 0.0185), 'knurl'), small=True)
+    add(box('battery_web', (hw * 2, 0.008, 0.008), (0, 0.0145, -0.046), mat='dotblk', bevel=0.001))
+    for z in (-0.016, -0.03): add(cyl('adjuster', 0.0026, hw + 0.0015, hw + 0.003, (cy - 0.006, z), 'x', 10, 'steel', bevel=0.0003), small=True)
+    add(cyl('adjuster_top', 0.0026, top, top + 0.0014, (0.0, -0.024), 'y', 10, 'steel', bevel=0.0003), small=True)
+    zg = -0.034; e = 0.0016
+    ex = [gk.reticle((0, cy, zg + 0.003), w=ww, h=wh), pane('glass', gk.rrect(-ww / 2 + e, wy0 + e, ww / 2 - e, wy1 - e, 0.0016, 4), zg, (0.2, 0.3, 0.34), 0.12),
+          glass_ring('glass_edge', win, gk.rrect(-ww / 2 + e, wy0 + e, ww / 2 - e, wy1 - e, 0.0016, 4), zg, EDGE, 0.5)]
+    views = [('front', (0.09, 0.08, -0.3), (0, 0.032, -0.01), 60), ('quarter', (0.19, 0.13, 0.22), (0, 0.032, -0.01), 60), ('eye', (0.0, cy, 0.13), (0, cy, -0.05), 40)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.125)}, extras=ex, size=0.28, at=(0, 0.032, -0.01), views=views)
+
+def reflex_a():
+    """Reflex: a small open sight. A low deck on a one-bolt clamp, a thin frame (2 mm walls) round a window with a curved
+    top, the emitter at the back of the deck, the brightness button on the left, an elevation screw in the frame's top."""
+    blk(); arc = gk.arc; ww = 0.026; wy0 = 0.0168; wy1 = 0.0378; cy = (wy0 + wy1) / 2; r = 0.0065; t = 0.0021; deck = 0.0152
+    clamp(0.054, 0.03, (0.004,))
+    add(side('deck', [(0.026, 0.0105), (0.026, deck - 0.0012), (0.023, deck), (-0.022, deck), (-0.025, deck - 0.002), (-0.025, 0.0105)], 0.028, mat='dotblk', bevel=0.0009, seg=2))
+    win = [(-ww / 2, wy0), (ww / 2, wy0)] + arc((ww / 2 - r, wy1 - r), r, 0, 90, 7) + arc((-ww / 2 + r, wy1 - r), r, 90, 180, 7)
+    ro = r + t; outer = [(-ww / 2 - t, deck - 0.001), (ww / 2 + t, deck - 0.001)] + arc((ww / 2 + t - ro, wy1 + t - ro), ro, 0, 90, 7) + arc((-ww / 2 - t + ro, wy1 + t - ro), ro, 90, 180, 7)
+    h = side('frame', [(0.012, deck - 0.001), (0.012, wy1 + t + 0.001), (0.0175, wy1 + t + 0.001), (0.0215, deck - 0.001)], ww + 2 * t + 0.002, mat='dotblk', bevel=0.0005)
+    cut(h, extrude('f_outer', outer, -0.03, 0.0, 'xy', mat='dotblk', bevel=0), 'INTERSECT')
+    cut(h, extrude('f_window', win, -0.03, 0.0, 'xy', mat='dotblk', bevel=0))
+    add(h)
+    add(box('emitter_block', (0.008, 0.0022, 0.0065), (0, deck + 0.0011, 0.014), mat='dotblk', bevel=0.0005), small=True)
+    add(box('emitter', (0.0036, 0.0012, 0.0007), (0, deck + 0.0011, 0.0106), mat='lens', bevel=0), small=True)
+    add(box('button', (0.0012, 0.0032, 0.0068), (-0.0146, 0.0128, 0.004), mat='rubber', bevel=0.0005), small=True)
+    add(cyl('battery_cap', 0.0058, deck - 0.0002, deck + 0.0005, (0, -0.004), 'y', 16, 'knurl', bevel=0.0003), small=True)
+    add(box('battery_slot', (0.0072, 0.0003, 0.0008), (0, deck + 0.0005, -0.004), mat='rubber', bevel=0), small=True)
+    add(cyl('adjust_top', 0.0022, wy1 + t - 0.0002, wy1 + t + 0.0004, (0, -0.0155), 'y', 10, 'steel', bevel=0.0002), small=True)
+    zg = -0.0148; e = 0.0014
+    inner = [(-ww / 2 + e, wy0 + e), (ww / 2 - e, wy0 + e)] + arc((ww / 2 - r, wy1 - r), r - e, 0, 90, 7) + arc((-ww / 2 + r, wy1 - r), r - e, 90, 180, 7)
+    ex = [gk.reticle((0, cy, zg + 0.0016), w=ww, h=wy1 - wy0), pane('glass', inner, zg, (0.2, 0.3, 0.34), 0.12), glass_ring('glass_edge', win, inner, zg, EDGE, 0.5)]
+    views = [('front', (0.06, 0.05, -0.2), (0, 0.022, 0), 60), ('quarter', (0.13, 0.09, 0.14), (0, 0.022, 0), 60), ('eye', (0.0, cy, 0.14), (0, cy, -0.05), 40)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, 0.14)}, extras=ex, size=0.18, at=(0, 0.022, 0), views=views)
+
+def mount_block(z0, z1, cy, R):
+    """a magnifier's integrated low mount: a block from the rail up under the body, a clamp bar on the left with two
+    knurled thumb nuts, the cross-bolts' ends on the right"""
+    L = z1 - z0; zc = (z0 + z1) / 2
+    add(box('mount', (0.03, 0.012, L), (0, 0.006, zc), mat='dotblk', bevel=0.0015))
+    add(box('mount_web', (0.018, cy - R - 0.011 + 0.002, L * 0.8), (0, 0.011 + (cy - R - 0.011) / 2, zc), mat='dotblk', bevel=0.0015))
+    add(box('clamp_bar', (0.005, 0.011, L * 0.85), (-0.0175, 0.0045, zc), mat='steel', bevel=0.001), small=True)
+    for z in (zc - L * 0.28, zc + L * 0.28):
+        add(gear('thumb_nut', 0.0058, 0.0005, 14, -0.027, -0.02, 'zy', (z, 0.005), 'knurl'), small=True)
+        add(cyl('bolt_end', 0.003, 0.015, 0.017, (0.005, z), 'x', 6, 'steel', bevel=0.0003), small=True)
+
+def magnifier_glass(cy, zr, rr, zf, rf):
+    """a magnifier's two lenses (the rear one just in front of the reticle plane, which masks), each with a tinted edge"""
+    e = 0.0018
+    return [gk.reticle((0, cy, zr), r=rr, mask=True), disc('glass_rear', rr - e, (0, cy, zr - 0.0005), (0.05, 0.035, 0.11), 0.45, 1, 36),
+            glass_ring('glass_rear_edge', circle((0, cy), rr, 36), circle((0, cy), rr - e, 36), zr - 0.0005, EDGE, 0.6),
+            disc('glass_front', rf - e, (0, cy, zf), (0.035, 0.07, 0.12), 0.5, -1, 36), glass_ring('glass_front_edge', circle((0, cy), rf, 36), circle((0, cy), rf - e, 36), zf, EDGE, 0.6)]
+
+def compact(power):
+    """2x / 2.5x Compact: a short scope on an integrated low mount. Rubber eyepiece ring, a 26 mm body with a flat-topped
+    turret saddle (capped elevation on top, windage on the right), a slightly flared objective with a short sunshade.
+    The 2.5x is 10 mm longer and its power is painted on the left of the saddle (a plain number, nothing else)."""
+    blk(); gk.surface('coat', (0.035, 0.012, 0.06), 0.05, 0.0, wearcol=(0.02, 0.06, 0.05), wear=0.0, wear_metal=0.0, grain=(300, 0.0), mottle=0.9, dust=0.0, scuff=0.0)
+    cy = 0.038; R = 0.013; k = 0.01 if power > 2 else 0.0
+    zb = 0.05; zf = -0.05 - k          # the rear (eye) end and the front end
+    mount_block(-0.026 - k / 2, 0.022, cy, R)
+    add(lathe('body', [(zb - 0.012, 0.0158), (zb - 0.016, 0.0152), (0.026, R + 0.0002), (-0.024 - k, R + 0.0002), (zf + 0.014, 0.0158), (zf + 0.001, 0.0163), (zf, 0.0158), (zf, 0.0143), (zf + 0.012, 0.0141)], 36, (0, cy), 'z', 'dotblk', cap0=False, bevel=0.0005))
+    add(lathe('eyepiece', [(zb - 0.0125, 0.0166), (zb, 0.0166), (zb, 0.0146), (zb - 0.0125, 0.0146), (zb - 0.0125, 0.0166)], 40, (0, cy), 'z', 'rubber', False, False, bevel=0.001))
+    add(cyl('lens_rear', 0.0145, zb - 0.0135, zb - 0.013, (0, cy), 'z', 28, 'coat', bevel=0))
+    add(cyl('lens_front', 0.0141, zf + 0.0112, zf + 0.0117, (0, cy), 'z', 28, 'coat', bevel=0))
+    zs = -0.002 - k / 2
+    add(box('saddle', (0.031, 0.029, 0.026), (0, cy, zs), mat='dotblk', bevel=0.0045, seg=2))
+    add(cyl('elev_base', 0.0078, cy + 0.0142, cy + 0.0162, (0, zs), 'y', 18, 'dotblk', bevel=0.0004))
+    add(gear('elev_cap', 0.0074, 0.0004, 18, cy + 0.0162, cy + 0.021, 'xz', (0, zs), 'knurl'))
+    add(cyl('wind_base', 0.0078, 0.0152, 0.0172, (cy, zs), 'x', 18, 'dotblk', bevel=0.0004))
+    add(gear('wind_cap', 0.0074, 0.0004, 18, 0.0172, 0.022, 'zy', (zs, cy), 'knurl'))
+    M = Marks('power_mark')
+    F = (V3(-0.0156, cy, zs), V3(-1, 0, 0), V3(0, 0, 1), V3(0, 1, 0))
+    if power > 2:
+        c, n, u, v = F; M.digit((c - u * 0.0036 - v * 0.0022, n, u, v), '2', 0.0044); M.quad((c - v * 0.0022, n, u, v), -0.0005, 0, 0.0005, 0.001); M.digit((c + u * 0.0036 - v * 0.0022, n, u, v), '5', 0.0044)
+    else:
+        c, n, u, v = F; M.digit((c - v * 0.0022, n, u, v), '2', 0.0044)
+    M.done()
+    zr = zb - 0.0128
+    ex = magnifier_glass(cy, zr, 0.0145, zf + 0.0109, 0.0141)
+    views = [('front', (0.09, 0.07, -0.3), (0, 0.03, 0), 60), ('quarter', (0.19, 0.12, 0.2), (0, 0.03, 0), 60), ('left', (-0.2, 0.1, 0.1), (0, 0.03, 0), 60)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.07)}, extras=ex, size=0.26, at=(0, 0.03, 0), views=views)
+
+def compact2(): return compact(2)
+def compact25(): return compact(2.5)
+
+def prism4():
+    """4x Prism: a compact prism scope. An eight-sided body (the prism housing), wider than it is round, stepping down to
+    a rubber-ringed eyepiece behind and out to a hooded objective in front, a flat top strip with the elevation cap, the
+    windage cap on the right, on an integrated low mount with two thumb nuts."""
+    blk(); gk.surface('coat', (0.035, 0.012, 0.06), 0.05, 0.0, wearcol=(0.02, 0.06, 0.05), wear=0.0, wear_metal=0.0, grain=(300, 0.0), mottle=0.9, dust=0.0, scuff=0.0)
+    cy = 0.04; zb = 0.052; zf = -0.072
+    mount_block(-0.034, 0.03, cy, 0.017)
+    add(lathe('prism_body', [(0.028, 0.0145), (0.024, 0.0188), (-0.026, 0.0188), (-0.032, 0.0168)], 8, (0, cy), 'z', 'dotblk', bevel=0.0012, sx=1.12, a0=PI / 8))
+    add(lathe('ocular', [(zb - 0.013, 0.0162), (zb - 0.016, 0.0158), (0.028, 0.0148), (0.022, 0.0146)], 32, (0, cy), 'z', 'dotblk', cap0=False, bevel=0.0005))
+    add(lathe('eyepiece', [(zb - 0.0125, 0.0172), (zb, 0.0172), (zb, 0.0152), (zb - 0.0125, 0.0152), (zb - 0.0125, 0.0172)], 40, (0, cy), 'z', 'rubber', False, False, bevel=0.001))
+    add(cyl('lens_rear', 0.0152, zb - 0.0135, zb - 0.013, (0, cy), 'z', 28, 'coat', bevel=0))
+    add(lathe('objective', [(-0.03, 0.0166), (-0.036, 0.0178), (zf + 0.004, 0.0182), (zf + 0.001, 0.0187), (zf, 0.0182), (zf, 0.0166), (zf + 0.014, 0.0164)], 32, (0, cy), 'z', 'dotblk', bevel=0.0005))
+    add(cyl('lens_front', 0.0164, zf + 0.0136, zf + 0.0141, (0, cy), 'z', 28, 'coat', bevel=0))
+    add(box('top_strip', (0.012, 0.004, 0.044), (0, cy + 0.0198, -0.002), mat='dotblk', bevel=0.0008))
+    add(cyl('elev_base', 0.0072, cy + 0.0218, cy + 0.0232, (0, -0.008), 'y', 18, 'dotblk', bevel=0.0004))
+    add(gear('elev_cap', 0.0068, 0.0004, 18, cy + 0.0232, cy + 0.0274, 'xz', (0, -0.008), 'knurl'))
+    add(cyl('wind_base', 0.0072, 0.0205, 0.022, (cy, -0.008), 'x', 18, 'dotblk', bevel=0.0004))
+    add(gear('wind_cap', 0.0068, 0.0004, 18, 0.022, 0.0262, 'zy', (-0.008, cy), 'knurl'))
+    for s in (-1, 1):
+        for z in (0.008, 0.0, -0.008): add(box('rib', (0.0012, 0.012, 0.0026), (s * 0.0212, cy - 0.002, 0.0145 + z), mat='dotblk', bevel=0.0004), small=True)
+    zr = zb - 0.0128
+    ex = magnifier_glass(cy, zr, 0.0152, zf + 0.0133, 0.0164)
+    views = [('front', (0.1, 0.08, -0.34), (0, 0.032, -0.01), 60), ('quarter', (0.21, 0.14, 0.22), (0, 0.032, -0.01), 60), ('left', (-0.22, 0.1, 0.1), (0, 0.032, -0.01), 60)]
+    return dict(tex=1024, nodes={'ap_eye': (0, cy, zr + 0.072)}, extras=ex, size=0.3, at=(0, 0.032, -0.01), views=views)
+
 def holo_b(): return holo_x('b')
 def holo_c(): return holo_x('c')
 def holo_d(): return holo_x('d')
 
 BUILD = dict(scope3=scope3, p_reflex_a=p_reflex_a, p_reflex_c=p_reflex_c, p_reddot_b=p_reddot_b, holo_a=holo_a, reflex_a=reflex_a, reddot_b=reddot_b, reddot_a=reddot_a, reddot_c=reddot_c,
-             holo_b=holo_b, holo_c=holo_c, holo_d=holo_d, reflex_b=reflex_b, reflex_c=reflex_c, acog=acog)
+             holo_b=holo_b, holo_c=holo_c, holo_d=holo_d, reflex_b=reflex_b, reflex_c=reflex_c, acog=acog,
+             compact2=compact2, compact25=compact25, prism4=prism4)
 if __name__ == '__main__':
     ids = [a for a in gk.ARGS if a in BUILD] or list(BUILD)
     for i in ids:
