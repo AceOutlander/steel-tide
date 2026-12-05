@@ -7,6 +7,8 @@ import { save } from '../core/save.js';
 import { NATIONS, WEAPONS, UNITS, MAP, otherNation } from '../core/config.js';
 import { V3, clamp, el, KTS } from '../core/util.js';
 import { audio } from '../audio/audio.js';
+import { islandMask } from '../world/islands.js';
+import { EDGE } from '../world/edge.js';
 import { econ, fmtCredits, PAY, CREDIT } from '../core/economy.js';
 import { ranks, progress, fmtXp, playerIdentity } from '../core/ranks.js';
 import { rankRewards } from '../core/cosmetics.js';
@@ -164,6 +166,8 @@ export const hud = {
     }
     // warnings
     const w = [];
+    // the edge of the combat area (js/world/edge.js): the countdown, then what it costs to stay out
+    const eg = world.edge; if (eg && eg.out && veh.alive) w.push([eg.left > 0 ? `LEAVING COMBAT AREA  ${Math.ceil(eg.left)}` : eg.kind === 'mines' ? 'MINEFIELD: TURN BACK' : eg.kind === 'storm' ? 'STORM DAMAGE: TURN BACK' : 'LOST IN THE FOG: TURN BACK', '']);
     if (veh.incoming > 0) w.push(['MISSILE', '']); else if (veh.lockedBy > world.t) w.push(['RADAR LOCK', 'amber']);
     if (this.torpNear) w.push([`TORPEDO  ${this.torpNear}`, '']);
     if (veh.invuln > world.t && veh.alive) w.push([`PROTECTED  ${Math.ceil(veh.invuln - world.t)} s`, 'amber']);
@@ -322,7 +326,10 @@ export const hud = {
     c.clearRect(0, 0, S, S); c.save(); c.beginPath(); c.arc(R, R, R - 2, 0, 7); c.clip();
     c.fillStyle = 'rgba(6,22,34,.85)'; c.fillRect(0, 0, S, S);
     const tx = (wx, wz) => { const dx = wx - u.pos.x, dz = wz - u.pos.z; return [R + (dx * cs - dz * sn) * k, R + (dx * sn + dz * cs) * k]; };
-    c.fillStyle = 'rgba(150,160,168,.28)'; for (const is of world.islands) { const [x, y] = tx(is.x, is.z); c.beginPath(); c.arc(x, y, is.r * k, 0, 7); c.fill(); }
+    // the islands' real outlines (js/world/islands.js islandMask), turned with the radar
+    c.save(); c.globalAlpha = 0.6; c.setTransform(cs * k, sn * k, -sn * k, cs * k, R + (-u.pos.x * cs + u.pos.z * sn) * k, R + (-u.pos.x * sn - u.pos.z * cs) * k);
+    for (const is of world.islands) { const m = is.hm; if (m && Math.hypot(is.x - u.pos.x, is.z - u.pos.z) < range * 1.5 + m.E * 1.5) c.drawImage(islandMask(is), m.x0, m.z0, 2 * m.E, 2 * m.E); }
+    c.restore();
     c.strokeStyle = 'rgba(140,190,220,.22)'; c.lineWidth = 1; for (const f of [0.33, 0.66, 1]) { c.beginPath(); c.arc(R, R, (R - 6) * f, 0, 7); c.stroke(); }
     c.beginPath(); c.moveTo(R, 6); c.lineTo(R, S - 6); c.moveTo(6, R); c.lineTo(S - 6, R); c.stroke();
     const mark = player.aimTarget || u.lockTarget;
@@ -364,7 +371,9 @@ export const hud = {
     c.fillStyle = '#0d2a3f'; c.fillRect(0, 0, S, S);
     c.strokeStyle = 'rgba(140,190,220,.12)'; for (let i = 0; i <= 10; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, S); c.moveTo(0, i * 64); c.lineTo(S, i * 64); c.stroke(); }
     const P = this.pal();
-    c.fillStyle = 'rgba(150,160,168,.32)'; for (const is of world.islands) { c.beginPath(); c.arc(tx(is.x), tx(is.z), is.r * k, 0, 7); c.fill(); }
+    for (const is of world.islands) { const m = is.hm; if (m) c.drawImage(islandMask(is), tx(m.x0), tx(m.z0), 2 * m.E * k, 2 * m.E * k); }
+    // the edge of the combat area (js/world/edge.js), dashed
+    { const b = (MAP.half - EDGE.round) * k, r = EDGE.round * k, o = S / 2; c.save(); c.setLineDash([6, 5]); c.strokeStyle = 'rgba(255,190,120,.55)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(o - b, o - b - r); c.lineTo(o + b, o - b - r); c.arc(o + b, o - b, r, -Math.PI / 2, 0); c.lineTo(o + b + r, o + b); c.arc(o + b, o + b, r, 0, Math.PI / 2); c.lineTo(o - b, o + b + r); c.arc(o - b, o + b, r, Math.PI / 2, Math.PI); c.lineTo(o - b - r, o - b); c.arc(o - b, o - b, r, Math.PI, Math.PI * 1.5); c.stroke(); c.restore(); }
     for (const e of world.units) { if (!e.alive || (e.nation !== u.nation && !e.seen) || (e.kind === 'soldier' && !e.isPlayer)) continue; this.blip(c, e, tx(e.pos.x), tx(e.pos.z), e === u ? 1.5 : 1.1, e === u ? '#fff' : e.nation === u.nation ? P.ally : P.foe, -this.heading(e)); }
     this.lostMarks(c, u, (l) => [tx(l.x), tx(l.z)], P);
     c.fillStyle = '#fff'; c.font = '11px sans-serif'; for (const n of ['aethia', 'extro']) { const cv = world.carriers[n]; if (cv && cv.alive && (n === u.nation || cv.seen)) c.fillText(cv.name, tx(cv.pos.x) + 10, tx(cv.pos.z) + 4); }

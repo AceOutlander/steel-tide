@@ -7,6 +7,7 @@ import { mulberry32, sstep, clamp, inZones } from '../core/util.js';
 import { NATIONS } from '../core/config.js';
 import { ISLES, generate, heightAt, buildMesh, groundMaterial, shoreTexture } from './islands.js';
 import { buildTrees, indexSolids, trees } from './trees.js';
+import { edge } from './edge.js';
 
 const _in = new THREE.Vector3();
 // The islands: where, how big (r: rough radius, m), how high the peak (h, m) and the seed their heightmap is made from
@@ -88,11 +89,12 @@ export const world = {
       const bb = new THREE.Box3().setFromObject(bunker); (this.nearIsland(p.x, p.z) || ISLANDS[0]).solids.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, y0: -50, y1: bb.max.y }); // from below the ground (it sits on a slope) to its roof
     }
     for (const is of ISLANDS) indexSolids(is);
+    edge.build(gfx.scene); this.edge = edge;
     gfx.scene.add(grp); this.group = grp;
     ocean.setIslands(ISLANDS, shoreTexture(ISLANDS, 6));
   },
-  // each frame: which trees are drawn in full, which as far shapes (js/world/trees.js)
-  drawIslands(cam) { trees.update(cam); },
+  // each frame: which trees are drawn in full, which as far shapes (js/world/trees.js), and the edge of the area (js/world/edge.js)
+  drawIslands(cam, dt = 0) { trees.update(cam); edge.draw(cam, dt, this.t); },
   // a new preset: the near level at its grid step, the far levels sooner or later (QUALITY lod)
   isleQuality(q) {
     for (const is of ISLANDS) {

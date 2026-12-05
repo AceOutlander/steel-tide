@@ -178,6 +178,8 @@ export const battle = {
     world.say(`${NATIONS[otherNation(winner)].adj} carrier lost. ${NATIONS[winner].name} holds the sea.`, won ? 'win' : 'bad');
   },
   update(dt) {
+    // the edge of the combat area: the player's countdown (js/world/edge.js)
+    if (world.edge) { const u = world.player; world.edge.update(dt, u && u.kind === 'soldier' && u.aboard ? u.aboard : u, world); }
     if (!this.active) { if (this.endT && world.t > this.endT) { this.endT = 0; this.onEnd && this.onEnd(world.over); } return; }
     for (let i = this.respawns.length - 1; i >= 0; i--) {
       const r = this.respawns[i]; if (world.t < r.t) continue; this.respawns.splice(i, 1);

@@ -201,3 +201,15 @@ export function shoreTexture(list, tiles) {
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.needsUpdate = true;
   return tex;
 }
+
+// the island's land as a small picture (for the map and the radar): land opaque, the shallows faint; drawn over the
+// heightmap's square (is.hm.x0 / z0, 2 E wide)
+export function islandMask(is, px = 160) {
+  if (is.mask) return is.mask;
+  const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'), img = x.createImageData(px, px), m = is.hm, size = 2 * m.E;
+  for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) {
+    const y = heightAt(is, m.x0 + ((i + 0.5) / px) * size, m.z0 + ((j + 0.5) / px) * size) ?? -90, k = (j * px + i) * 4;
+    const a = y > 0 ? 1 : y > -6 ? 0.25 : 0; img.data[k] = 150; img.data[k + 1] = 160; img.data[k + 2] = 168; img.data[k + 3] = Math.round(a * 255);
+  }
+  x.putImageData(img, 0, 0); is.mask = c; return c;
+}

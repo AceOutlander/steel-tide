@@ -6,6 +6,7 @@ import { MAT } from '../gfx/materials.js';
 import { waveHeight } from '../gfx/ocean.js';
 import { audio } from '../audio/audio.js';
 import { world } from '../world/world.js';
+import { EDGE } from '../world/edge.js';
 import { UNITS, WEAPONS, NATIONS, MAP, REARM } from '../core/config.js';
 import { save } from '../core/save.js';
 import { loadout } from '../core/loadout.js';
@@ -207,7 +208,7 @@ export class Ship extends Unit {
     // running aground
     const bow = d.length * 0.45 * Math.sign(this.speed || 1), gy = world.terrain(nx + fx_ * bow, nz + fz * bow);
     if (gy > -d.draft - this.depthNow()) { this.speed *= -0.25; nx = this.pos.x; nz = this.pos.z; if ((this.agT || 0) < world.t) { this.agT = world.t + 1.5; this.damage(this.maxHp * 0.01, null, null, null); if (this.isPlayer) world.say('Run aground!', 'bad'); } }
-    if (Math.abs(nx) > MAP.half) { nx = Math.sign(nx) * MAP.half; } if (Math.abs(nz) > MAP.half) { nz = Math.sign(nz) * MAP.half; }
+    const lim = MAP.half + EDGE.hard; if (Math.abs(nx) > lim) { nx = Math.sign(nx) * lim; } if (Math.abs(nz) > lim) { nz = Math.sign(nz) * lim; } // (the soft edge, its warning and countdown: js/world/edge.js)
     this.vel.set((nx - this.pos.x) / dt, 0, (nz - this.pos.z) / dt);
     this.pos.x = nx; this.pos.z = nz;
     this.float(dt, yawRate);

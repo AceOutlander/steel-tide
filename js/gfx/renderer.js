@@ -296,6 +296,7 @@ export const gfx = {
       // the layer is drawn under the sea (no depth): from above it, it would only show past the sea's far edge, so it fades out on the climb
       this.clouds.material.opacity = (this.cloudOp ?? 0.85) * (1 - Math.min(1, Math.max(0, (camera.position.y - 3000) / 1000))); }
     if (scene === this.scene) {
+      if (!this.underwater) this.scene.fog.density = BASE_FOG * this.q.fog * this.base.fogMul * (this.edgeFog || 1); // (thicker near the edge of the area: js/world/edge.js)
       const st = save.settings; if (this._lookKey !== (LOOK.time[st.timeOfDay] ? st.timeOfDay : 'day') + '|' + (st.weather === 'rain')) this.setLook(st.timeOfDay || 'day', st.weather === 'rain');
       if (this.rain.visible) { const u = this.rain.material.uniforms; u.camPos.value.copy(camera.position); u.time.value = (performance.now() - this.t0) / 1000; u.alpha.value = this.indoors ? 0 : 0.32; }
     }

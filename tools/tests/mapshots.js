@@ -16,10 +16,18 @@ export const VIEWS = {
   map: { p: [0, 7000, 7600], l: [0, 0, -600], fov: 70, t: 'from 7 km up: the whole map' },
   island: { p: [560, 620, 980], l: [0, 20, 40], fov: 60, t: 'the centre island from 600 m up' },
   shore: { p: [-120, 40, 720], l: [-40, 6, 380], fov: 65, t: 'the shore of the centre island, 40 m up' },
-  // (added after the before pictures: no before of these two)
+  // (added after the before pictures: no before of these)
   isles: { p: [1500, 650, -1100], l: [2900, 30, -2900], fov: 60, t: 'the north-east island from 650 m up' },
   ground: { p: [30, 12, 300], l: [-120, 14, 120], fov: 70, t: 'on the centre island, near the Aethian pad' },
+  edgeHigh: { p: [1500, 450, 6900], l: [2600, 60, 9700], fov: 65, t: 'the edge of the area from 450 m up' },
+  edgeNear: { p: [400, 14, 9050], l: [700, 10, 9600], fov: 65, t: 'from a deck just past the line' },
 };
+// the edge of the area in each of its kinds (js/world/edge.js): edgeShots('i10a-after')
+export async function edgeShots(prefix, p = null) {
+  const e = S().world.edge, keep = e.kind, out = [];
+  for (const k of ['fog', 'storm', 'mines']) { e.setKind(k); out.push(...await shots(`${prefix}-${k}`, p, ['edge', 'edgeHigh', 'edgeNear'])); }
+  e.setKind(keep); return out;
+}
 
 function look(v) {
   const s = S(), cam = s.gfx.camera, T = s.THREE;
