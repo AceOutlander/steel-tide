@@ -82,12 +82,15 @@ export function generate(is) {
       const rid = ridged(ux * 2.1, uz * 2.1, seed + 5, 4), rough = fbm(ux * 4.3, uz * 4.3, seed + 6, 3);
       const relief = hill * (0.55 + 0.75 * rid) + is.h * (0.32 * rid * rid + 0.1 * rough);
       y = C.beachTop * ss(0, bw + 0.0001, t) + relief * inland;
-      y += cliff * (C.cliff[0] + (C.cliff[1] - C.cliff[0]) * (0.5 + 0.5 * rough)) * ss(0, C.cliffRun, t);
+      if (cliff > 0.01) { // a ragged cliff: its edge in and out, its face bumped, so it is no smooth slab
+        const jag = fbm(ux * 9, uz * 9, seed + 7, 2), face = fbm(ux * 16, uz * 16, seed + 8, 2);
+        y += cliff * ((C.cliff[0] + (C.cliff[1] - C.cliff[0]) * (0.5 + 0.5 * rough)) * ss(0, C.cliffRun * (0.55 + 0.9 * (0.5 + 0.5 * jag)), t) + 3 * face * ss(0, 0.04, t));
+      }
       if (pad > 0) y += (9 + (y - 9) * 0.12 - y) * ss(0, 1, pad * 1.4);
     } else {
       const s = -t, shelf = (C.shelf[0] + (C.shelf[1] - C.shelf[0]) * (0.5 + 0.5 * sh)) * (1 - cliff);
       const beachD = 0.25 + C.shelfDepth * ss(0, shelf + 0.0001, s) + Math.max(0, s - shelf) * C.drop;
-      const cliffD = 3 + s * C.cliffDrop;
+      const cliffD = 0.6 + s * C.cliffDrop;
       y = -Math.min(-C.floor, beachD + (cliffD - beachD) * cliff);
     }
     h[j * n + i] = y;
@@ -129,7 +132,7 @@ function groundColour(x, y, z, ny, is, out) {
   // grass, lush to dry
   let r = 0.15 + 0.2 * dry + 0.03 * n2, g = 0.29 + 0.08 * dry + 0.04 * n2, b = 0.085 + 0.06 * dry;
   r += (0.33 - r) * dirt; g += (0.26 - g) * dirt; b += (0.17 - b) * dirt;
-  const band = 0.85 + 0.15 * Math.sin(y * 0.55 + n2 * 2), rk = (0.36 + 0.05 * n2) * band;
+  const n3 = fbm(x / 6, z / 6 + y / 4, 79, 2), band = 0.82 + 0.18 * Math.sin(y * 0.55 + n2 * 2), rk = (0.36 + 0.05 * n2) * band * (0.82 + 0.3 * n3) * (y < 2.5 ? 0.7 : 1);
   r += (rk - r) * rock; g += (rk * 0.96 - g) * rock; b += (rk * 0.9 - b) * rock;
   const sr = 0.78 + 0.05 * n2, sg = 0.69 + 0.05 * n2, sb = 0.49 + 0.03 * n2;
   r += (sr - r) * sand; g += (sg - g) * sand; b += (sb - b) * sand;

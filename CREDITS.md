@@ -63,3 +63,9 @@ The Heavy Ballistic Shield and the Tactical Shield in `assets/weapons/shield/` a
 `tools/weapons/shields.py` (Blender 5.1): shapes, materials and baked maps are all generated there. No outside model,
 texture, HDRI or font is used (the nation's name is built from the script's own stroke letters), so there is nothing to
 credit. They are our own designs: the only marks on them are the game's own nation emblems and names.
+
+## Sea, islands, trees and the area edge
+
+The far sea, horizon haze, island ground, trees, rocks, fog and storm curtains, mines and buoys (`js/gfx/ocean.js`,
+`js/world/islands.js`, `js/world/trees.js`, `js/world/edge.js`) are all built in code for this game from our own noise
+and shapes. No outside model, texture or heightmap is used, so there is nothing to credit.

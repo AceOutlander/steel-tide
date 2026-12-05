@@ -12,7 +12,7 @@ The home page entry lives in the site repo (`aceoutlander.github.io`, `index.htm
   (`js/audio/audio.js`). There are no model, texture or audio files. The only image is the share picture in `assets/`.
 - Module map: `js/core` (config, input, save, maths), `js/gfx` (renderer + quality presets, materials, ocean, effects, look: screen effects and rain),
   `js/units` (one model module per unit class + the shared builders), `js/sim` (ship/sub, jet, heli, soldier, weapons, rearming in `rearm.js`,
-  AI, crew, player controls and cameras), `js/world` (islands, detection, battle flow), `js/ui` (HUD, menus).
+  AI, crew, player controls and cameras), `js/world` (islands: heightmaps in `islands.js`, trees and rocks in `trees.js`, the area edge in `edge.js`; detection, battle flow), `js/ui` (HUD, menus).
 - The Super Destroyer (`js/units/v2/superdestroyer.js`) is the one unit with rooms inside: `js/units/v2/sdinterior.js`
   builds them and adds their floors and walls to the ship's `decks` and `blocks` lists (marked `in: 1`). It is also the
   one unit that has to be unlocked (`unlock` in `js/core/config.js`, owned as `unit.superdestroyer` in the save).
@@ -777,3 +777,30 @@ Every later phase must also work on a phone: check it at a phone size before pus
 - **Measuring.** `dev.bench(frames)` now includes Mobile. The test PC is not a phone: its numbers only compare presets.
   The Playwright Chromium in the Tin Hats tools folder can slow the CPU (`Emulation.setCPUThrottlingRate`, 4 to 6 for a
   mid-range phone) with the real graphics card; that measures the game's own work, not a phone's graphics chip.
+
+## Sea, islands and the edge of the area (item 10 run A, 5 Dec 2026)
+
+- **Sea to the horizon** (js/gfx/ocean.js, numbers in `SEA`, `placeholder`): past the 26 km wave grid a far "skirt" disc
+  runs to 400 km, curved down with the Earth (`earthR`), drawn first (renderOrder -3, depth pinned near the far plane, no
+  depth writes) so it never clips anything. Both the grid and the skirt fade into horizon haze sampled from the sky cube
+  (`gfx.skyCube`), so there is no straight cut or flat band. The cloud layer fades out above 3 to 4 km camera height.
+- **Islands** (js/world/islands.js, `ISLES` config): each island in `ISLANDS` (world.js) has a `seed`; `generate(is)`
+  builds its heightmap once at import from integer hash value noise (only + - * / sqrt floor, no sin/pow, so every
+  machine gets the same ground): warped outline with coves and headlands, hills, ridges, ragged cliffs on part of the
+  coast, beaches of varying width, reef shelves. Pads are flattened into the heightmap. `heightAt` is the one height
+  function: `world.terrain()`, walking, collision, grounding and the shore map all read it. Meshes are a dense even grid
+  (diagonal picked per cell) in a THREE.LOD per island: near step from `QUALITY.isle` (cells of 5 m times the step),
+  then `ISLES.lod` steps and distances. The ground material is a `MAT.island` clone with vertex colours (sand, wet sand,
+  grass, rock by height and slope) and an anti-tiling two-scale map.
+- **Shore map:** `shoreTexture` packs one 256 px height tile per island (-30 to 10 m) into an R8 texture;
+  `ocean.setIslands` hands it to the sea shader, which draws shallows, sand, reefs, surf bands and wash from the real
+  ground instead of circles.
+- **Trees and rocks** (js/world/trees.js, `TREES`): palms near the beach, pines and broadleaf in forests with clearings,
+  lone trees, boulders; placed by seed, instanced, near/far models swapped by camera distance (`QUALITY.treeNear`,
+  `treeFar`). Trunks and rocks are solids in a 16 m grid per island (`is.sgrid`), read by `blockedWorld`.
+- **Edge of the area** (js/world/edge.js, `EDGE`): the line is a rounded square (`outside(x, z)`, corner radius
+  `round`). Past it a fog bank (default), a storm wall, or an Extro minefield with buoys (`edge.setKind`; per map later).
+  The scene fog thickens near the line (`gfx.edgeFog`). Crossing it shows LEAVING COMBAT AREA and a `grace` countdown,
+  then damage (`burn`) only while the vehicle keeps heading out; mines explode on contact. Units are hard-stopped
+  `EDGE.hard` past the line (unit.js). The radar and big map draw the real island outlines (`islandMask`) and the line.
+- **Pictures and frame times:** tools/tests/mapshots.js (fixed cameras: `shots`, `edgeShots`, `pair`, `frameTimes`).

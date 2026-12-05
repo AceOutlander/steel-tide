@@ -252,8 +252,9 @@ models; Gold Trim paint turns everything under a turret node gold (js/gfx/paint.
 | Carrier tow tractors (2) | MAJOR | not started | carrier.js `make` (`tractor`) | | | | | | |
 | Carrier crash crane | MAJOR | not started | carrier.js `make` (at x 21, z -108) | | | | | | |
 | Carrier optical landing aid | MAJOR | not started | carrier.js `make` (at x -44.4, z 40) | | | | | lamp colours | |
-| Islands and coastline (5 islands) | MAJOR | not started | js/world/world.js `buildIslands` (one vertex-coloured mesh each from `terrain()`), `ISLANDS` | | | | | the shape comes from `islandH` / `world.terrain()`, which also drives walking, collision, ship grounding and `ocean.setIslands` | |
-| Island trees | MINOR | not started | world.js `buildIslands` (instanced 6-sided cones, `MAT.foliage`) | | | | | instanced, placed by seed 99 | |
+| Islands and coastline (5 islands) | MAJOR | rebuilt (item 10 run A) | js/world/islands.js `generate`, `buildMesh`, `groundMaterial` (seeded heightmap: coves, hills, ridges, cliffs, beaches, reef shelves; dense grid in a LOD); `ISLANDS` in world.js | | | | | the shape comes from `islandH` / `world.terrain()`, which also drives walking, collision, ship grounding and `ocean.setIslands` | |
+| Island trees and rocks | MINOR | rebuilt (item 10 run A) | js/world/trees.js (low-poly palm, pine, broadleaf with near and far models; boulders), `buildTrees`, `indexSolids` | | | | | instanced, placed by each island's seed; trunks and rocks are solids | |
+| Area edge: mines, buoys, fog and storm curtains | MINOR | new (item 10 run A) | js/world/edge.js (`build`: curtain and sea-fog shaders, instanced mines and lit buoys) | | | | | the line from `outside()`; kind per map via `setKind` | |
 | Island landing pads and bunkers (2 pads) | MAJOR | not started | world.js `buildIslands` (`PADS`: concrete disc, H marking, one box bunker each) | | | | | pad positions and height `y` 9 (marine fights) | |
 
 ## 8. Minor props and debris

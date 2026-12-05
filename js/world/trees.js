@@ -20,7 +20,7 @@ import { fbm, heightAt } from './islands.js';
 export const TREES = {
   placeholder: true,
   spacing: 11, forest: [0.0, 0.3], forestChance: 0.62, lone: 0.025, palmBand: [0.8, 5.5], palmChance: 0.34, maxSlope: 0.5,
-  rocks: 0.32, rockSize: [1.2, 5.5], rockFar: 3500, move: 25,
+  rocks: 0.45, rockSize: [1.2, 6], rockFar: 3500, move: 25,
 };
 
 const sq = (v) => v * v;

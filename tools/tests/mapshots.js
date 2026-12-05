@@ -19,6 +19,7 @@ export const VIEWS = {
   // (added after the before pictures: no before of these)
   isles: { p: [1500, 650, -1100], l: [2900, 30, -2900], fov: 60, t: 'the north-east island from 650 m up' },
   ground: { p: [30, 12, 300], l: [-120, 14, 120], fov: 70, t: 'on the centre island, near the Aethian pad' },
+  cliff: { p: [-380, 22, 960], l: [-520, 10, 600], fov: 65, t: 'cliffs on the south-west of the centre island' },
   edgeHigh: { p: [1500, 450, 6900], l: [2600, 60, 9700], fov: 65, t: 'the edge of the area from 450 m up' },
   edgeNear: { p: [400, 14, 9050], l: [700, 10, 9600], fov: 65, t: 'from a deck just past the line' },
 };
