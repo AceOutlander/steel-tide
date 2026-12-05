@@ -24,7 +24,7 @@ import { heightAt } from './islands.js';
 // how many (min, max). ruins: the fort's side (m). docks: pier length (m). factory: smokestack height (min, max m).
 // rig: deck height (m), the walkable deck's radius, how wide the captains steer round it (m). far: buildings drawn within
 // this of the camera (m past the island, x the preset's lod). smoke: puffs a stack, seconds a puff lives, rise (m/s),
-// size (m), wind (m/s x, z). beam: a lighthouse beam's length and radius (m) and how fast it turns (rad/s). blink: s.
+// size (m), wind (m/s x, z). beam: a lighthouse beam's length and radius (m), how fast it turns (rad/s), its brightness. blink: s.
 export const MARKS = {
   placeholder: true,
   village: { houses: [8, 15], spread: 78, gap: 12.5, sea: 130 },
@@ -36,7 +36,7 @@ export const MARKS = {
   rig: { deck: 24, block: 20, avoid: 46 },
   far: 9000,
   smoke: { puffs: 16, life: 16, rise: 5, size: 12, wind: [3, 1.5] },
-  beam: { len: 460, r: 24, turn: 0.55 },
+  beam: { len: 420, r: 15, turn: 0.55, k: 0.045 },
   blink: 1.4,
 };
 
@@ -320,7 +320,7 @@ void main(){
   #include <fog_fragment>
 }`;
 const beamVert = /* glsl */`varying float vT; void main(){ vT = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const beamFrag = /* glsl */`uniform float uK; varying float vT; void main(){ gl_FragColor = vec4(vec3(1.0, 0.92, 0.75) * uK * vT * vT * vT, 1.0); }`;
+const beamFrag = /* glsl */`uniform float uK; varying float vT; void main(){ gl_FragColor = vec4(vec3(1.0, 0.92, 0.75) * uK * vT * vT * vT * vT, 1.0); }`;
 
 const _o = new THREE.Object3D();
 export const landmarks = {
@@ -394,7 +394,7 @@ export const landmarks = {
     for (const s of this.islands) s.set.visible = Math.hypot(s.x - p.x, s.z - p.z) < s.r + far;
     const L = (gfx.rainOn ? (gfx.tod === 'night' ? LOOK.time.rainNight : LOOK.time.rain) : LOOK.time[gfx.tod]) || LOOK.time.day, k = L.lights ?? 0.1;
     if (k !== this.light) {
-      this.light = k; this.glowMat.color.setScalar(Math.max(0.06, k)); this.beamMat.uniforms.uK.value = Math.max(0, k - 0.25) * 0.22;
+      this.light = k; this.glowMat.color.setScalar(Math.max(0.06, k)); this.beamMat.uniforms.uK.value = Math.max(0, k - 0.25) * MARKS.beam.k;
       if (this.smokeMesh) { const u = this.smokeMesh.material.uniforms; u.uColor.value.setRGB(0.3, 0.29, 0.28).multiplyScalar(L.smokeLum ?? 1); }
     }
     for (const b of this.beams) { b.visible = k > 0.3; b.rotation.y = t * MARKS.beam.turn + b.userData.ph; }
