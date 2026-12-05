@@ -1,5 +1,14 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.17 (new islands, endless sea)
+
+- **Islands rebuilt:** real hills, ridges, valleys and cliffs; beaches that widen in coves and vanish at cliffs; palms,
+  pines and broadleaf trees in forests with clearings; boulders, turquoise shallows, reefs and surf that follow the
+  shore. Every island is different, and the same for every player.
+- **The sea runs to the horizon:** no more edge or corner; haze blends sea into sky.
+- **Soft edge of the combat area:** a fog bank, storm wall or minefield, with a LEAVING COMBAT AREA warning and a
+  10 s countdown. The radar and the map show the line and the real island shapes.
+
 ## Beta 0.19.16 (the Armory studio)
 
 - **A new display studio behind the Loadout, Gunsmith and Outfits:** a dark backdrop fading to black, a round
