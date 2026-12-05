@@ -1,5 +1,15 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.18 (three maps, landmarks, night)
+
+- **Three maps, chosen on the Choose your nation screen:** Aethian Outer Isles (green islands with villages, docks,
+  lighthouses and ruined forts), Ironport Strait (a narrow channel past Extro factory islands with smokestacks,
+  cranes, a concrete quay and oil platforms; dusk and smoky air; a minefield edge) and Open Sea Storm (few islands,
+  big swell, rain, lightning and thunder; a storm-wall edge).
+- **Night:** moonlight, stars, lit windows, turning lighthouse beams and blinking red lamps. Time of day (Map's /
+  Midday / Dusk / Night) and Weather (Map's / Clear / Rain) on the nation screen and in Settings.
+- Marines walk on quays and platform decks; buildings block them; AI captains steer round the platforms.
+
 ## Beta 0.19.17 (new islands, endless sea)
 
 - **Islands rebuilt:** real hills, ridges, valleys and cliffs; beaches that widen in coves and vanish at cliffs; palms,
