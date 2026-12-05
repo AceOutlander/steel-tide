@@ -12,7 +12,7 @@ The home page entry lives in the site repo (`aceoutlander.github.io`, `index.htm
   (`js/audio/audio.js`). There are no model, texture or audio files. The only image is the share picture in `assets/`.
 - Module map: `js/core` (config, input, save, maths), `js/gfx` (renderer + quality presets, materials, ocean, effects, look: screen effects and rain),
   `js/units` (one model module per unit class + the shared builders), `js/sim` (ship/sub, jet, heli, soldier, weapons, rearming in `rearm.js`,
-  AI, crew, player controls and cameras), `js/world` (islands: heightmaps in `islands.js`, trees and rocks in `trees.js`, the area edge in `edge.js`; detection, battle flow), `js/ui` (HUD, menus).
+  AI, crew, player controls and cameras), `js/world` (the maps in `maps.js`; islands: heightmaps in `islands.js`, trees and rocks in `trees.js`, buildings and oil platforms in `landmarks.js`, the area edge in `edge.js`, stars, moon and lightning in `weather.js`; detection, battle flow), `js/ui` (HUD, menus).
 - The Super Destroyer (`js/units/v2/superdestroyer.js`) is the one unit with rooms inside: `js/units/v2/sdinterior.js`
   builds them and adds their floors and walls to the ship's `decks` and `blocks` lists (marked `in: 1`). It is also the
   one unit that has to be unlocked (`unlock` in `js/core/config.js`, owned as `unit.superdestroyer` in the save).
@@ -715,8 +715,12 @@ Every later phase must also work on a phone: check it at a phone size before pus
   sight's travel; focus = what is at the screen's middle). Chain: RenderPass, AtmosPass, bloom, motion blur, OutputPass.
 - **Grain and vignette** (`gfx.finish()`, Medium and up, not under water): one blended triangle over the finished frame,
   drawn by main.js after the first-person gun, so the gun gets them too.
-- **Time of day and weather** are settings (`timeOfDay`: day | sunset, `weather`: clear | rain; Settings > Graphics).
-  `gfx.setLook(tod, rain)` moves the sun, sets the three skies, lights, air colour, exposure, the water's glint
+- **Time of day and weather** are settings (`timeOfDay`: map | day | sunset | night, `weather`: map | clear | rain; at the
+  battle set-up under Choose your nation, and Settings > Graphics). 'map' takes the map's own (`MAPS[id].look`, handed
+  over by `gfx.setMapLook`); `gfx.wantLook()` resolves them. Night: the moon is the light, the sky shader's sun below the
+  horizon (`skyElev`), stars and the moon's disc (weather.js), lit windows and lighthouse beams (`lights`), the sea's own
+  colour dimmed (`water`, ocean uLum), the edge curtain too. Rain at night is `LOOK.time.rainNight`. Saves from before the
+  maps had Midday / Clear and are moved to 'map' once (`lookV`). `gfx.setLook(tod, rain)` moves the sun, sets the three skies, lights, air colour, exposure, the water's glint
   (`gfx.sunGlint`) and redraws the reflections; `gfx.render` calls it when a setting changes. Under water and back keeps the
   look's own sun, sky light and fog (`gfx.base`). Rain on every preset: streaks drawn around the camera (`makeRain`, none
   while indoors: `gfx.indoors`), grey sky, denser fog; the overcast sky, wet deck and ripples need High or Ultra.
@@ -784,10 +788,25 @@ Every later phase must also work on a phone: check it at a phone size before pus
   runs to 400 km, curved down with the Earth (`earthR`), drawn first (renderOrder -3, depth pinned near the far plane, no
   depth writes) so it never clips anything. Both the grid and the skirt fade into horizon haze sampled from the sky cube
   (`gfx.skyCube`), so there is no straight cut or flat band. The cloud layer fades out above 3 to 4 km camera height.
-- **Islands** (js/world/islands.js, `ISLES` config): each island in `ISLANDS` (world.js) has a `seed`; `generate(is)`
-  builds its heightmap once at import from integer hash value noise (only + - * / sqrt floor, no sin/pow, so every
+- **Maps** (js/world/maps.js, `MAPS`): Aethian Outer Isles (`isles`), Ironport Strait (`strait`), Open Sea Storm (`storm`).
+  Each: its islands (the first is the centre island with the marine pads), what is built on them (`marks`), levelled
+  ground for factories (`flats`), oil platforms (`rigs`), `edge` kind, `sea` (swell height x, `ocean.setSea`), `fleetX`
+  (the fleets' start squeezed toward the centre line), `look`, `air` (fog x and tint), `lightning`. Chosen at the battle
+  set-up (`save.settings.map`; `?map=<id>` on a test page overrides it); `battle.start` calls `world.setMap(wantedMap())`,
+  which rebuilds only on a change (about 0.1-0.5 s) and frees the old meshes; `app.play` starts a new battle when the map
+  differs. Picking a map on the title screen moves the battle behind the menu at once.
+- **Landmarks** (js/world/landmarks.js, `MARKS`): Aethia's villages (a chapel with a bell tower each), lighthouses with a
+  keeper's house, docks, ruined forts; Extro's bunkers, factories (halls, smokestacks, tanks, a concrete quay with gantry
+  cranes and container stacks) and oil platforms. Sites come from the island's heightmap and seed (+ - * / sqrt only);
+  houses, walls, tanks, containers are solids (axis-aligned boxes or circles) in `is.solids`; trees and rocks stay out of
+  `is.keep`. A quay and a platform deck are `world.blocks`: `world.terrain` returns their height, so marines walk on them,
+  shells burst and ships stop; platforms are in `world.avoid` for the captains (ai.js). One merged mesh a island plus one
+  unlit mesh for windows and lamps (`LOOK.time.lights`), hidden past `MARKS.far`; beams turn at night; flares flicker;
+  smoke is camera-facing puffs moved on the graphics card. `is.sites` lists what was built (pictures: `siteShots`).
+- **Islands** (js/world/islands.js, `ISLES` config): each island of the map has a `seed`; `generate(is)`
+  builds its heightmap (in `world.setMap`) from integer hash value noise (only + - * / sqrt floor, no sin/pow, so every
   machine gets the same ground): warped outline with coves and headlands, hills, ridges, ragged cliffs on part of the
-  coast, beaches of varying width, reef shelves. Pads are flattened into the heightmap. `heightAt` is the one height
+  coast, beaches of varying width, reef shelves. Pads and flats are flattened into the heightmap (each at its own `y`; flats keep land out to `land`). `heightAt` is the one height
   function: `world.terrain()`, walking, collision, grounding and the shore map all read it. Meshes are a dense even grid
   (diagonal picked per cell) in a THREE.LOD per island: near step from `QUALITY.isle` (cells of 5 m times the step),
   then `ISLES.lod` steps and distances. The ground material is a `MAT.island` clone with vertex colours (sand, wet sand,
@@ -799,8 +818,9 @@ Every later phase must also work on a phone: check it at a phone size before pus
   lone trees, boulders; placed by seed, instanced, near/far models swapped by camera distance (`QUALITY.treeNear`,
   `treeFar`). Trunks and rocks are solids in a 16 m grid per island (`is.sgrid`), read by `blockedWorld`.
 - **Edge of the area** (js/world/edge.js, `EDGE`): the line is a rounded square (`outside(x, z)`, corner radius
-  `round`). Past it a fog bank (default), a storm wall, or an Extro minefield with buoys (`edge.setKind`; per map later).
+  `round`). Past it a fog bank (default), a storm wall, or an Extro minefield with buoys (`edge.setKind`, set by the map).
   The scene fog thickens near the line (`gfx.edgeFog`). Crossing it shows LEAVING COMBAT AREA and a `grace` countdown,
   then damage (`burn`) only while the vehicle keeps heading out; mines explode on contact. Units are hard-stopped
   `EDGE.hard` past the line (unit.js). The radar and big map draw the real island outlines (`islandMask`) and the line.
-- **Pictures and frame times:** tools/tests/mapshots.js (fixed cameras: `shots`, `edgeShots`, `pair`, `frameTimes`).
+- **Pictures and frame times:** tools/tests/mapshots.js (fixed cameras: `shots`, `edgeShots`, `pair`, `frameTimes`;
+  `useMap(id, tod, weather)`, `siteShots`, `view`).

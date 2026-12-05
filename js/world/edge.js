@@ -51,7 +51,7 @@ const curtainVert = /* glsl */`
 varying vec2 vUv; varying vec3 vWorld;
 void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const curtainFrag = /* glsl */`
-uniform float uTime; uniform vec3 uColor; uniform vec3 uFog; uniform float uH; uniform float uStorm; uniform float uFlash; uniform vec3 uSunDir;
+uniform float uTime; uniform vec3 uColor; uniform vec3 uFog; uniform float uH; uniform float uStorm; uniform float uFlash; uniform vec3 uSunDir; uniform float uLum;
 varying vec2 vUv; varying vec3 vWorld;
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
@@ -67,7 +67,7 @@ void main(){
   a *= 1.0 - flo * flo * (3.0 - 2.0 * flo);
   float d = distance(cameraPosition, vWorld); a *= smoothstep(40.0, 700.0, d);
   float lit = 0.75 + 0.35 * n + 0.25 * max(dot(normalize(vec3(0.0, 1.0, 0.0) + uSunDir), vec3(0.0, 1.0, 0.0)), 0.0) * (1.0 - uStorm);
-  vec3 col = mix(uFog, uColor, 0.5 + 0.5 * y) * lit + vec3(0.8, 0.85, 1.0) * uFlash * (0.4 + 0.6 * n);
+  vec3 col = mix(uFog, uColor * uLum, 0.5 + 0.5 * y) * lit + vec3(0.8, 0.85, 1.0) * uFlash * (0.4 + 0.6 * n); // (uLum: dark at night)
   gl_FragColor = vec4(col, a * 0.92);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -98,7 +98,7 @@ export const edge = {
   build(scene) {
     this.group = new THREE.Group(); scene.add(this.group);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color() }, uFog: { value: gfx.scene.fog.color }, uH: { value: 500 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uSunDir: { value: gfx.sunDir } },
+      uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color() }, uFog: { value: gfx.scene.fog.color }, uH: { value: 500 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uSunDir: { value: gfx.sunDir }, uLum: { value: 1 } },
       vertexShader: curtainVert, fragmentShader: curtainFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
     });
     this.curtain = new THREE.Group(); this.curtain.position.y = -3; this.group.add(this.curtain);
@@ -129,7 +129,7 @@ export const edge = {
     if (!this.group) return;
     const p = cam.position, d = outside(p.x, p.z);
     gfx.edgeFog = 1 + ((EDGE.fogMax[this.kind] || 1) - 1) * ss(EDGE.fogFrom, EDGE.fogTo, d);
-    const u = this.mat.uniforms; u.uTime.value = t;
+    const u = this.mat.uniforms; u.uTime.value = t; u.uLum.value = Math.min(1, (gfx.waterLum ?? 1) * 1.6);
     if (this.kind === 'storm') { this.nextFlash -= dt; if (this.nextFlash <= 0) { this.flashK = 1; this.nextFlash = EDGE.flash[0] + Math.random() * (EDGE.flash[1] - EDGE.flash[0]); } this.flashK = Math.max(0, this.flashK - dt * 3.5); u.uFlash.value = this.flashK * (this.flashK > 0.5 || this.flashK < 0.3 ? 1 : 0.2); }
     else u.uFlash.value = 0;
     if (this.kind !== 'mines') return;

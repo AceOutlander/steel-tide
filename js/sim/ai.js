@@ -67,7 +67,7 @@ class ShipAI {
   // steer around islands, other ships and the map edge
   avoid(h) {
     const u = this.u, L = u.dims.length, look = L * 4 + 250;
-    for (const is of world.islands) {
+    for (const is of world.avoid.length ? world.avoid : world.islands) { // (the islands and the oil platforms: world.setMap)
       const dx = is.x - u.pos.x, dz = is.z - u.pos.z, d = Math.hypot(dx, dz), R = is.r * 1.3 + L * 0.8;
       if (d > R + look) continue;
       const brg = Math.atan2(-dx, -dz), off = angDiff(h, brg), half = Math.asin(clamp(R / Math.max(d, R + 1), 0, 1));

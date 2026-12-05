@@ -52,7 +52,9 @@ const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- one island's heightmap ----------------------------------------------------------------------------------------------
-// is: { x, z, r, h, seed, pads? } (pads: flat landing zones kept as land, near their height). Fills is.hm.
+// is: { x, z, r, h, seed, pads?, flats? } (pads: flat landing zones kept as land, near their height y; flats: the same
+// for buildings (js/world/maps.js), with land: [inner, outer] m, how far round them the ground is kept above the sea).
+// Fills is.hm.
 export function generate(is) {
   const C = ISLES, r = is.r, E = r * C.extent, cell = C.cell, n = Math.ceil((2 * E) / cell) + 1, seed = is.seed | 0;
   const h = new Float32Array(n * n), x0 = is.x - E, z0 = is.z - E, rnd = mulberry32(seed);
@@ -63,14 +65,14 @@ export function generate(is) {
     const rad = r * (0.2 + 0.22 * rnd());
     hills.push({ x: px * r * 0.55, z: pz * r * 0.55, rr: rad * rad, h: is.h * (k === 0 ? 1 : 0.35 + 0.5 * rnd()) });
   }
-  const pads = is.pads || [];
+  const pads = (is.pads || []).concat(is.flats || []);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const dx = x0 + i * cell - is.x, dz = z0 + j * cell - is.z, ux = dx / r, uz = dz / r;
     // the outline: a warped distance, pushed out and in by slow noise (headlands and coves)
     const wx = ux + 0.36 * fbm(ux * 1.3, uz * 1.3, seed + 1, 3), wz = uz + 0.36 * fbm(ux * 1.3 + 5.2, uz * 1.3 + 1.3, seed + 2, 3);
     const sh = fbm(ux * 1.15, uz * 1.15, seed + 3, 3);
     let t = 1 - Math.sqrt(wx * wx + wz * wz) / (1 + 0.34 * sh);
-    let pad = 0; for (const p of pads) { const qx = dx + is.x - p.x, qz = dz + is.z - p.z, q = Math.sqrt(qx * qx + qz * qz); pad = Math.max(pad, 1 - ss(60, 230, q)); }
+    let pad = 0, py = 9; for (const p of pads) { const qx = dx + is.x - p.x, qz = dz + is.z - p.z, q = Math.sqrt(qx * qx + qz * qz), L = p.land || [60, 230], v = 1 - ss(L[0], L[1], q); if (v > pad) { pad = v; py = p.y; } }
     if (pad > 0) t = Math.max(t, 0.42 * pad);
     const cliff = ss(0.02, 0.22, fbm(ux * 1.1 + 7.1, uz * 1.1 - 3.3, seed + 4, 2)) * (1 - pad);
     let y;
@@ -86,7 +88,7 @@ export function generate(is) {
         const jag = fbm(ux * 9, uz * 9, seed + 7, 2), face = fbm(ux * 16, uz * 16, seed + 8, 2);
         y += cliff * ((C.cliff[0] + (C.cliff[1] - C.cliff[0]) * (0.5 + 0.5 * rough)) * ss(0, C.cliffRun * (0.55 + 0.9 * (0.5 + 0.5 * jag)), t) + 3 * face * ss(0, 0.04, t));
       }
-      if (pad > 0) y += (9 + (y - 9) * 0.12 - y) * ss(0, 1, pad * 1.4);
+      if (pad > 0) y += (py + (y - py) * 0.12 - y) * ss(0, 1, pad * 1.4);
     } else {
       const s = -t, shelf = (C.shelf[0] + (C.shelf[1] - C.shelf[0]) * (0.5 + 0.5 * sh)) * (1 - cliff);
       const beachD = 0.25 + C.shelfDepth * ss(0, shelf + 0.0001, s) + Math.max(0, s - shelf) * C.drop;

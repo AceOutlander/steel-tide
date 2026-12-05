@@ -72,15 +72,18 @@ function boulder() {
 // solids: the part people cannot walk through, x the tree's scale (r: radius, h: height)
 const KINDS = { palm: { build: palm, r: 0.45, h: 9.5 }, pine: { build: pine, r: 1.1, h: 10 }, broad: { build: broadleaf, r: 0.55, h: 8 } };
 
+// inside what the landmarks keep clear (is.keep: circles), with room r
+const kept = (is, x, z, r) => (is.keep || []).some((k) => (x - k.x) * (x - k.x) + (z - k.z) * (z - k.z) < (k.r + r) * (k.r + r));
 // ---- placement (deterministic: integer hash noise, mulberry32, + - * / sqrt only) ------------------------------------------
 function place(is, all) {
-  const T = TREES, rnd = mulberry32((is.seed | 0) * 7 + 77), m = is.hm, sp = T.spacing, R = is.r * 1.3, seed = is.seed | 0, pads = is.pads || [];
+  const T = TREES, rnd = mulberry32((is.seed | 0) * 7 + 77), m = is.hm, sp = T.spacing, R = is.r * 1.3, seed = is.seed | 0, pads = (is.pads || []).concat(is.flats || []);
   const H = (x, z) => heightAt(is, x, z) ?? -90;
   for (let gz = -R; gz <= R; gz += sp) for (let gx = -R; gx <= R; gx += sp) {
     const x = is.x + gx + (rnd() - 0.5) * sp * 0.9, z = is.z + gz + (rnd() - 0.5) * sp * 0.9, pick = rnd(), sc = 0.75 + rnd() * 0.55, turn = rnd(), tint = rnd();
     const y = H(x, z); if (y < T.palmBand[0] || y > is.h * 0.9) continue;
     const slope = Math.sqrt(sq(H(x + 3, z) - H(x - 3, z)) + sq(H(x, z + 3) - H(x, z - 3))) / 6; if (slope > T.maxSlope) continue;
     if (pads.some((p) => (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z) < p.r * p.r * 4.4)) continue;
+    if (kept(is, x, z, 3)) continue; // a building, a pier, a fort (js/world/landmarks.js)
     let kind = null;
     if (y < T.palmBand[1]) { const clump = fbm(x / 40, z / 40, seed + 21, 2); if (pick < T.palmChance * ss(-0.15, 0.3, clump)) kind = 'palm'; }
     else {
@@ -103,7 +106,7 @@ function placeRocks(is, out) {
     // along cliffs and steep shores (into the water), on steep ground, and a few loose on the beaches
     const want = y > -4 && y < 12 ? (slope > 0.45 ? 0.9 : y < 3 ? 0.06 : 0.02) : y >= 12 && slope > 0.55 ? 0.5 : 0;
     if (keep > want) continue;
-    if ((is.pads || []).some((p) => (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z) < p.r * p.r * 5)) continue;
+    if ((is.pads || []).concat(is.flats || []).some((p) => (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z) < p.r * p.r * 5) || kept(is, x, z, s)) continue;
     out.push({ x, y: y - s * 0.25, z, s, rot: r3 * 6.2832 });
     if (y > -1) is.solids.push({ x, z, r: s * 0.9, y0: y - 2, y1: y + s * 0.5 });
   }
@@ -113,8 +116,15 @@ function placeRocks(is, out) {
 const _o = new THREE.Object3D(), _col = new THREE.Color();
 export const trees = {
   list: [], meshes: null, last: new THREE.Vector3(1e9, 0, 0), q: null, rocks: [],
+  // a new map: the old trees and rocks go (their geometry and buffers freed)
+  clear() {
+    if (this.meshes) for (const k in this.meshes) for (const w of ['near', 'far']) { const im = this.meshes[k][w]; im.parent && im.parent.remove(im); im.geometry.dispose(); im.dispose(); }
+    for (const im of this.rocks) { im.parent && im.parent.remove(im); im.dispose(); }
+    if (this.rockGeo) this.rockGeo.dispose(); if (this.mat) this.mat.dispose();
+    this.list = []; this.rocks = []; this.meshes = null; this.q = null; this.last.set(1e9, 0, 0);
+  },
   build(islands, grp) {
-    this.list = [];
+    this.clear();
     for (const is of islands) place(is, this.list);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
     this.mat = mat; this.meshes = {};
@@ -131,7 +141,7 @@ export const trees = {
       _col.setRGB(0.72 + 0.34 * t.tint, 0.74 + 0.22 * (1 - t.tint), 0.68 + 0.2 * t.tint); t.c = [_col.r, _col.g, _col.b];
     }
     // boulders: one instanced mesh a island (so each is culled with its island)
-    const bg = boulder();
+    const bg = this.rockGeo = boulder();
     for (const is of islands) {
       const L = []; placeRocks(is, L); if (!L.length) continue;
       const im = new THREE.InstancedMesh(bg, MAT.rock, L.length); im.castShadow = true; im.receiveShadow = true;

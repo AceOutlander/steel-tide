@@ -20,6 +20,7 @@ import { RANKS, FAST_TRACK, XP, ranks, progress, rankInfo, fmtXp, fmtCad, xpBonu
 import { rankBadgeUrl, nameTag } from './insignia.js';
 import { applyEmblem } from '../gfx/emblem.js';
 import { battle } from '../world/battle.js';
+import { MAPS, wantedMap } from '../world/maps.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
 import { touch } from './touch.js';
 import { gunsmith, gs } from './gunsmith.js';
@@ -64,6 +65,18 @@ const rankUpArea = () => {
     ${p.rank.n < FAST_TRACK.rank ? `<div class="stat"><span>${FAST_TRACK.name} (rank ${FAST_TRACK.rank})</span><span>${fmtCad(FAST_TRACK.cad)}</span></div>` : ''}
     <p style="color:var(--dim);font-size:.85em;line-height:1.5">Prices are in Canadian dollars (CAD). Purchases may need a parent's or guardian's permission.</p>`;
 };
+
+// the battle set-up under Choose your nation (item 10 run B): the map, the time of day and the weather. 'map' = the map's
+// own (js/world/maps.js look). The same Time of day and Weather are in Settings.
+const LOOK_OPTS = { timeOfDay: [['map', "Map's"], ['day', 'Midday'], ['sunset', 'Dusk'], ['night', 'Night']], weather: [['map', "Map's"], ['clear', 'Clear'], ['rain', 'Rain']] };
+function lookSeg(key) { const v = save.settings[key] || 'map'; return `<div class="seg">${LOOK_OPTS[key].map(([k, l]) => `<button data-opt="${key}" data-val="${k}" class="${v === k ? 'on' : ''}">${l}</button>`).join('')}</div>`; }
+function battleSetup() {
+  const cur = wantedMap();
+  return `<div class="battleset"><div class="bsrow"><span class="bslab">Map</span><div class="seg">${MAPS.order.map((id) => `<button data-opt="map" data-val="${id}" class="${cur === id ? 'on' : ''}">${MAPS[id].name}</button>`).join('')}</div></div>
+    <p class="bsnote" id="map-blurb">${MAPS[cur].blurb}</p>
+    <div class="bsrow"><span class="bslab">Time</span>${lookSeg('timeOfDay')}<span class="bslab">Weather</span>${lookSeg('weather')}</div></div>`;
+}
+
 const SCREENS = {
   title: () => `<div class="screen dim"><div class="title-col">
       <div class="logo">STEEL<br>TIDE<small>MODERN NAVAL WARFARE</small></div>
@@ -84,7 +97,8 @@ const SCREENS = {
       <div class="actions">${cs.first ? `<button class="btn" data-csskip>Skip for now</button>` : '<button class="btn" data-back>Cancel</button>'}<button class="btn primary" data-cssave>Save callsign</button></div></div></div>`,
   nation: () => `<div class="screen center"><div><div class="topbar" style="position:static;margin-bottom:1.5em"><h1>Choose your nation</h1><button class="btn small" data-back>Back</button></div>
       <div class="nations">${['aethia', 'extro'].map((n) => `<button class="nation-card" data-nation="${n}">${insignia(n)}<h3 style="color:${NATIONS[n].color}">${NATIONS[n].name}</h3><p>${NATIONS[n].blurb}</p></button>`).join('')}</div>
-      <p style="color:var(--dim);margin-top:1.4em;text-align:center">Both nations field the same unit types with identical performance. Only the look and the names differ.</p></div></div>`,
+      <p style="color:var(--dim);margin-top:1.4em;text-align:center">Both nations field the same unit types with identical performance. Only the look and the names differ.</p>
+      ${battleSetup()}</div></div>`,
   units: () => {
     const cats = ['Surface', 'Subsurface', 'Air', 'On Foot'], N = NATIONS[nation];
     return `<div class="screen"><div class="topbar"><h1 style="color:${N.color}">${N.name} · choose your unit</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${opts.redeploy ? '' : '<button class="btn small" data-back>Back</button>'}</span></div>
@@ -107,8 +121,8 @@ const SCREENS = {
       ${slider('headBob', 'Head bob (marine, first person)', 0, 1, 0.05, s.headBob ?? 1, (v) => (v ? Math.round(v * 100) + '%' : 'Off'))}
       <div class="row"><label>Auto-adjust graphics<br><small style="color:var(--dim)">Lowers the graphics a step if the frame rate stays low during a battle</small></label><button class="switch" role="switch" data-toggle="autoQuality" aria-checked="${s.autoQuality !== false}" aria-label="Auto-adjust graphics"></button></div>
       <div class="row"><label>Motion blur<br><small style="color:var(--dim)">Blends each frame into the next. High and Ultra quality only</small></label><button class="switch" role="switch" data-toggle="motionBlur" aria-checked="${!!s.motionBlur}" aria-label="Motion blur"></button></div>
-      <div class="row"><label>Time of day<br><small style="color:var(--dim)">The sun over every battle: midday, or a low sun with long light and god rays (High and Ultra)</small></label><div class="seg">${["day","sunset"].map((k, i) => `<button data-opt="timeOfDay" data-val="${k}" class="${(s.timeOfDay || 'day') === k ? 'on' : ''}">${["Midday","Sunset"][i]}</button>`).join('')}</div></div>
-      <div class="row"><label>Weather<br><small style="color:var(--dim)">Rain: streaks around you, a grey sky and haze, and a wet deck with ripples (High and Ultra)</small></label><div class="seg">${["clear","rain"].map((k, i) => `<button data-opt="weather" data-val="${k}" class="${(s.weather || 'clear') === k ? 'on' : ''}">${["Clear","Rain"][i]}</button>`).join('')}</div></div>
+      <div class="row"><label>Time of day<br><small style="color:var(--dim)">Map's: each map's own (Ironport Strait at dusk). Dusk: a low sun with long light and god rays (High and Ultra). Night: moonlight, lit windows and lighthouses</small></label>${lookSeg('timeOfDay')}</div>
+      <div class="row"><label>Weather<br><small style="color:var(--dim)">Map's: each map's own (rain and lightning over Open Sea Storm). Rain: streaks around you, a grey sky and haze, and a wet deck with ripples (High and Ultra)</small></label>${lookSeg('weather')}</div>
       <h3>Gameplay</h3>
       <div class="row"><label>Aim assistance<br><small style="color:var(--dim)">Full: guns set range and lead on the target under the reticle, and a marker shows the aim-off. Partial: range only. Off: aim by eye</small></label><div class="seg">${['full', 'partial', 'off'].map((k) => `<button data-opt="aimAssist" data-val="${k}" class="${(s.aimAssist || 'full') === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
       <div class="row"><label>Difficulty<br><small style="color:var(--dim)">How accurately and how quickly the other side shoots</small></label><div class="seg">${['easy', 'normal', 'hard'].map((k) => `<button data-opt="difficulty" data-val="${k}" class="${(s.difficulty || 'normal') === k ? 'on' : ''}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
@@ -766,7 +780,10 @@ export const menus = {
     if (d.change !== undefined) return app.changeUnit();
     if (d.menu !== undefined) return app.toMenu();
     if (d.q) { save.settings.quality = d.q; save.write(); gfx.applyQuality(); t.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); this.syncFast(); return; }
-    if (d.opt) { save.settings[d.opt] = d.val; save.write(); t.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); return; }
+    if (d.opt) { save.settings[d.opt] = d.val; save.write(); t.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t));
+      // a new map chosen at the battle set-up: its line under the buttons, and the battle behind the menu moves there
+      if (d.opt === 'map') { const b = el('map-blurb'); if (b) b.textContent = MAPS[wantedMap()].blurb; if (app.state === 'menu' && world.mapId !== wantedMap()) setTimeout(() => battle.start(world.playerNation), 30); }
+      return; }
     if (d.toggle) { save.settings[d.toggle] = !save.settings[d.toggle]; save.write(); t.setAttribute('aria-checked', String(save.settings[d.toggle])); return; }
     if (d.key) { t.classList.add('wait'); t.textContent = 'Press a key…'; input.capture = (code) => { if (code !== 'Escape') { save.settings.keys[d.key] = [code]; save.write(); } t.classList.remove('wait'); t.textContent = save.keysFor(d.key).map(keyName).join(' / '); }; return; }
     if (d.resetkeys !== undefined) { save.settings.keys = {}; save.write(); const s = stack; this.show('settings'); stack = s; }

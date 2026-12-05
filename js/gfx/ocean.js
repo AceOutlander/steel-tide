@@ -71,7 +71,7 @@ const frag = /* glsl */`
 precision highp float;
 #define NW ${NW}
 uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform samplerCube uSky;
-uniform vec3 uFogColor; uniform float uFogDensity; uniform float uFar; uniform vec3 uDeep; uniform vec3 uScatter; uniform vec3 uShallow; uniform vec3 uHorizon; uniform vec3 uZenith;
+uniform vec3 uFogColor; uniform float uFogDensity; uniform float uFar; uniform vec3 uDeep; uniform vec3 uScatter; uniform vec3 uShallow; uniform vec3 uHorizon; uniform vec3 uZenith; uniform float uLum;
 uniform vec4 uWave[NW]; uniform vec3 uWaveB[NW]; uniform float uCw[NW]; uniform vec4 uBend[NW]; uniform vec2 uCap;
 uniform vec4 uShipA[${MAX_SHIPS}]; uniform vec4 uShipB[${MAX_SHIPS}]; uniform int uShipCount; uniform vec4 uHoleA; uniform vec4 uHoleB;
 uniform vec4 uIsl[${MAX_ISL}]; uniform int uIslCount; uniform sampler2D uShore; uniform vec4 uSplash[${MAX_SPLASH}]; uniform int uSplashCount; uniform float uUnder; uniform vec4 uFlash[2];
@@ -217,6 +217,7 @@ DETAIL_OCTAVES
   vec3 shal = mix(uShallow, vec3(0.16, 0.5, 0.44), sandy) * (1.0 - 0.5 * reef) + vec3(0.04, 0.02, 0.0) * reef;
   body = mix(body, shal * (0.6 + 0.5 * sunB), shallow * 0.8);
   body = mix(body, uScatter * (0.9 + 0.9 * sunB), clamp(foam * 0.55 + air * 0.42, 0.0, 0.55));   // aerated water under and around foam
+  body *= uLum; // (the light the water's own colour is seen by: LOOK.time water, dark at night)
   vec3 col = mix(body, refl, fres * (1.0 - shallow * 0.3));
   // sun glitter: where the slope of the water lines the sun up with the eye. Slopes finer than a pixel widen it into a soft path.
   vec3 Hh = normalize(V + uSunDir);
@@ -224,7 +225,7 @@ DETAIL_OCTAVES
   float var = GLINT_BASE + lost * 0.5;
   float glint = exp(-dot(ds, ds) / (2.0 * var)) / (6.2832 * var) * (0.02 + 0.98 * pow(1.0 - max(dot(V, Hh), 0.0), 5.0));
   col += uSunColor * min(glint * 0.8, 11.0);
-  col = mix(col, vec3(0.86, 0.9, 0.92) * ((0.4 + 0.85 * sunB) * (0.8 + 0.25 * ft)), white * 0.93);
+  col = mix(col, vec3(0.86, 0.9, 0.92) * ((0.4 + 0.85 * sunB) * (0.8 + 0.25 * ft)) * uLum, white * 0.93);
   // the muzzle flash of a big gun on the water around it (xyz: where, w: how bright right now)
   for (int i = 0; i < 2; i++) { if (uFlash[i].w > 0.0) { vec3 fl = uFlash[i].xyz - vWorld; float fq = dot(fl, fl); col += vec3(1.0, 0.6, 0.26) * uFlash[i].w * (0.3 + 0.7 * max(dot(Nb, fl * inversesqrt(fq)), 0.0)) / (1.0 + fq / 1600.0); } }
   float fog = max(1.0 - exp(-uFogDensity * uFogDensity * dist * dist), smoothstep(0.55, 0.97, dist / uFar));
@@ -304,7 +305,7 @@ export const ocean = {
       uGrid: { value: new THREE.Vector3(2.6, 100, 0.07) }, uCw: { value: WAVES.map((w) => crestWeight(w.len)) }, uBend: { value: WAVES.map((w, i) => { const k = Math.max(0, Math.min(1, (70 - w.len) / 45)), sg = i % 2 ? -1 : 1; return new THREE.Vector4(7 * k * sg, -5 * k * sg, 1.6 * k * sg, -1.6 * k * sg); }) }, uCap: { value: new THREE.Vector2(CREST_SIGMA * 1.85, CREST_SIGMA * 0.8) },
       uSunDir: { value: gfx.sunDir }, uSunColor: { value: gfx.sunGlint }, uSky: { value: gfx.skyCube },
       uFogColor: { value: gfx.scene.fog.color }, uFogDensity: { value: 0.0001 }, uFar: { value: 20000 },
-      uDeep: { value: new THREE.Color(0.004, 0.044, 0.066) }, uScatter: { value: new THREE.Color(0.012, 0.19, 0.2) }, uShallow: { value: new THREE.Color(0.03, 0.36, 0.34) },
+      uDeep: { value: new THREE.Color(0.004, 0.044, 0.066) }, uScatter: { value: new THREE.Color(0.012, 0.19, 0.2) }, uShallow: { value: new THREE.Color(0.03, 0.36, 0.34) }, uLum: { value: 1 },
       uHorizon: { value: new THREE.Color(0.55, 0.7, 0.85) }, uZenith: { value: new THREE.Color(0.12, 0.3, 0.62) },
       uShipA: { value: Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4()) }, uShipB: { value: Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4()) }, uShipCount: { value: 0 }, uHoleA: { value: new THREE.Vector4() }, uHoleB: { value: new THREE.Vector4() },
       uIsl: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(0, 0, 1, 0)) }, uIslCount: { value: 0 }, uShore: { value: null },
@@ -337,6 +338,12 @@ export const ocean = {
     list.slice(0, MAX_ISL).forEach((is, i) => { const t = is.shoreTile; u.uIsl.value[i].set(t.x0, t.z0, t.inv, t.tile); });
     u.uIslCount.value = Math.min(list.length, MAX_ISL);
   },
+  // the sea state of a map (js/world/maps.js sea): the swell's height x k, the same on the graphics card and in waveHeight
+  // (hulls ride the bigger waves); the crests break a little sooner than in proportion, so a storm sea is whiter
+  setSea(k = 1) {
+    for (const w of WAVES) { if (w.amp0 === undefined) w.amp0 = w.amp; w.amp = w.amp0 * k; }
+    const u = this.mat.uniforms; u.uWave.value.forEach((v, i) => { v.w = WAVES[i].amp; }); u.uCap.value.set(CREST_SIGMA * 1.85 * Math.sqrt(k), CREST_SIGMA * 0.8 * Math.sqrt(k)); this.seaK = k;
+  },
   // the opening in the sea for a ship with rooms below the waterline: ship = { pos, yaw }, hole = { x0, x1, z0, z1 } in its frame (null = none)
   setHole(ship, hole) { const u = this.mat.uniforms; if (!ship) { u.uHoleA.value.set(0, 0, 0, 0); return; } u.uHoleA.value.set(ship.pos.x, ship.pos.z, -Math.sin(ship.yaw), -Math.cos(ship.yaw)); u.uHoleB.value.set(hole.x0, hole.x1, hole.z0, hole.z1); },
   // a gun flash lighting the water: slot 0 or 1, where it is, how bright (0 = off)
@@ -355,7 +362,7 @@ export const ocean = {
   },
   update(dt, camera) {
     seaTime += dt;
-    const u = this.mat.uniforms; u.uTime.value = seaTime; u.uFogDensity.value = gfx.scene.fog.density; u.uFar.value = camera.far; u.uUnder.value = gfx.underwater ? 1 : 0;
+    const u = this.mat.uniforms; u.uTime.value = seaTime; u.uLum.value = gfx.waterLum ?? 1; u.uFogDensity.value = gfx.scene.fog.density; u.uFar.value = camera.far; u.uUnder.value = gfx.underwater ? 1 : 0;
     const S = this.splashes;
     for (let i = S.length - 1; i >= 0; i--) { S[i].t += dt; if (S[i].t >= S[i].life) S.splice(i, 1); }
     for (let i = 0; i < S.length; i++) { const s = S[i], k = s.t / s.life; u.uSplash.value[i].set(s.x, s.z, s.r * (0.55 + 0.75 * Math.sqrt(k)), Math.min(1, s.t * 3) * (1 - k) ** 1.4); }

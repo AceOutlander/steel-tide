@@ -54,6 +54,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .howto { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.4em; width: 78em; max-width: 92vw; } .howto p { margin: .25em 0; color: var(--dim); font-size: .92em; line-height: 1.45; } .howto p b { color: var(--ink); font-weight: 600; }
 /* nation select */
 .nations { display: flex; gap: 2em; } .nation-card { width: 24em; padding: 1.6em; border: 1px solid var(--line); border-radius: .6em; background: var(--panel2); text-align: left; transition: transform .12s, border-color .12s; }
+.battleset { margin: 1.2em auto 0; display: flex; flex-direction: column; align-items: center; gap: .5em; } .bsrow { display: flex; gap: .6em; align-items: center; flex-wrap: wrap; justify-content: center; }
+.bslab { color: var(--dim); font-size: .8em; letter-spacing: .14em; text-transform: uppercase; margin-left: .6em; } .bsnote { color: var(--dim); margin: 0; font-size: .9em; text-align: center; }
 .nation-card:hover { transform: translateY(-.3em); border-color: #fff; } .nation-card h3 { margin: .6em 0 .3em; font-size: 2em; letter-spacing: .16em; text-transform: uppercase; } .nation-card p { color: var(--dim); line-height: 1.5; margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .insig { width: 6em; height: 6em; }
 /* unit select */

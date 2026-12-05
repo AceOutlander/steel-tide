@@ -142,6 +142,8 @@ function sm(dest, t, o) {
 
 // name: [refDistance, duration, builder(out, t, pitch)]
 const SOUNDS = {
+  // thunder over a storm map (js/world/weather.js): a low rumble and the recorded thunder, delayed by the distance
+  thunderclap: [9000, 5, (o, t) => { nz(o, t, { k: 'brown', ft: 'lowpass', f0: 420, f1: 55, g: 2.2, a: 0.08, d: 4.6 }); sm(o, t + 0.05, { n: 'thunder', off: Math.random() * 1.5, rate: 0.82 + Math.random() * 0.12, g: 5, a: 0.25, d: 4.6 }); }],
   mg: [40, 0.18, (o, t, p) => {
     nz(o, t, { ft: 'bandpass', f0: 1900 * p, f1: 700 * p, q: 0.8, g: 0.9, d: 0.08 });
     tn(o, t, { w: 'square', f0: 150 * p, f1: 60 * p, g: 0.35, d: 0.06 });

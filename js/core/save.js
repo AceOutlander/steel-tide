@@ -4,7 +4,7 @@ import { DEFAULT_KEYS, DIFFICULTY } from './config.js';
 const KEY = 'steelTide.save.v1';
 const defaults = () => ({
   v: 1,
-  settings: { fast: false, fastAsked: false, quality: 'auto', autoQuality: true, guardStep: 0, resScale: 1, fov: 70, sens: 1, invertY: false, invertPlane: false, shake: 0.5, headBob: 1, motionBlur: false, timeOfDay: 'day', weather: 'clear', colorblind: false, radarLegend: false, radarZoom: {}, aimAssist: 'full', difficulty: 'normal', sfx: 0.8, music: 0.35, keys: {} },
+  settings: { fast: false, fastAsked: false, quality: 'auto', autoQuality: true, guardStep: 0, resScale: 1, fov: 70, sens: 1, invertY: false, invertPlane: false, shake: 0.5, headBob: 1, motionBlur: false, timeOfDay: 'map', weather: 'map', map: 'isles', lookV: 2, colorblind: false, radarLegend: false, radarZoom: {}, aimAssist: 'full', difficulty: 'normal', sfx: 0.8, music: 0.35, keys: {} },
   last: { nation: 'aethia', unit: 'patrol' },
   stats: { kills: {}, sinkings: 0, aircraft: 0, battlesWon: 0, battlesLost: 0, deaths: 0 },
   // Credits and what they bought. Local until accounts exist; js/core/economy.js is the only code that changes it.
@@ -32,6 +32,8 @@ export const save = {
         if (d && d.v === 1) this.data = { v: 1, settings: { ...def.settings, ...d.settings }, last: { ...def.last, ...d.last }, stats: { ...def.stats, ...d.stats }, econ: { ...def.econ, ...(d.econ || {}), equip: { aethia: {}, extro: {}, ...((d.econ || {}).equip || {}) }, names: { aethia: {}, extro: {}, ...((d.econ || {}).names || {}) } },
           // (added after the first saves were written: an older save simply gets the defaults)
           profile: { ...def.profile, ...(d.profile && typeof d.profile === 'object' ? d.profile : {}) }, reports: Array.isArray(d.reports) ? d.reports : [] };
+        // (before the maps, the time of day and weather were Midday / Clear unless chosen: from now on they follow the map)
+        const st = this.data.settings; if (st && !(d && d.settings && d.settings.lookV === 2)) { if (st.timeOfDay === 'day') st.timeOfDay = 'map'; if (st.weather === 'clear') st.weather = 'map'; st.lookV = 2; }
       }
     } catch { /* private mode or corrupt save: start fresh */ }
     return this.data;

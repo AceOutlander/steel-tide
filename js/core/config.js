@@ -128,12 +128,18 @@ export const QUALITY = {
 // the sun low and in front), haze (height fog: density a metre, falloff a metre up, sun: how much warmer toward the sun).
 // rain: Settings > Weather. drops: rain streaks drawn around the camera; wet: how much a level surface mirrors the grey sky,
 // darken: how much darker it gets; overcast: how far the sky is turned to the rain's grey (High and Ultra).
+// night (item 10 run B): the moon is the 'sun' (elev, az), the sky shader's own sun sits below the horizon (skyElev) so the
+// sky is dark; stars and the moon's disc (js/world/weather.js). rainNight: rain after dark. lights: how bright the lit
+// windows, lamps and lighthouse beams are (js/world/landmarks.js; day: dark glass); smokeLum: the smoke's brightness;
+// cloudLum: the cloud layer's; water: the light the sea's own colour is seen by (js/gfx/ocean.js uLum). Battle set-up: Time of day 'map' and Weather 'map' take the map's own (js/world/maps.js look).
 export const LOOK = {
   placeholder: true,
   time: {
-    day: { elev: 31, az: 128, sun: 0xfff1dc, sunI: 3.6, hemiSky: 0xbcd6f0, hemiGround: 0x26384a, hemiI: 0.75, fog: 0x9fbdd4, glint: 0xffeecc, turbidity: 2.4, rayleigh: 2.3, mie: 0.004, exposure: 0.5, env: 0.55 },
-    sunset: { elev: 7, az: 128, sun: 0xffa060, sunI: 2.6, hemiSky: 0x9aa6c8, hemiGround: 0x2a2026, hemiI: 0.5, fog: 0xd3a68a, glint: 0xffa860, turbidity: 3.2, rayleigh: 2.6, mie: 0.006, exposure: 0.55, env: 0.5 },
-    rain: { elev: 24, az: 128, sun: 0xc8d0d8, sunI: 0.9, hemiSky: 0x8b97a4, hemiGround: 0x22282e, hemiI: 0.85, fog: 0x7d8790, glint: 0x8090a0, turbidity: 18, rayleigh: 0.35, mie: 0.03, exposure: 0.62, env: 0.4, fogMul: 3.2, clouds: 1.6 },
+    day: { lights: 0.1, smokeLum: 1, elev: 31, az: 128, sun: 0xfff1dc, sunI: 3.6, hemiSky: 0xbcd6f0, hemiGround: 0x26384a, hemiI: 0.75, fog: 0x9fbdd4, glint: 0xffeecc, turbidity: 2.4, rayleigh: 2.3, mie: 0.004, exposure: 0.5, env: 0.55 },
+    sunset: { lights: 0.7, smokeLum: 0.7, elev: 7, az: 128, sun: 0xffa060, sunI: 2.6, hemiSky: 0x9aa6c8, hemiGround: 0x2a2026, hemiI: 0.5, fog: 0xd3a68a, glint: 0xffa860, turbidity: 3.2, rayleigh: 2.6, mie: 0.006, exposure: 0.55, env: 0.5 },
+    rain: { elev: 24, az: 128, sun: 0xc8d0d8, sunI: 0.9, hemiSky: 0x8b97a4, hemiGround: 0x22282e, hemiI: 0.85, fog: 0x7d8790, glint: 0x8090a0, turbidity: 18, rayleigh: 0.35, mie: 0.03, exposure: 0.62, env: 0.4, fogMul: 3.2, clouds: 1.6, lights: 0.4, smokeLum: 0.8 },
+    night: { elev: 34, az: 205, skyElev: -16, sun: 0x9db2e6, sunI: 0.5, hemiSky: 0x2c3c5e, hemiGround: 0x06080d, hemiI: 0.42, fog: 0x0e1726, glint: 0x5a6888, water: 0.16, turbidity: 1.4, rayleigh: 0.7, mie: 0.003, exposure: 0.66, env: 0.22, clouds: 0.75, cloudLum: 0.1, lights: 1.6, smokeLum: 0.18, stars: 1, moon: 1 },
+    rainNight: { elev: 30, az: 205, skyElev: -16, sun: 0x5f6c80, sunI: 0.22, hemiSky: 0x1d2530, hemiGround: 0x040507, hemiI: 0.5, fog: 0x0b0f15, glint: 0x2a3440, water: 0.12, turbidity: 18, rayleigh: 0.35, mie: 0.03, exposure: 0.72, env: 0.16, fogMul: 3.2, clouds: 1.6, cloudLum: 0.08, lights: 1.6, smokeLum: 0.15 },
   },
   vm: { fovHip: 54, fovAds: 44, key: 0.9, keyShare: 0.35, keyDir: [0.55, 0.75, 0.6], rim: 1.1, rimShare: 0.3, rimDir: [-0.7, 0.35, -0.9], rimColor: 0xdfe8ff, sunShare: 0.75, env: 1.25 },
   post: { grain: 0.03, vignette: 0.32, dof: 3.2, ssaoRadius: 0.9, ssao: 0.75, rays: 0.9, haze: 0.00025, hazeFall: 0.045, hazeSun: 0.8 },

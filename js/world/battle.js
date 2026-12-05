@@ -13,6 +13,7 @@ import { loadout } from '../core/loadout.js';
 import { applyPaint } from '../gfx/paint.js';
 import { wearEmblem } from '../gfx/emblem.js';
 import { audio } from '../audio/audio.js';
+import { wantedMap } from './maps.js';
 
 const sgn = (n) => (n === 'aethia' ? 1 : -1);
 const facing = (n) => (n === 'aethia' ? 0 : Math.PI);
@@ -38,7 +39,9 @@ export const battle = {
     return `${nation === 'aethia' ? pick(['Kite', 'Swift', 'Martin', 'Linnet', 'Wren', 'Rook', 'Dove', 'Finch']) : pick(['Gust', 'Flash', 'Rumble', 'Sleet', 'Drift', 'Bolt', 'Haze', 'Frost'])} ${Math.floor(rand(1, 9))}-${Math.floor(rand(1, 9))}`;
   },
 
+  // a new battle, on the map chosen at the battle set-up (js/world/maps.js; the islands are built again only on a change)
   start(playerNation) {
+    world.setMap(wantedMap());
     world.clear(); weapons.clear(); wrecks.clear(); world.onBattleStart && world.onBattleStart(); this.respawns.length = 0; this.nameIdx = { aethia: 0, extro: 0 }; this.endT = 0; this.active = true; world.t = 0;
     world.playerNation = playerNation;
     for (const n of ['aethia', 'extro']) this.spawnSide(n);
@@ -46,19 +49,20 @@ export const battle = {
     world.say(`${NATIONS.aethia.name} and ${NATIONS.extro.name} fleets are closing. Sink the enemy carrier.`, 'info');
   },
 
+  // (a map's fleetX squeezes the fleets toward the centre line: a narrow channel)
   spawnSide(n) {
-    const s = sgn(n);
+    const s = sgn(n), fx = (world.map && world.map.fleetX) || 1;
     for (const [type, x, z, slot] of FLEET) {
       const u = createUnit(type, n, this.unitName(type, n));
-      u.pos.set(x * s, 0, z * s); u.yaw = facing(n); u.throttle = 0.5; u.speed = u.def.speed * 0.4;
-      attachAI(u, new V3(slot[0] * s, 0, slot[1] * 1)); world.add(u);
+      u.pos.set(x * s * fx, 0, z * s); u.yaw = facing(n); u.throttle = 0.5; u.speed = u.def.speed * 0.4;
+      attachAI(u, new V3(slot[0] * s * fx, 0, slot[1] * 1)); world.add(u);
       if (type === 'carrier') { world.carriers[n] = u; this.dressCarrier(u); }
       if (u.kind === 'sub') { u.depth = u.depthT = 13; }
     }
     // the recon sub starts in the battlecruiser's dock and slips out once the fleets engage
     const bc = world.units.find((u) => u.nation === n && u.type === 'battlecruiser'), rs = world.units.find((u) => u.nation === n && u.type === 'reconsub');
     if (bc && rs) { rs.depth = rs.depthT = 0; rs.dock(bc); }
-    for (const [type, x, alt] of AIR) this.spawnAir(type, n, x * s, alt, true);
+    for (const [type, x, alt] of AIR) this.spawnAir(type, n, x * s * fx, alt, true);
     // transport helicopter on the carrier helipad, marines waiting on deck and holding the island
     const cv = world.carriers[n], hp = cv.model.helipads[0];
     const th = createUnit('transport', n, this.unitName('transport', n)); th.place(cv, hp.pos, 0); attachAI(th); world.add(th);
@@ -185,7 +189,7 @@ export const battle = {
       const r = this.respawns[i]; if (world.t < r.t) continue; this.respawns.splice(i, 1);
       const n = r.nation, s = sgn(n), def = UNITS[r.type], cv = world.carriers[n];
       if (def.kind === 'ship' || def.kind === 'sub') {
-        const u = createUnit(r.type, n, this.unitName(r.type, n)); u.pos.set(rand(-2500, 2500), 0, s * (MAP.half - 800)); u.yaw = facing(n); u.speed = u.def.speed * 0.6; u.throttle = 0.6;
+        const u = createUnit(r.type, n, this.unitName(r.type, n)); u.pos.set(rand(-2500, 2500) * ((world.map && world.map.fleetX) || 1), 0, s * (MAP.half - 800)); u.yaw = facing(n); u.speed = u.def.speed * 0.6; u.throttle = 0.6;
         if (u.kind === 'sub') u.depth = u.depthT = 13;
         attachAI(u, new V3(rand(-1500, 1500), 0, rand(-1400, -600))); world.add(u);
         if (n === world.playerNation) world.say(`${u.label} joins the fleet`, 'info');

@@ -84,3 +84,26 @@ export async function frameTimes(presets = ['mobile', 'fast', 'low', 'medium', '
   }
   st.quality = keep; g.applyQuality(); return out;
 }
+
+// ---- item 10 run B: the three maps, their landmarks, the times of day and weather --------------------------------------
+// await m.useMap('strait', 'night', 'rain')   the battle starts again on that map ('map' = the map's own time / weather)
+// await m.siteShots('i10b-after-strait')       one picture of each landmark on the map (world.islands[i].sites)
+export async function useMap(id, tod = 'map', wx = 'map') {
+  const s = S(), st = s.save.settings; st.map = id; st.timeOfDay = tod; st.weather = wx;
+  if (s.world.mapId !== id) s.battle.start(s.world.playerNation || 'aethia');
+  for (let i = 0; i < 3; i++) { s.app.present(STEP, true, true); await wait(20); }
+  return { map: s.world.mapId, ms: s.world.buildMs, tod: s.gfx.tod, rain: s.gfx.rainOn };
+}
+export async function siteShots(prefix, p = null, kinds = null, max = 12) {
+  preset(p); const s = S(), g = s.gfx, out = []; let n = 0;
+  for (const is of s.world.islands) for (const st of is.sites || []) {
+    if ((kinds && !kinds.includes(st.kind)) || n >= max) continue; n++;
+    const dx = st.x - is.x, dz = st.z - is.z, l = Math.hypot(dx, dz) || 1, k = st.kind === 'factory' ? 260 : st.kind === 'village' ? 150 : 70, y = s.world.terrain(st.x, st.z);
+    const v = { p: [st.x + (dx / l) * k + (dz / l) * k * 0.5, Math.max(y, 0) + (st.kind === 'factory' ? 120 : 30), st.z + (dz / l) * k - (dx / l) * k * 0.5], l: [st.x, Math.max(y, 0) + 6, st.z], fov: 60, t: `${s.world.map.name}: ${st.kind}` };
+    for (let i = 0; i < 6; i++) draw(v); await wait(30); draw(v);
+    const name = `${prefix}-${st.kind}${n}`; await save(grab(Math.min(960, Math.round(g.w)), `${v.t} (${g.q.label}, ${g.tod}${g.rainOn ? ', rain' : ''})`), name); out.push(name);
+  }
+  return out;
+}
+// a view of anything by hand: m.view('name', [x, y, z], [lx, ly, lz])
+export async function view(name, p, l, fov = 60, label = '') { const v = { p, l, fov, t: label || name }; for (let i = 0; i < 6; i++) draw(v); await wait(30); draw(v); await save(grab(Math.min(960, Math.round(S().gfx.w)), `${v.t} (${S().gfx.q.label}, ${S().gfx.tod})`), name); return name; }

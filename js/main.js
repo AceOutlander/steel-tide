@@ -9,6 +9,7 @@ import { save } from './core/save.js';
 import { NATIONS, UNITS, VERSION } from './core/config.js';
 import { V3, clamp, el } from './core/util.js';
 import { world } from './world/world.js';
+import { wantedMap } from './world/maps.js';
 import { battle } from './world/battle.js';
 import { weapons } from './sim/weapons.js';
 import { player } from './sim/player.js';
@@ -121,7 +122,7 @@ export const app = {
     // ?devtest, or anywhere once the passcode lock is open (js/core/devlock.js). Never by a flag alone on the live site.
     if (!cosmetics.unlocked(type) && !(devlock.flag && devlock.trusted)) { menus.show('units'); return; }
     audio.init(); audio.resume(); audio.setScene('battle');
-    if (world.playerNation !== nation || world.over || !battle.active) { battle.start(nation); world.playerKills = 0; hud.clearFeed(); }
+    if (world.playerNation !== nation || world.over || !battle.active || world.mapId !== wantedMap()) { battle.start(nation); world.playerKills = 0; hud.clearFeed(); }
     if (player.unit && player.unit.alive && player.unit.isPlayer) battle.releasePlayer(player.unit);
     const u = battle.spawnPlayer(type, opts); player.soldier = null; player.setUnit(u);
     document.documentElement.style.setProperty('--nation', NATIONS[nation].color);

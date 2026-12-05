@@ -109,7 +109,7 @@ export const gfx = {
     initMaterials(this._tex, 4);
     this.makeClouds();
     this.rain = makeRain(); this.scene.add(this.rain);
-    this.setLook(save.settings.timeOfDay || 'day', save.settings.weather === 'rain');
+    this.setLook(...this.wantLook());
 
     addEventListener('resize', () => this.resize());
     guard.onChange = () => this.applyQuality();
@@ -133,20 +133,31 @@ export const gfx = {
   },
   disposePost() { const c = this.composer; if (!c) return; try { c.renderTarget1.dispose(); c.renderTarget2.dispose(); this.bloom.dispose(); this.atmos.dispose(); this.trail.a.dispose(); this.trail.b.dispose(); } catch { /* ignore */ } this.composer = null; },
 
-  // time of day ('day' | 'sunset', Settings > Time of day) and rain (Settings > Weather): the sun, the three skies, the lights,
-  // the air's colour, the exposure, the water's glint and the reflections (drawn again: a few ms, only on a change). LOOK.time.
+  // the time of day and weather wanted: Time of day / Weather from the battle set-up or Settings, where 'map' (or anything
+  // unknown) takes the map's own (js/world/maps.js look, handed over by setMapLook). [tod, rain]
+  wantLook() {
+    const st = save.settings, m = this.mapLook || { tod: 'day', rain: false }, t = st.timeOfDay;
+    return [LOOK.time[t] && t !== 'rain' && t !== 'rainNight' ? t : m.tod || 'day', st.weather === 'rain' || (st.weather !== 'clear' && !!m.rain)];
+  },
+  // a new map (js/world/world.js setMap): its own time of day and weather, and its air (fog x, tint mixed in by k)
+  setMapLook(M) { this.mapLook = M.look; this.mapAir = M.air; this.mapKey = M.id; },
+  // time of day ('day' | 'sunset' | 'night') and rain: the sun (the moon at night), the three skies, the lights, the air's
+  // colour, the exposure, the water's glint and the reflections (drawn again: a few ms, only on a change). LOOK.time.
   setLook(tod, rain) {
-    tod = LOOK.time[tod] && tod !== 'rain' ? tod : 'day'; this.tod = tod; this.rainOn = !!rain;
-    const L = rain ? LOOK.time.rain : LOOK.time[tod], e = THREE.MathUtils.degToRad(L.elev), az = THREE.MathUtils.degToRad(L.az);
+    tod = LOOK.time[tod] && tod !== 'rain' && tod !== 'rainNight' ? tod : 'day'; this.tod = tod; this.rainOn = !!rain;
+    const L = rain ? (tod === 'night' ? LOOK.time.rainNight : LOOK.time.rain) : LOOK.time[tod], e = THREE.MathUtils.degToRad(L.elev), az = THREE.MathUtils.degToRad(L.az);
     this.sunDir.set(Math.cos(e) * Math.sin(az), Math.sin(e), Math.cos(e) * Math.cos(az)).normalize();
-    for (const s of this.skies) { const u = s.material.uniforms; u.turbidity.value = L.turbidity; u.rayleigh.value = L.rayleigh; u.mieCoefficient.value = L.mie; u.sunPosition.value.copy(this.sunDir); }
-    this.base = { sunI: L.sunI, hemiI: L.hemiI, fogMul: L.fogMul || 1 };
+    const se = THREE.MathUtils.degToRad(L.skyElev ?? L.elev), skyDir = _sp.set(Math.cos(se) * Math.sin(az), Math.sin(se), Math.cos(se) * Math.cos(az)).normalize();
+    for (const s of this.skies) { const u = s.material.uniforms; u.turbidity.value = L.turbidity; u.rayleigh.value = L.rayleigh; u.mieCoefficient.value = L.mie; u.sunPosition.value.copy(skyDir); }
+    const A = this.mapAir || { fog: 1, k: 0 };
+    this.base = { sunI: L.sunI, hemiI: L.hemiI, fogMul: (L.fogMul || 1) * (A.fog || 1) };
     this.sun.color.setHex(L.sun); this.hemi.color.setHex(L.hemiSky); this.hemi.groundColor.setHex(L.hemiGround);
-    this.airFog.setHex(L.fog); this.sunGlint.setHex(L.glint); this.renderer.toneMappingExposure = L.exposure; this.scene.environmentIntensity = L.env;
-    if (this.clouds) this.cloudOp = this.clouds.material.opacity = 0.85 * Math.min(1.15, L.clouds || 1);
+    this.airFog.setHex(L.fog); this.sunGlint.setHex(L.glint); this.waterLum = L.water ?? 1; this.renderer.toneMappingExposure = L.exposure; this.scene.environmentIntensity = L.env;
+    if (A.tint && A.k) { const lum = (c) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; _c.setHex(A.tint); _c.multiplyScalar(lum(this.airFog) / Math.max(0.01, lum(_c))); this.airFog.lerp(_c, A.k); } // (the smoke's tint, as bright as the air)
+    if (this.clouds) { this.cloudOp = this.clouds.material.opacity = 0.85 * Math.min(1.15, L.clouds || 1); this.clouds.material.color.setScalar(L.cloudLum ?? 1); }
     if (this.rain) this.rain.visible = this.rainOn;
     this.underwater = !this.underwater; this.setUnderwater(0); // (puts the air's fog, sun and sky light back as the new look has them)
-    this.buildEnvironment(); this._lookKey = tod + '|' + this.rainOn;
+    this.buildEnvironment(); this._lookKey = tod + '|' + this.rainOn + '|' + (this.mapKey || '');
   },
   setTime(tod) { this.setLook(tod, this.rainOn); },
   setRain(on) { this.setLook(this.tod, on); },
@@ -162,7 +173,7 @@ export const gfx = {
     _sv.copy(this.sunDir).multiplyScalar(1000).add(camera.position).project(camera);
     const ahead = _sv.z < 1 && camera.getWorldDirection(_sp).dot(this.sunDir) > 0, off = Math.max(Math.abs(_sv.x), Math.abs(_sv.y));
     u.sunUv.value.set(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5);
-    u.sunVis.value = ahead && !this.rainOn && !this.underwater ? THREE.MathUtils.smoothstep(1.8 - off, 0, 0.8) * THREE.MathUtils.clamp(1.15 - this.sunDir.y * 1.6, 0.25, 1) : 0;
+    u.sunVis.value = ahead && !this.rainOn && !this.underwater && this.tod !== 'night' ? THREE.MathUtils.smoothstep(1.8 - off, 0, 0.8) * THREE.MathUtils.clamp(1.15 - this.sunDir.y * 1.6, 0.25, 1) : 0;
     u.raysK.value = P.rays; u.aoK.value = P.ssao; u.aoR.value = P.ssaoRadius;
     u.hazeD.value = this.underwater ? 0 : P.haze * this.base.fogMul; u.hazeF.value = P.hazeFall; u.hazeS.value = P.hazeSun;
     u.dofPx.value = P.dof * (this.aim || 0) * this.h * this.pr / 1080;
@@ -297,7 +308,7 @@ export const gfx = {
       this.clouds.material.opacity = (this.cloudOp ?? 0.85) * (1 - Math.min(1, Math.max(0, (camera.position.y - 3000) / 1000))); }
     if (scene === this.scene) {
       if (!this.underwater) this.scene.fog.density = BASE_FOG * this.q.fog * this.base.fogMul * (this.edgeFog || 1); // (thicker near the edge of the area: js/world/edge.js)
-      const st = save.settings; if (this._lookKey !== (LOOK.time[st.timeOfDay] ? st.timeOfDay : 'day') + '|' + (st.weather === 'rain')) this.setLook(st.timeOfDay || 'day', st.weather === 'rain');
+      const [wt, wr] = this.wantLook(); if (this._lookKey !== wt + '|' + wr + '|' + (this.mapKey || '')) this.setLook(wt, wr);
       if (this.rain.visible) { const u = this.rain.material.uniforms; u.camPos.value.copy(camera.position); u.time.value = (performance.now() - this.t0) / 1000; u.alpha.value = this.indoors ? 0 : 0.32; }
     }
     if (this.lost) return; // no graphics context just now (a phone can take it while the page is in the background)

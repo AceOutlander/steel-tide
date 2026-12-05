@@ -8,18 +8,16 @@ import { NATIONS } from '../core/config.js';
 import { ISLES, generate, heightAt, buildMesh, groundMaterial, shoreTexture } from './islands.js';
 import { buildTrees, indexSolids, trees } from './trees.js';
 import { edge } from './edge.js';
+import { MAPS, wantedMap } from './maps.js';
+import { landmarks } from './landmarks.js';
+import { weather } from './weather.js';
 
 const _in = new THREE.Vector3();
-// The islands: where, how big (r: rough radius, m), how high the peak (h, m) and the seed their heightmap is made from
-// (js/world/islands.js). Same seed, same island for every player.
-const ISLANDS = [
-  { x: 0, z: 0, r: 640, h: 58, seed: 1301 }, { x: -3700, z: -1250, r: 430, h: 74, seed: 4102 }, { x: 3500, z: 1450, r: 390, h: 50, seed: 2203 },
-  { x: 2900, z: -2900, r: 300, h: 92, seed: 5704 }, { x: -2800, z: 2700, r: 340, h: 42, seed: 405 },
-];
-// landing zones on the centre island (flat pads) where marines fight; index 0 is nearer Aethia (+z), 1 nearer Extro (-z)
+// The islands of the map being fought on (js/world/maps.js: where, how big, how high, the seed their heightmap is made
+// from, what stands on them), made by world.setMap. Same seed, same island for every player.
+// landing zones on the centre island (flat pads) where marines fight; index 0 is nearer Aethia (+z), 1 nearer Extro (-z).
+// Every map's first island is its centre island and carries them.
 export const PADS = [{ x: 60, z: 330, r: 34, y: 9 }, { x: -60, z: -330, r: 34, y: 9 }];
-ISLANDS[0].pads = PADS;
-for (const is of ISLANDS) generate(is);
 
 function islandH(is, x, z) { const y = heightAt(is, x, z); return y === null ? ISLES.floor : y; }
 
@@ -57,47 +55,68 @@ export const world = {
     } else return;
     this.falls.push({ x: p.x, y: Math.max(p.y, 1), z: p.z, t: this.t, text, hit }); if (this.falls.length > 3) this.falls.shift();
   },
-  t: 0, units: [], islands: ISLANDS, pads: PADS, player: null, playerNation: 'aethia', carriers: {}, feed: [], onFeed: null, onKill: null, group: null,
+  t: 0, units: [], islands: [], blocks: [], avoid: [], map: null, mapId: '', pads: PADS, player: null, playerNation: 'aethia', carriers: {}, feed: [], onFeed: null, onKill: null, group: null,
   score: { aethia: 0, extro: 0 }, over: null, nextId: 1,
 
+  // the ground height at a point: the islands' heightmaps, and the blocks (a harbour quay, an oil platform's deck:
+  // js/world/landmarks.js) that people walk on, shells burst on and ships stop at
   terrain(x, z) {
-    let best = ISLES.floor;
-    for (let i = 0; i < ISLANDS.length; i++) { const h = islandH(ISLANDS[i], x, z); if (h > best) best = h; }
+    let best = ISLES.floor; const L = this.islands, B = this.blocks;
+    for (let i = 0; i < L.length; i++) { const h = islandH(L[i], x, z); if (h > best) best = h; }
+    for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.y > best && (b.r !== undefined ? (x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < b.r * b.r : x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) best = b.y; }
     return best;
   },
-  nearIsland(x, z, margin = 0) { for (const is of ISLANDS) { if (Math.hypot(x - is.x, z - is.z) < is.r * 1.22 + margin) return is; } return null; },
+  nearIsland(x, z, margin = 0) { for (const is of this.islands) { if (Math.hypot(x - is.x, z - is.z) < is.r * 1.22 + margin) return is; } return null; },
 
-  // the island meshes: one LOD a island (near: the preset's grid step, QUALITY isle; then ISLES.lod's coarser steps), the
-  // trees and rocks (js/world/trees.js), the pads, and the sea's shallow-water map
-  buildIslands() {
+  // at start-up: the map the player last chose (js/world/maps.js wantedMap)
+  buildIslands() { this.setMap(wantedMap()); },
+  // a map: its islands' heightmaps and meshes (one LOD a island: near, the preset's grid step, QUALITY isle; then
+  // ISLES.lod's coarser steps), the landmarks (js/world/landmarks.js), the trees and rocks (js/world/trees.js), the pads,
+  // the sea's shallow-water map and swell, the edge of the area, the air and the map's own time of day and weather.
+  // The old map's meshes are freed. false: that map is already up.
+  setMap(id) {
+    const M = MAPS[id] && MAPS[id].islands ? MAPS[id] : MAPS.isles; if (this.mapId === M.id && this.group) return false;
+    const t0 = performance.now();
+    if (this.group) { this.group.traverse((o) => { if (o.isMesh && o.userData.isle) o.geometry.dispose(); }); gfx.scene.remove(this.group); this.group = null; }
+    trees.clear(); landmarks.clear();
+    const list = M.islands.map((o) => ({ ...o, marks: o.marks || [], flats: (o.flats || []).map((f) => ({ x: o.x + f.u * o.r, z: o.z + f.v * o.r, r: f.r, y: f.y, land: [f.r * 0.7, f.r * 1.3] })) }));
+    list[0].pads = PADS;
+    for (const is of list) generate(is);
+    this.islands = list; this.map = M; this.mapId = M.id;
     const grp = new THREE.Group(), mat = groundMaterial();
-    for (const is of ISLANDS) {
+    for (const is of list) {
       is.solids = []; // what people on foot cannot walk through (js/sim/surface.js blockedWorld): { x, z, r, y0, y1 } or { x0, x1, z0, z1, y0, y1 }
       const lod = new THREE.LOD(); lod.position.set(is.x, 0, is.z); lod.autoUpdate = true;
-      const level = (step) => { const m = new THREE.Mesh(buildMesh(is, step), mat); m.position.set(-is.x, 0, -is.z); m.receiveShadow = true; m.userData.step = step; return m; };
+      const level = (step) => { const m = new THREE.Mesh(buildMesh(is, step), mat); m.position.set(-is.x, 0, -is.z); m.receiveShadow = true; m.userData.step = step; m.userData.isle = true; return m; };
       lod.addLevel(level(gfx.q.isle || 1), 0);
       ISLES.lod.steps.forEach((st, i) => lod.addLevel(level(st), is.r + ISLES.lod.at[i]));
       is.lod = lod; is.level = level; grp.add(lod);
     }
-    buildTrees(ISLANDS, grp, (x, z) => this.terrain(x, z));
+    const lm = landmarks.build(list, M, grp); this.blocks = lm.blocks; this.avoid = list.concat(lm.avoid);
+    buildTrees(list, grp);
     this.isleQuality(gfx.q);
-    gfx.onQuality((q) => this.isleQuality(q));
+    if (!this._qHook) { this._qHook = true; gfx.onQuality((q) => this.isleQuality(q)); }
     for (const p of PADS) {
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.7, p.r * 0.74, 0.5, 28), MAT.concrete); pad.position.set(p.x, p.y - 0.1, p.z); pad.receiveShadow = true; grp.add(pad);
       const hmark = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), MAT.helipad); hmark.rotation.x = -Math.PI / 2; hmark.position.set(p.x, p.y + 0.2, p.z); grp.add(hmark);
       const bunker = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 8), MAT.concrete); bunker.position.set(p.x + 40, p.y + 1.4, p.z + Math.sign(p.z) * 10); bunker.castShadow = true; grp.add(bunker);
-      const bb = new THREE.Box3().setFromObject(bunker); (this.nearIsland(p.x, p.z) || ISLANDS[0]).solids.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, y0: -50, y1: bb.max.y }); // from below the ground (it sits on a slope) to its roof
+      const bb = new THREE.Box3().setFromObject(bunker); (this.nearIsland(p.x, p.z) || list[0]).solids.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, y0: -50, y1: bb.max.y }); // from below the ground (it sits on a slope) to its roof
     }
-    for (const is of ISLANDS) indexSolids(is);
-    edge.build(gfx.scene); this.edge = edge;
+    for (const is of list) indexSolids(is);
+    if (!this.edge) { edge.build(gfx.scene); this.edge = edge; }
+    edge.setKind(M.edge);
     gfx.scene.add(grp); this.group = grp;
-    ocean.setIslands(ISLANDS, shoreTexture(ISLANDS, 6));
+    if (this.shoreTex) this.shoreTex.dispose();
+    this.shoreTex = shoreTexture(list, 6); ocean.setIslands(list, this.shoreTex); ocean.setSea(M.sea || 1);
+    gfx.setMapLook(M); weather.setMap(M);
+    this.buildMs = Math.round(performance.now() - t0);
+    return true;
   },
   // each frame: which trees are drawn in full, which as far shapes (js/world/trees.js), and the edge of the area (js/world/edge.js)
-  drawIslands(cam, dt = 0) { trees.update(cam); edge.draw(cam, dt, this.t); },
+  drawIslands(cam, dt = 0) { trees.update(cam); landmarks.update(cam, dt, performance.now() / 1000); edge.draw(cam, dt, this.t); weather.update(cam, dt); },
   // a new preset: the near level at its grid step, the far levels sooner or later (QUALITY lod)
   isleQuality(q) {
-    for (const is of ISLANDS) {
+    for (const is of this.islands) {
       if (!is.lod) continue; const L = is.lod.levels, want = q.isle || 1;
       if (L[0].object.userData.step !== want) { const old = L[0].object, m = is.level(want); is.lod.remove(old); old.geometry.dispose(); is.lod.add(m); L[0].object = m; }
       ISLES.lod.at.forEach((d, i) => { L[i + 1].distance = is.r + d * Math.max(0.4, q.lod); });
