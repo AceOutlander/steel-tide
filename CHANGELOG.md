@@ -1,5 +1,13 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.19 (the story)
+
+- **The Steel Tide story:** Extro, the factory nation, strikes Aethia's Outer Isles without warning. A short intro
+  plays on first launch (Skip, Esc or tap to end it), and each map's loading screen shows lore lines from your
+  side's view.
+- **War Report** on the title screen: the war so far, the chapters (more open as you play), each nation's view,
+  Fight here, and Replay the intro.
+
 ## Beta 0.19.18 (three maps, landmarks, night)
 
 - **Three maps, chosen on the Choose your nation screen:** Aethian Outer Isles (green islands with villages, docks,
