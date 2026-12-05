@@ -9,7 +9,8 @@ The home page entry lives in the site repo (`aceoutlander.github.io`, `index.htm
 - No build step. `index.html` loads `js/main.js` as an ES module; an import map points `three` at the copy vendored in
   `vendor/three/` (r180, with the few add-ons the game uses). Nothing is loaded from a CDN.
 - Everything is generated in code: models (`js/units/`), textures and materials (`js/gfx/materials.js`), sound
-  (`js/audio/audio.js`). There are no model, texture or audio files. The only image is the share picture in `assets/`.
+  (`js/audio/audio.js`) and music (`js/audio/music.js`). The files in `assets/` (people, weapons, cosmetics, three CC0
+  sound recordings) are listed in CREDITS.md; there are no music files yet (see "Music").
 - Module map: `js/core` (config, input, save, maths), `js/gfx` (renderer + quality presets, materials, ocean, effects, look: screen effects and rain),
   `js/units` (one model module per unit class + the shared builders), `js/sim` (ship/sub, jet, heli, soldier, weapons, rearming in `rearm.js`,
   AI, crew, player controls and cameras), `js/world` (the maps in `maps.js`; islands: heightmaps in `islands.js`, trees and rocks in `trees.js`, buildings and oil platforms in `landmarks.js`, the area edge in `edge.js`, stars, moon and lightning in `weather.js`; detection, battle flow), `js/ui` (HUD, menus).
@@ -68,6 +69,7 @@ transport, attackheli, marine; add `&dock=1` to start a submarine in the battlec
    Sound: test pages must be silent (`?devtest=1` mutes the game). To check a sound, measure it with
    `await __steelTide.dev.listen(() => __steelTide.audio.gun('heavy', { pos, own: true }), 6)` instead of playing it.
    The marines' guns: `tools/tests/soundshots.js` (`measure`, `sheet` of waveforms and spectrograms, `mix` against the music).
+   The music: `tools/tests/musiccheck.js` (`levels`, `sheet`, `cpu`, `flow`; see "Music").
 4. The push starts the `Deploy to GitHub Pages` workflow (`.github/workflows/pages.yml`), which publishes exactly
    that commit. Wait for it: `gh run list -R AceOutlander/steel-tide -L 1` until it says `completed success`.
    (Pages is set to deploy from GitHub Actions, not from a branch: the branch build skipped or mis-built pushes.)
@@ -843,3 +845,37 @@ Every later phase must also work on a phone: check it at a phone size before pus
   always open; 2 and 3 open after `battles` finished battles, `econ.data.battles`, OR on `date`, whichever comes
   first), the chosen nation's view (`data-wrnation`), Fight here (sets the map, opens the battle set-up) and Replay the
   intro. Pictures: mega-phase2 `i11-*.jpg` (`tools/tests/storyshots.js`).
+
+## Music (item 12, 5 Dec 2026)
+
+- **Where:** `js/audio/music.js` (the manager and our own pieces) and `js/core/musiccfg.js` (every number, placeholders).
+  Neither is in the start-up download: `audio.init()` (the first click) imports music.js, and the music starts there.
+  audio.js only remembers what is wanted (`audio.music('menu' | 'battle' | 'off')`, `audio.screen(name, nation)` from
+  `menus.show`) and hands it to the manager when it exists.
+- **Slots** (`MUSIC`): `menu` (main theme), `menu_aethia`, `menu_extro`, `armory` (Hangar, Armory, Get Credits),
+  `battle` (with a `high` layer), and the stingers `victory` and `defeat`. `MUSIC_SCREENS` maps menu screens to slots
+  (`'nation'`: the side being played: unit select, results, pause, War Report). Other screens play `menu`.
+- **Recordings:** a slot with `file` streams it through an `<audio>` element made the first time the slot is wanted
+  (MediaElementSource). `battle.stems` (`{ base, high }`) are fetched and decoded when first wanted, and started on
+  the same frame. Stinger files are fetched when a battle starts. If a file fails, our own piece plays instead.
+  Recordings must be CC0 (or clearly royalty-free, with the owner's OK), listed in CREDITS.md, OGG/Opus at about 96 kbps.
+  Candidates: `First Test/report/item12-music-candidates.md`.
+- **Our own pieces** (`SONGS` in music.js, Web Audio synthesis): a bar-by-bar sequencer, each slot scheduling itself
+  `MUSIC_RULES.lookahead` s ahead every `tick` ms. It skips ahead rather than piling bars up after held-back timers.
+  The instruments are in the `Kit` class. Drums, metal, cymbal, timpani and pluck are synthesized once per sample rate
+  into short buffers (`makeHits`) and played as one buffer each. Chords share one filter, and the hall reverb is one
+  mono convolver. At a Music slider of zero (`setAudible(false)`), every voice stops and nothing is scheduled. The
+  battle's high layer is not scheduled at all while it is silent.
+- **Crossfades:** `MUSIC_RULES.fade` s between slots. A faded slot stops every voice it started.
+- **Battle intensity:** main.js `fightNow()` sends `audio.fight(metres to the nearest live enemy, kind, seconds since
+  hit)` four times a second in a battle. `audio.small` and `audio.gun` with `own` count as the player firing. The heat
+  (`MUSIC_RULES.heat`: near / hit / fire weights, a rise in `rise` s and a fall in `fall` s) fades the high layer in
+  between `heat.high[0]` and `[1]`.
+- **Stingers:** `battle.finish` calls `audio.stinger('victory' | 'defeat')`. The music ducks to `stinger.duck` under
+  it. With the Music slider at zero, the old short `win` / `lose` effect plays instead.
+- **Voice slider:** Settings, Sound, "Voice volume" (`save.settings.voice`, default 0.8) sets `voiceBus` (to the master).
+  The game has no voice or radio lines yet. A future line connects to `audio.voiceOut`.
+- **Checks (silent):** `tools/tests/musiccheck.js` (`levels()` peak and RMS per slot through the whole chain,
+  `sheet(name)` waveforms and meters, `cpu()` offline render time, `flow()` the live paths: 15 checks, `bytes()`).
+  For a render inside `audio.offline`, use `audio.musicInto(slot, secs, heat)`.
+  At the default sliders (Music 35%): peaks 0.15 to 0.36 and RMS -30 to -26 dBFS for every slot.

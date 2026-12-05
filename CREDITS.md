@@ -23,6 +23,14 @@ inside the ship; the distant crack; the suppressed shot), the spent cases, the r
 the hit tick and the kill sound are all our own Web Audio synthesis (`js/audio/audio.js`, numbers in
 `js/core/soundcfg.js`). No recording is used for them.
 
+## Music
+
+There are no music recordings in the game yet. Every piece is **our own**, composed for Steel Tide and made in code by
+`js/audio/music.js` (Web Audio synthesis and a small sequencer, with no samples): the main theme, Aethia's and Extro's
+menu pieces, the Armory piece, the battle music with its close-fight layer, and the victory and defeat stingers. They
+are placeholders until recordings are chosen. Only CC0 (or, with the owner's OK, clearly royalty-free) music may be
+added. Each track is listed here with its page, author and licence, and lives in `assets/music/`.
+
 ## People
 
 Every person in the game (marines, sailors, officers, pilots, flight-deck crew) is built on the **MakeHuman** human:
