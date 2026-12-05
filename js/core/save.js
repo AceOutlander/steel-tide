@@ -12,7 +12,7 @@ const defaults = () => ({
   // names: the custom names bought for unit types, per nation: { aethia: { corvette: 'DeathBringer' }, extro: {} } (js/core/names.js).
   // guns: the marines' guns (js/core/loadout.js): guns, attachments, reticle colours, shields (sh) and melee weapons (ml) bought, challenge counters, the loadout
   //   saved per nation. A save from before the Gunsmith has none: it gets this empty block, which means "the default guns".
-  econ: { credits: 0, battles: 0, queue: [], owned: [], equip: { aethia: {}, extro: {} }, xp: 0, rankPaid: 1, names: { aethia: {}, extro: {} }, guns: { own: [], att: [], ret: [], sh: [], ml: [], ch: {}, load: {} } },
+  econ: { credits: 0, battles: 0, queue: [], owned: [], equip: { aethia: {}, extro: {} }, xp: 0, rankPaid: 1, names: { aethia: {}, extro: {} }, guns: { own: [], att: [], ret: [], sh: [], ml: [], ch: {}, load: {} }, skins: { items: [], eq: {}, week: -1, n: 0, seq: 0, last: null } },
   // Who the player is. callsign: the name shown with the rank badge ('' until js/core/names.js gives a guest "Sailor####");
   // picked: the player typed it themselves; asked: the first-play prompt has been answered or skipped.
   profile: { callsign: '', picked: false, asked: false },
