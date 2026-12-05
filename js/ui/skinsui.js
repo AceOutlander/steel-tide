@@ -66,7 +66,7 @@ export const skinsUi = {
   tradeList() {
     const t = sk.trade, its = skinInv.items.filter((i) => SKIN[i.s].rarity === t.rarity), nx = nextRarity(t.rarity);
     t.pick = t.pick.filter((u) => its.some((i) => i.u === u));
-    const tiers = RARITIES.slice(0, -1).map((r) => { const n = skinInv.items.filter((i) => SKIN[i.s].rarity === r.id).length; return `<button data-sktier="${r.id}" class="${t.rarity === r.id ? 'on' : ''}" style="color:${r.color}">${r.name}${n ? ` (${n})` : ''}</button>`; }).join('');
+    const tiers = RARITIES.slice(0, -1).map((r) => { const n = skinInv.items.filter((i) => SKIN[i.s].rarity === r.id).length; return `<button data-sktier="${r.id}" class="${t.rarity === r.id ? 'on' : ''}" style="${t.rarity === r.id ? `background:${r.color};border-color:${r.color};color:#10141a` : `color:${r.color}`}">${r.name}${n ? ` (${n})` : ''}</button>`; }).join('');
     return `<p class="hnote">Put in ${TRADEUP.n} skins of one rarity and get one random skin of the next rarity. Free; the ${TRADEUP.n} are used up. Knives come only from Exotic up: ten Elite or higher gun skins give a knife ${Math.round(TRADEUP.knife * 100)}% of the time, and ten knives always give a knife.</p>
       <div class="seg sktiers">${tiers}</div>
       <p class="hnote">${RARITY[t.rarity].name} to <b style="color:${RARITY[nx].color}">${RARITY[nx].name}</b>: picked <b>${t.pick.length}</b> of ${TRADEUP.n}. ${its.length < TRADEUP.n ? `You have ${its.length}.` : ''}</p>

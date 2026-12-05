@@ -33,11 +33,11 @@ export async function pick(id, o = {}) {
   if (o.turn !== undefined) { const p = (await import('../../js/ui/studio.js')).studio; if (p.turntable) p.turntable.rotation.y = o.turn; }
   return menus.showing;
 }
-/** the canvas as it is now (the 3D only), cropped to the middle gap between the two panels */
+/** the canvas as it is now (the 3D only), cropped round the bench (the whole gun, under the panels' edges) */
 async function crop(w = 520, aspect = 0.62) {
   const s = S(), menus = await M(); menus.renderShowroom(0);
   const src = s.gfx.renderer.domElement, d = q('#hdrag').getBoundingClientRect(), k = src.width / innerWidth;
-  const cw = d.width * k * 0.92, ch = cw * aspect, cx = (d.left + d.width / 2) * k, cy = src.height * 0.47;
+  const cw = Math.max(d.width * k * 0.92, src.width * 0.54), ch = cw * aspect, cx = (d.left + d.width / 2) * k, cy = src.height * 0.5;
   const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * aspect); c.getContext('2d').drawImage(src, cx - cw / 2, cy - ch / 2, cw, ch, 0, 0, c.width, c.height); return c;
 }
 export async function sheet(name, ids, o = {}) {
@@ -57,7 +57,10 @@ export async function screen(name, which, o = {}) {
   await wait(60); return S().dev.uishot(name, 'mega-phase2');
 }
 /** hold every animation on the page at t seconds (negative delays, paused), so a picture shows that moment */
-export function hold(t) { for (const n of document.querySelectorAll('.skreveal, .skreveal *')) { const cs = getComputedStyle(n); if (cs.animationName === 'none') continue; const d = cs.animationDelay.split(',').map((x) => parseFloat(x) || 0); n.style.animationDelay = d.map((x) => `${x - t}s`).join(','); n.style.animationPlayState = 'paused'; } }
+export function hold(t) { for (const n of document.querySelectorAll('.skreveal, .skreveal *')) { const cs = getComputedStyle(n); if (cs.animationName === 'none') continue; const d = cs.animationDelay.split(',').map((x) => parseFloat(x) || 0); n.style.animationDelay = d.map((x) => `${x - t}s`).join(','); n.style.animationPlayState = 'paused'; }
+  // the picture (an SVG image of the page) does not run animations: bake the held values in as plain styles
+  const held = [...document.querySelectorAll('.skreveal, .skreveal *')].filter((n) => n.style.animationPlayState === 'paused').map((n) => { const cs = getComputedStyle(n); return [n, cs.opacity, cs.transform, cs.backgroundPosition]; });
+  for (const [n, o, t, b] of held) { n.style.animation = 'none'; n.style.opacity = o; n.style.transform = t; n.style.backgroundPosition = b; } }
 export async function dropStrip(name, id, times = [0.2, 0.6, 0.9, 1.1, 1.4, 1.8, 2.4, 3.2]) {
   const frames = []; for (const t of times) { await screen(null, 'skindrop', { drop: id }); hold(t); await wait(50); frames.push([await S().dev.uishot(null), t]); }
   // the panel only: cropped round the reveal box

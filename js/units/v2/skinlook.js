@@ -133,8 +133,8 @@ const LOOKS = {
     skC = mix(vec3(0.012, 0.018, 0.034), vec3(0.08, 0.16, 0.30), fres * 0.8) * det; skC = mix(skC, vec3(0.62, 0.84, 1.0), crack * 0.6 + frost * 0.6);
     skR = mix(0.08, 0.5, frost + crack * 0.5); skM = 0.25; skE = vec3(0.12, 0.35, 0.7) * crack * 0.35;` },
   glass: { props: { transparent: true }, frag: `
-    skC = vec3(0.8, 0.92, 1.0); skR = 0.03; skM = 0.0; skA = mix(0.3, 0.88, pow(fres, 1.4));
-    float edge = smoothstep(0.55, 1.0, fres); skE = vec3(0.3, 0.45, 0.55) * (0.2 + edge * 0.6) * (0.7 + 0.3 * det);`, add: glassInside },
+    skC = vec3(0.8, 0.92, 1.0); skR = 0.03; skM = 0.0; float dn = 1.0 - 0.75 * smoothstep(0.5, 0.95, -skN.y); skA = mix(0.3, 0.88, pow(fres, 1.4) * dn);
+    float edge = smoothstep(0.55, 1.0, fres); skE = vec3(0.3, 0.45, 0.55) * (0.2 + edge * 0.6 * dn) * (0.7 + 0.3 * det);`, add: glassInside },
   prismatic: { frag: `
     float h = fract(skP.z * 1.4 + skP.y * 2.2 + skF(skP * 8.0) * 0.25 + uSkT * 0.05);
     skC = skHsv(h, 0.62, 0.85) * det; skR = 0.28; skM = 0.55;
@@ -154,8 +154,8 @@ const LOOKS = {
     skC = mix(skC, vec3(0.3, 0.9, 0.85), spot * 0.6); skR = 0.32; skM = 0.1; skE = vec3(0.15, 0.95, 0.85) * spot * (0.45 + 0.5 * breathe);`, add: krakenGrowth },
   phantomtide: { props: { transparent: true }, frag: `
     float m = skF(skP * 12.0 + vec3(0.0, uSkT * 0.15, uSkT * 0.1));
-    skC = mix(vec3(0.45, 0.8, 0.82), vec3(0.85, 0.95, 1.0), m); skR = 0.2; skM = 0.0; skA = clamp(0.28 + pow(fres, 1.5) * 0.6 + m * 0.15, 0.0, 0.85);
-    skE = vec3(0.25, 0.8, 0.85) * (0.5 + 0.6 * pow(fres, 1.5)) * (0.75 + 0.25 * det) * (0.85 + 0.15 * sin(uSkT * 1.4 + skP.z * 20.0));`,
+    skC = mix(vec3(0.45, 0.8, 0.82), vec3(0.85, 0.95, 1.0), m); skR = 0.2; skM = 0.0; float dn = 1.0 - 0.75 * smoothstep(0.5, 0.95, -skN.y); skA = clamp(0.42 + pow(fres, 1.5) * 0.5 * dn + m * 0.15, 0.0, 0.9);
+    skE = vec3(0.3, 0.9, 0.95) * (0.75 + 0.8 * pow(fres, 1.5) * dn) * (0.75 + 0.25 * det) * (0.85 + 0.15 * sin(uSkT * 1.4 + skP.z * 20.0));`,
     // the parts float apart and drift back: the stock backward, the handguard down, the receiver's lower half outward (<= 12 mm)
     vert: `float dr = 0.5 + 0.5 * sin(uSkT * 0.9);
     if (position.z > 0.14) transformed.z += 0.011 * dr;
@@ -182,7 +182,7 @@ const LOOKS = {
   abyss: { props: { transparent: true }, frag: `
     float n = skF(skP * 90.0 + vec3(0.0, uSkT * 0.2, 0.0));
     skC = mix(vec3(0.0, 0.01, 0.03), vec3(0.03, 0.08, 0.2), n); skR = 0.05; skM = 0.2; skA = clamp(0.55 + fres * 0.45, 0.0, 1.0);
-    skE = vec3(0.05, 0.25, 0.9) * (0.25 + 0.5 * n * (0.6 + 0.4 * sin(uSkT * 1.5)));`, handle: `skC = vec3(0.02, 0.02, 0.04) * det; skR = 0.3; skM = 0.6; skE = vec3(0.05, 0.2, 0.7) * smoothstep(0.7, 1.0, fres) * 0.5;`, add: motes },
+    skE = vec3(0.1, 0.4, 1.0) * (0.35 + 0.9 * n * (0.6 + 0.4 * sin(uSkT * 1.5))) + vec3(0.2, 0.6, 1.0) * pow(fres, 2.0) * 0.6;`, handle: `skC = vec3(0.02, 0.02, 0.04) * det; skR = 0.3; skM = 0.6; skE = vec3(0.05, 0.25, 0.8) * (0.12 + smoothstep(0.6, 1.0, fres) * 0.6);`, add: motes },
   gilded: { frag: `
     float sc = smoothstep(0.04, 0.0, abs(sin(skP.z * 260.0 + sin(skP.y * 300.0) * 2.4)) * 0.06 + abs(skF(skP * 80.0) - 0.5) * 0.3 - 0.008);
     skC = mix(vec3(1.0, 0.78, 0.36), vec3(0.45, 0.3, 0.1), sc) * det; skR = mix(0.16, 0.45, sc); skM = 1.0;`, handle: `
