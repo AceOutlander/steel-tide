@@ -3,6 +3,7 @@
 // pattern can repeat, and every layer fades out before it gets smaller than a pixel (no shimmer far away).
 import * as THREE from 'three';
 import { gfx } from './renderer.js';
+import { ISLES } from '../world/islands.js';
 
 const G = 9.81;
 // The open sea out to the horizon (placeholder: invented values, tuned by eye on the test PC). earthR: the radius (m) the far
@@ -73,7 +74,7 @@ uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform sampl
 uniform vec3 uFogColor; uniform float uFogDensity; uniform float uFar; uniform vec3 uDeep; uniform vec3 uScatter; uniform vec3 uShallow; uniform vec3 uHorizon; uniform vec3 uZenith;
 uniform vec4 uWave[NW]; uniform vec3 uWaveB[NW]; uniform float uCw[NW]; uniform vec4 uBend[NW]; uniform vec2 uCap;
 uniform vec4 uShipA[${MAX_SHIPS}]; uniform vec4 uShipB[${MAX_SHIPS}]; uniform int uShipCount; uniform vec4 uHoleA; uniform vec4 uHoleB;
-uniform vec4 uIsl[${MAX_ISL}]; uniform int uIslCount; uniform vec4 uSplash[${MAX_SPLASH}]; uniform int uSplashCount; uniform float uUnder; uniform vec4 uFlash[2];
+uniform vec4 uIsl[${MAX_ISL}]; uniform int uIslCount; uniform sampler2D uShore; uniform vec4 uSplash[${MAX_SPLASH}]; uniform int uSplashCount; uniform float uUnder; uniform vec4 uFlash[2];
 uniform vec3 uHzn;
 varying vec3 vWorld;
 
@@ -161,13 +162,22 @@ DETAIL_OCTAVES
     if (cap > 0.0) cap *= 0.8 * smoothstep(0.3, 0.62, noised(vec2(${WC} * uv.x + ${WS} * uv.y, (${WC} * uv.y - ${WS} * uv.x) * 0.4) / 13.0 + vec2(uTime * 0.03, 1.7)).x);
     foam += cap * capFade;
   }
-  float shallow = 0.0;
+  // the shallows round the islands, from the real ground under the water (uShore: one tile a island, its heightmap packed
+  // into a byte, see js/world/islands.js shoreTexture): turquoise over sand, darker coral reefs, and surf where it shoals
+  float shallow = 0.0, depth = 99.0, reef = 0.0, sandy = 0.0;
   for (int i = 0; i < ${MAX_ISL}; i++) {
     if (i >= uIslCount) break;
-    float d = distance(uv, uIsl[i].xy) / uIsl[i].z; shallow = max(shallow, 1.0 - smoothstep(0.95, 1.5, d));
-    // surf: bands that roll in toward the beach
-    float band = (1.0 - smoothstep(0.985, 1.075, d)) * smoothstep(0.9, 0.985, d);
-    if (band > 0.0) foam += band * (0.5 + 0.45 * sin(d * uIsl[i].z * 0.3 + uTime * 0.8 + gust * 9.0));
+    vec2 q = (uv - uIsl[i].xy) * uIsl[i].z;
+    if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) depth = min(depth, -(texture2D(uShore, vec2((uIsl[i].w + q.x) / ${MAX_ISL}.0, q.y)).r * SHORE_SPAN + SHORE_LO));
+  }
+  if (depth < 40.0) {
+    shallow = 1.0 - smoothstep(0.6, 18.0, depth); sandy = 1.0 - smoothstep(0.3, 5.0, depth);
+    reef = smoothstep(0.56, 0.72, noised(uv / 21.0 + 3.7).x * 0.75 + noised(uv / 5.3).x * 0.25) * (1.0 - smoothstep(2.0, 10.0, depth)) * smoothstep(0.4, 1.5, depth);
+    // surf: lines of breaking water rolling in over the last few metres, and the wash where the water meets the land
+    float sb = 1.0 - smoothstep(0.0, 3.4, depth);
+    if (sb > 0.0) foam += sb * smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(depth * 2.3 + uTime * 1.25 + gust * 6.0)) * (0.55 + 0.45 * noised(uv / 7.0 + uTime * 0.05).x) + (1.0 - smoothstep(0.0, 0.8, depth)) * 0.55;
+    // spray round rocks and reef heads just under the surface
+    foam += reef * (1.0 - smoothstep(0.4, 1.4, depth)) * 0.5;
   }
   for (int i = 0; i < ${MAX_SHIPS}; i++) {
     if (i >= uShipCount) break;
@@ -204,7 +214,8 @@ DETAIL_OCTAVES
   float thin = smoothstep(0.1, 2.0, h) * (0.35 + 0.65 * (1.0 - max(dot(Nb, V), 0.0)));
   float through = pow(max(dot(V, -uSunDir), 0.0), 3.0);
   body += uScatter * (0.10 * pow(1.0 - ndv, 2.0) + 0.05 * smoothstep(0.3, 2.2, h) + 0.62 * thin * through);
-  body = mix(body, uShallow * (0.6 + 0.5 * sunB), shallow * 0.75);
+  vec3 shal = mix(uShallow, vec3(0.16, 0.5, 0.44), sandy) * (1.0 - 0.5 * reef) + vec3(0.04, 0.02, 0.0) * reef;
+  body = mix(body, shal * (0.6 + 0.5 * sunB), shallow * 0.8);
   body = mix(body, uScatter * (0.9 + 0.9 * sunB), clamp(foam * 0.55 + air * 0.42, 0.0, 0.55));   // aerated water under and around foam
   vec3 col = mix(body, refl, fres * (1.0 - shallow * 0.3));
   // sun glitter: where the slope of the water lines the sun up with the eye. Slopes finer than a pixel widen it into a soft path.
@@ -227,7 +238,8 @@ DETAIL_OCTAVES
 }`;
 // ripple layers and sharpest highlight per water level (0 = Fast Graphics, 1 = Low, 2 = Medium and up)
 const LEVELS = [{ oct: 3, glint: 0.0035 }, { oct: 4, glint: 0.0012 }, { oct: 5, glint: 0.0007 }];
-const fragFor = (lvl) => frag.replace('DETAIL_OCTAVES', octaves(LEVELS[lvl].oct)).replace('GLINT_BASE', f(LEVELS[lvl].glint, 4));
+const fragFor = (lvl) => frag.replace('DETAIL_OCTAVES', octaves(LEVELS[lvl].oct)).replace('GLINT_BASE', f(LEVELS[lvl].glint, 4))
+  .replace('SHORE_SPAN', f(ISLES.shore.hi - ISLES.shore.lo, 2)).replace('SHORE_LO', f(ISLES.shore.lo, 2));
 
 // The sea beyond the wave grid, out to the real horizon: a wide disc that follows the camera, drawn after the sky and before
 // the wave grid (renderOrder -3), never clipped by the far plane (its depth is pinned just inside it, like the sky's) and
@@ -295,7 +307,7 @@ export const ocean = {
       uDeep: { value: new THREE.Color(0.004, 0.044, 0.066) }, uScatter: { value: new THREE.Color(0.012, 0.19, 0.2) }, uShallow: { value: new THREE.Color(0.03, 0.36, 0.34) },
       uHorizon: { value: new THREE.Color(0.55, 0.7, 0.85) }, uZenith: { value: new THREE.Color(0.12, 0.3, 0.62) },
       uShipA: { value: Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4()) }, uShipB: { value: Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4()) }, uShipCount: { value: 0 }, uHoleA: { value: new THREE.Vector4() }, uHoleB: { value: new THREE.Vector4() },
-      uIsl: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(0, 0, 1, 0)) }, uIslCount: { value: 0 },
+      uIsl: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(0, 0, 1, 0)) }, uIslCount: { value: 0 }, uShore: { value: null },
       uSplash: { value: Array.from({ length: MAX_SPLASH }, () => new THREE.Vector4(0, 0, 1, 0)) }, uSplashCount: { value: 0 }, uUnder: { value: 0 }, uHzn: { value: new THREE.Vector3(SEA.haze, SEA.hazeAngle, SEA.hazeFrom) }, uFlash: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     };
     this.mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vert, fragmentShader: fragFor(2), side: THREE.DoubleSide, defines: { WATER: 2 } });
@@ -319,7 +331,12 @@ export const ocean = {
     if (this.mat.defines.WATER !== lvl) { this.mat.defines.WATER = lvl; this.mat.fragmentShader = fragFor(lvl); this.mat.needsUpdate = true; }
     this.maxWakes = q.wakes;
   },
-  setIslands(list) { const u = this.mat.uniforms; list.slice(0, MAX_ISL).forEach((is, i) => u.uIsl.value[i].set(is.x, is.z, is.r, 0)); u.uIslCount.value = Math.min(list.length, MAX_ISL); },
+  // the islands' shallow-water map (js/world/islands.js shoreTexture: is.shoreTile says where each island's tile is)
+  setIslands(list, tex) {
+    const u = this.mat.uniforms; u.uShore.value = tex;
+    list.slice(0, MAX_ISL).forEach((is, i) => { const t = is.shoreTile; u.uIsl.value[i].set(t.x0, t.z0, t.inv, t.tile); });
+    u.uIslCount.value = Math.min(list.length, MAX_ISL);
+  },
   // the opening in the sea for a ship with rooms below the waterline: ship = { pos, yaw }, hole = { x0, x1, z0, z1 } in its frame (null = none)
   setHole(ship, hole) { const u = this.mat.uniforms; if (!ship) { u.uHoleA.value.set(0, 0, 0, 0); return; } u.uHoleA.value.set(ship.pos.x, ship.pos.z, -Math.sin(ship.yaw), -Math.cos(ship.yaw)); u.uHoleB.value.set(hole.x0, hole.x1, hole.z0, hole.z1); },
   // a gun flash lighting the water: slot 0 or 1, where it is, how bright (0 = off)

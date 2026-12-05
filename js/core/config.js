@@ -103,14 +103,15 @@ export const REARM = {
 
 // prCap: the most device pixels drawn per CSS pixel (under 1: that fraction of the CSS size). px: a hard limit on the
 // pixels drawn a frame, whatever the screen (Mobile only). lod: how far the near models are kept (x each unit's own
-// distance). parked: the share of a carrier's parked aircraft that is drawn. `mobile` is the floor: phones and tablets start on it (js/gfx/perf.js) and the quality guard stops at it.
+// distance). parked: the share of a carrier's parked aircraft that is drawn. isle: the island ground's grid step near the camera (in
+// heightmap cells, js/world/islands.js); treeNear / treeFar: trees drawn in full / as far shapes / not at all past (m, placeholder). `mobile` is the floor: phones and tablets start on it (js/gfx/perf.js) and the quality guard stops at it.
 export const QUALITY = {
-  mobile: { label: 'Mobile', shadows: 0, post: false, tex: 256, aniso: 2, prCap: 0.75, px: 420000, ocean: 40, view: 6500, fog: 2.2, particles: 0.25, crew: 0.2, lod: 0.3, wakes: 3, water: 0, simpleWater: true, clouds: false, parked: 0.5 },
-  fast: { label: 'Fast', shadows: 0, post: false, tex: 256, aniso: 4, prCap: 0.8, ocean: 44, view: 7500, fog: 2.0, particles: 0.35, crew: 0.3, lod: 0.45, wakes: 4, water: 0, simpleWater: true, clouds: false },
-  low: { label: 'Low', shadows: 0, post: false, tex: 512, aniso: 8, prCap: 1, ocean: 80, view: 13000, fog: 1.25, particles: 0.6, crew: 0.5, lod: 0.75, wakes: 8, water: 1, simpleWater: false, clouds: true },
-  medium: { label: 'Medium', shadows: 1024, post: false, finish: true, tex: 1024, aniso: 16, prCap: 1.25, ocean: 112, view: 18000, fog: 1, particles: 0.85, crew: 0.8, lod: 1, wakes: 12, water: 2, simpleWater: false, clouds: true },
-  high: { label: 'High', shadows: 2048, post: true, finish: true, ssao: 8, rays: 20, tex: 1024, aniso: 16, prCap: 1.5, ocean: 128, view: 22000, fog: 1, particles: 1, crew: 1, lod: 1.3, wakes: 16, water: 2, simpleWater: false, clouds: true },
-  ultra: { label: 'Ultra', shadows: 4096, post: true, finish: true, ssao: 12, rays: 32, tex: 2048, aniso: 16, prCap: 2, ocean: 160, view: 24000, fog: 0.9, particles: 1.4, crew: 1.3, lod: 1.8, wakes: 16, water: 2, simpleWater: false, clouds: true },
+  mobile: { label: 'Mobile', isle: 3, treeNear: 260, treeFar: 2400, shadows: 0, post: false, tex: 256, aniso: 2, prCap: 0.75, px: 420000, ocean: 40, view: 6500, fog: 2.2, particles: 0.25, crew: 0.2, lod: 0.3, wakes: 3, water: 0, simpleWater: true, clouds: false, parked: 0.5 },
+  fast: { label: 'Fast', isle: 3, treeNear: 300, treeFar: 2800, shadows: 0, post: false, tex: 256, aniso: 4, prCap: 0.8, ocean: 44, view: 7500, fog: 2.0, particles: 0.35, crew: 0.3, lod: 0.45, wakes: 4, water: 0, simpleWater: true, clouds: false },
+  low: { label: 'Low', isle: 2, treeNear: 450, treeFar: 4000, shadows: 0, post: false, tex: 512, aniso: 8, prCap: 1, ocean: 80, view: 13000, fog: 1.25, particles: 0.6, crew: 0.5, lod: 0.75, wakes: 8, water: 1, simpleWater: false, clouds: true },
+  medium: { label: 'Medium', isle: 1, treeNear: 650, treeFar: 5500, shadows: 1024, post: false, finish: true, tex: 1024, aniso: 16, prCap: 1.25, ocean: 112, view: 18000, fog: 1, particles: 0.85, crew: 0.8, lod: 1, wakes: 12, water: 2, simpleWater: false, clouds: true },
+  high: { label: 'High', isle: 1, treeNear: 800, treeFar: 6500, shadows: 2048, post: true, finish: true, ssao: 8, rays: 20, tex: 1024, aniso: 16, prCap: 1.5, ocean: 128, view: 22000, fog: 1, particles: 1, crew: 1, lod: 1.3, wakes: 16, water: 2, simpleWater: false, clouds: true },
+  ultra: { label: 'Ultra', isle: 1, treeNear: 1000, treeFar: 8000, shadows: 4096, post: true, finish: true, ssao: 12, rays: 32, tex: 2048, aniso: 16, prCap: 2, ocean: 160, view: 24000, fog: 0.9, particles: 1.4, crew: 1.3, lod: 1.8, wakes: 16, water: 2, simpleWater: false, clouds: true },
 };
 
 // How the other side's crews shoot, by difficulty. spread: gun scatter multiplier; react: seconds from picking a target to

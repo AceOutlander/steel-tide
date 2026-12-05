@@ -16,6 +16,9 @@ export const VIEWS = {
   map: { p: [0, 7000, 7600], l: [0, 0, -600], fov: 70, t: 'from 7 km up: the whole map' },
   island: { p: [560, 620, 980], l: [0, 20, 40], fov: 60, t: 'the centre island from 600 m up' },
   shore: { p: [-120, 40, 720], l: [-40, 6, 380], fov: 65, t: 'the shore of the centre island, 40 m up' },
+  // (added after the before pictures: no before of these two)
+  isles: { p: [1500, 650, -1100], l: [2900, 30, -2900], fov: 60, t: 'the north-east island from 650 m up' },
+  ground: { p: [30, 12, 300], l: [-120, 14, 120], fov: 70, t: 'on the centre island, near the Aethian pad' },
 };
 
 function look(v) {

@@ -212,7 +212,7 @@ export const app = {
     ocean.setHole(holeShip, holeShip && holeShip.model.interior.hole);
     const wy = waveHeight(cp.x, cp.z), under = holeShip && world.insideShip(cp) ? 0 : wy - cp.y;
     gfx.setUnderwater(under > 0.05 ? under : 0); audio.setUnderwater(under > 0.05);
-    ocean.update(sim ? dt : 0, cam);
+    ocean.update(sim ? dt : 0, cam); world.drawIslands(cam);
     if (sim) { fx.update(dt); wrecks.update(dt, cp); crew.update(dt, cp); if (under > 0.05 && Math.random() < 0.3) { cam.getWorldDirection(_a); _b.copy(cp).addScaledVector(_a, 6 + Math.random() * 14); _b.x += (Math.random() - 0.5) * 16; _b.y += (Math.random() - 0.5) * 8; _b.z += (Math.random() - 0.5) * 16; fx.bubbles(_b, 0.6); } }
     const focus = pu && this.state !== 'menu' && this.state !== 'select' ? (pu.kind === 'soldier' && pu.on ? pu.on : pu) : world.carriers[world.playerNation];
     if (focus) gfx.focusShadow(pu && pu.kind === 'soldier' ? pu.pos : focus.pos, focus.dims ? Math.max(focus.dims.length * 0.62, 40) : 60);

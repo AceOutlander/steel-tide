@@ -5,25 +5,22 @@ import { ocean } from '../gfx/ocean.js';
 import { MAT } from '../gfx/materials.js';
 import { mulberry32, sstep, clamp, inZones } from '../core/util.js';
 import { NATIONS } from '../core/config.js';
+import { ISLES, generate, heightAt, buildMesh, groundMaterial, shoreTexture } from './islands.js';
+import { buildTrees, indexSolids, trees } from './trees.js';
 
 const _in = new THREE.Vector3();
+// The islands: where, how big (r: rough radius, m), how high the peak (h, m) and the seed their heightmap is made from
+// (js/world/islands.js). Same seed, same island for every player.
 const ISLANDS = [
-  { x: 0, z: 0, r: 640, h: 58, s: 1.3 }, { x: -3700, z: -1250, r: 430, h: 74, s: 4.1 }, { x: 3500, z: 1450, r: 390, h: 50, s: 2.2 },
-  { x: 2900, z: -2900, r: 300, h: 92, s: 5.7 }, { x: -2800, z: 2700, r: 340, h: 42, s: 0.4 },
+  { x: 0, z: 0, r: 640, h: 58, seed: 1301 }, { x: -3700, z: -1250, r: 430, h: 74, seed: 4102 }, { x: 3500, z: 1450, r: 390, h: 50, seed: 2203 },
+  { x: 2900, z: -2900, r: 300, h: 92, seed: 5704 }, { x: -2800, z: 2700, r: 340, h: 42, seed: 405 },
 ];
 // landing zones on the centre island (flat pads) where marines fight; index 0 is nearer Aethia (+z), 1 nearer Extro (-z)
 export const PADS = [{ x: 60, z: 330, r: 34, y: 9 }, { x: -60, z: -330, r: 34, y: 9 }];
+ISLANDS[0].pads = PADS;
+for (const is of ISLANDS) generate(is);
 
-function islandH(is, x, z) {
-  const dx = x - is.x, dz = z - is.z, d = Math.hypot(dx, dz);
-  if (d > is.r * 1.7) return -90;
-  const ang = Math.atan2(dz, dx);
-  const rr = is.r * (1 + 0.15 * Math.sin(3 * ang + is.s) + 0.08 * Math.sin(7 * ang + is.s * 2.3) + 0.035 * Math.sin(13 * ang + is.s));
-  const t = 1 - d / rr;
-  if (t <= 0) return Math.max(-90, t * 75);
-  const ridge = 0.72 + 0.28 * Math.sin(d * 0.021 + ang * 4 + is.s) * Math.sin(ang * 2.3 + is.s);
-  return 2.6 * sstep(0, 0.07, t) + is.h * Math.pow(sstep(0.07, 0.95, t), 1.5) * ridge;
-}
+function islandH(is, x, z) { const y = heightAt(is, x, z); return y === null ? ISLES.floor : y; }
 
 export const world = {
   lost: [], // enemy contacts just lost: { x, z, t, nation, unit }
@@ -63,53 +60,46 @@ export const world = {
   score: { aethia: 0, extro: 0 }, over: null, nextId: 1,
 
   terrain(x, z) {
-    let best = -90;
+    let best = ISLES.floor;
     for (let i = 0; i < ISLANDS.length; i++) { const h = islandH(ISLANDS[i], x, z); if (h > best) best = h; }
-    if (best > -5 && Math.abs(x) < 200 && Math.abs(z) < 420) for (const p of PADS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r * 1.6) best = best + (p.y - best) * (1 - sstep(p.r, p.r * 1.6, d)); }
     return best;
   },
   nearIsland(x, z, margin = 0) { for (const is of ISLANDS) { if (Math.hypot(x - is.x, z - is.z) < is.r * 1.22 + margin) return is; } return null; },
 
+  // the island meshes: one LOD a island (near: the preset's grid step, QUALITY isle; then ISLES.lod's coarser steps), the
+  // trees and rocks (js/world/trees.js), the pads, and the sea's shallow-water map
   buildIslands() {
-    const rnd = mulberry32(99), grp = new THREE.Group();
-    const treeGeo = new THREE.ConeGeometry(2.6, 9, 6); treeGeo.translate(0, 5.5, 0);
-    const trunks = []; const dummy = new THREE.Object3D();
+    const grp = new THREE.Group(), mat = groundMaterial();
     for (const is of ISLANDS) {
       is.solids = []; // what people on foot cannot walk through (js/sim/surface.js blockedWorld): { x, z, r, y0, y1 } or { x0, x1, z0, z1, y0, y1 }
-      const RINGS = 30, SEG = 84, pos = [], col = [], uv = [], idx = [];
-      const c = new THREE.Color();
-      for (let i = 0; i <= RINGS; i++) for (let j = 0; j <= SEG; j++) {
-        const rr = (i / RINGS) * is.r * 1.55, a = (j / SEG) * Math.PI * 2, x = is.x + Math.cos(a) * rr, z = is.z + Math.sin(a) * rr, y = this.terrain(x, z);
-        pos.push(x, Math.max(y, -40), z); uv.push(x / 14, z / 14);
-        const slope = Math.abs(this.terrain(x + 3, z) - y) + Math.abs(this.terrain(x, z + 3) - y), n = rnd() * 0.06;
-        if (y < 0.4) c.setRGB(0.42 + n, 0.38 + n, 0.27); else if (y < 3.2) c.setRGB(0.78 + n, 0.71 + n, 0.5);
-        else if (slope > 3.4 || y > is.h * 0.78) c.setRGB(0.36 + n, 0.34 + n, 0.31); else c.setRGB(0.2 + n, 0.36 + n * 2, 0.14);
-        col.push(c.r, c.g, c.b);
-      }
-      for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEG; j++) { const a = i * (SEG + 1) + j, b = a + 1, d = a + SEG + 1, e = d + 1; idx.push(a, b, d, b, e, d); }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, MAT.island); m.receiveShadow = true; grp.add(m);
-      const nTrees = Math.round(is.r * 0.28);
-      for (let k = 0; k < nTrees; k++) {
-        const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * is.r * 0.9, x = is.x + Math.cos(a) * rr, z = is.z + Math.sin(a) * rr, y = this.terrain(x, z);
-        if (y < 4 || y > is.h * 0.7) continue;
-        if (is === ISLANDS[0] && PADS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * 1.8)) continue;
-        dummy.position.set(x, y - 0.5, z); dummy.scale.setScalar(0.7 + rnd() * 0.9); dummy.rotation.y = rnd() * 6; dummy.updateMatrix(); trunks.push(dummy.matrix.clone());
-        const sc = dummy.scale.x; is.solids.push({ x, z, r: 2.2 * sc, y0: y - 1, y1: y - 0.5 + 10 * sc }); // the foliage reaches the ground: people walk round a tree
-      }
+      const lod = new THREE.LOD(); lod.position.set(is.x, 0, is.z); lod.autoUpdate = true;
+      const level = (step) => { const m = new THREE.Mesh(buildMesh(is, step), mat); m.position.set(-is.x, 0, -is.z); m.receiveShadow = true; m.userData.step = step; return m; };
+      lod.addLevel(level(gfx.q.isle || 1), 0);
+      ISLES.lod.steps.forEach((st, i) => lod.addLevel(level(st), is.r + ISLES.lod.at[i]));
+      is.lod = lod; is.level = level; grp.add(lod);
     }
-    const trees = new THREE.InstancedMesh(treeGeo, MAT.foliage, trunks.length);
-    trunks.forEach((m, i) => trees.setMatrixAt(i, m)); trees.castShadow = true; grp.add(trees);
+    buildTrees(ISLANDS, grp, (x, z) => this.terrain(x, z));
+    this.isleQuality(gfx.q);
+    gfx.onQuality((q) => this.isleQuality(q));
     for (const p of PADS) {
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.7, p.r * 0.74, 0.5, 28), MAT.concrete); pad.position.set(p.x, p.y - 0.1, p.z); pad.receiveShadow = true; grp.add(pad);
       const hmark = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), MAT.helipad); hmark.rotation.x = -Math.PI / 2; hmark.position.set(p.x, p.y + 0.2, p.z); grp.add(hmark);
       const bunker = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 8), MAT.concrete); bunker.position.set(p.x + 40, p.y + 1.4, p.z + Math.sign(p.z) * 10); bunker.castShadow = true; grp.add(bunker);
       const bb = new THREE.Box3().setFromObject(bunker); (this.nearIsland(p.x, p.z) || ISLANDS[0]).solids.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, y0: -50, y1: bb.max.y }); // from below the ground (it sits on a slope) to its roof
     }
+    for (const is of ISLANDS) indexSolids(is);
     gfx.scene.add(grp); this.group = grp;
-    ocean.setIslands(ISLANDS);
+    ocean.setIslands(ISLANDS, shoreTexture(ISLANDS, 6));
+  },
+  // each frame: which trees are drawn in full, which as far shapes (js/world/trees.js)
+  drawIslands(cam) { trees.update(cam); },
+  // a new preset: the near level at its grid step, the far levels sooner or later (QUALITY lod)
+  isleQuality(q) {
+    for (const is of ISLANDS) {
+      if (!is.lod) continue; const L = is.lod.levels, want = q.isle || 1;
+      if (L[0].object.userData.step !== want) { const old = L[0].object, m = is.level(want); is.lod.remove(old); old.geometry.dispose(); is.lod.add(m); L[0].object = m; }
+      ISLES.lod.at.forEach((d, i) => { L[i + 1].distance = is.r + d * Math.max(0.4, q.lod); });
+    }
   },
 
   add(u) { if (this.onAdd) this.onAdd(u); u.id = this.nextId++; this.units.push(u); if (u.root) gfx.scene.add(u.root); return u; },

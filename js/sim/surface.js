@@ -41,8 +41,9 @@ function ledge(decks, x, y, z) {
 export function blockedWorld(x, y, z, pad = 0.35) {
   const IS = world.islands, yy = y + 0.4; hit.ring = hit.box = null; if (!collide.full) return false;
   for (let k = 0; k < IS.length; k++) {
-    const is = IS[k], L = is.solids; if (!L) continue;
+    const is = IS[k]; let L = is.solids; if (!L) continue;
     const dx0 = x - is.x, dz0 = z - is.z, R = is.r * 1.7; if (dx0 * dx0 + dz0 * dz0 > R * R) continue;
+    const G = is.sgrid; if (G) { L = G.map.get(G.key(Math.floor(x / G.cell), Math.floor(z / G.cell))); if (!L) continue; } // (the cell's own list: js/world/trees.js indexSolids)
     for (let i = 0; i < L.length; i++) {
       const s = L[i]; if (yy < s.y0 || yy >= s.y1) continue;
       if (s.r !== undefined) { const dx = x - s.x, dz = z - s.z, rr = s.r + pad; if (dx * dx + dz * dz < rr * rr) { hit.ring = s; return true; } }
