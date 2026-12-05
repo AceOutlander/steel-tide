@@ -5,6 +5,10 @@ import * as THREE from 'three';
 import { gfx } from './renderer.js';
 
 const G = 9.81;
+// The open sea out to the horizon (placeholder: invented values, tuned by eye on the test PC). earthR: the radius (m) the far
+// sea curves down with; haze: how far the far sea's colour turns from the fog toward the sky's own horizon (0..1), on the
+// near sea too within hazeAngle (sine of the angle below the horizon) once it is hazeFrom..6x hazeFrom metres away.
+export const SEA = { placeholder: true, earthR: 6371000, haze: 0.85, hazeAngle: 0.03, hazeFrom: 900 };
 const WIND = 0.5; // direction the sea runs toward (rad, from +X toward +Z)
 // the swell: direction offset from the wind (rad), wavelength (m), amplitude (m). Longest first.
 const SPEC = [[0.10, 173, 0.78], [-0.42, 127, 0.60], [0.55, 89, 0.46], [-0.18, 61, 0.36], [0.80, 41, 0.25], [-0.70, 27, 0.17], [0.30, 17, 0.105], [-1.05, 10.5, 0.062]];
@@ -70,6 +74,7 @@ uniform vec3 uFogColor; uniform float uFogDensity; uniform float uFar; uniform v
 uniform vec4 uWave[NW]; uniform vec3 uWaveB[NW]; uniform float uCw[NW]; uniform vec4 uBend[NW]; uniform vec2 uCap;
 uniform vec4 uShipA[${MAX_SHIPS}]; uniform vec4 uShipB[${MAX_SHIPS}]; uniform int uShipCount; uniform vec4 uHoleA; uniform vec4 uHoleB;
 uniform vec4 uIsl[${MAX_ISL}]; uniform int uIslCount; uniform vec4 uSplash[${MAX_SPLASH}]; uniform int uSplashCount; uniform float uUnder; uniform vec4 uFlash[2];
+uniform vec3 uHzn;
 varying vec3 vWorld;
 
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -213,6 +218,9 @@ DETAIL_OCTAVES
   for (int i = 0; i < 2; i++) { if (uFlash[i].w > 0.0) { vec3 fl = uFlash[i].xyz - vWorld; float fq = dot(fl, fl); col += vec3(1.0, 0.6, 0.26) * uFlash[i].w * (0.3 + 0.7 * max(dot(Nb, fl * inversesqrt(fq)), 0.0)) / (1.0 + fq / 1600.0); } }
   float fog = max(1.0 - exp(-uFogDensity * uFogDensity * dist * dist), smoothstep(0.55, 0.97, dist / uFar));
   col = mix(col, uFogColor, fog);
+  // horizon haze: the last few degrees below the horizon turn to the sky's own colour there, as the far sea does (skirt)
+  float hzn = (1.0 - smoothstep(0.0, uHzn.y, V.y)) * smoothstep(uHzn.z, uHzn.z * 6.0, dist) * uHzn.x;
+  if (hzn > 0.001) col = mix(col, min(textureLod(uSky, normalize(vec3(-V.x, 0.015, -V.z)), 2.0).rgb, vec3(4.0)), hzn);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -220,6 +228,43 @@ DETAIL_OCTAVES
 // ripple layers and sharpest highlight per water level (0 = Fast Graphics, 1 = Low, 2 = Medium and up)
 const LEVELS = [{ oct: 3, glint: 0.0035 }, { oct: 4, glint: 0.0012 }, { oct: 5, glint: 0.0007 }];
 const fragFor = (lvl) => frag.replace('DETAIL_OCTAVES', octaves(LEVELS[lvl].oct)).replace('GLINT_BASE', f(LEVELS[lvl].glint, 4));
+
+// The sea beyond the wave grid, out to the real horizon: a wide disc that follows the camera, drawn after the sky and before
+// the wave grid (renderOrder -3), never clipped by the far plane (its depth is pinned just inside it, like the sky's) and
+// writing no depth, so it can never hide anything. It bends down with the Earth's curve, so from high up the sea meets
+// the sky at a true horizon below eye level instead of ending in a straight cut. Its colour is the haze of the wave grid's
+// far edge (the fog), turning into the sky's own colour at the horizon in that direction, with the sun's glitter path.
+const skirtVert = /* glsl */`
+uniform float uCurve;
+varying vec3 vWorld; varying float vDepth;
+void main(){
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vec2 r = wp.xz - cameraPosition.xz; wp.y -= dot(r, r) * uCurve;
+  vWorld = wp.xyz; vec4 vp = viewMatrix * wp; vDepth = -vp.z;
+  gl_Position = projectionMatrix * vp; gl_Position.z = gl_Position.w * 0.99999;
+}`;
+const skirtFrag = /* glsl */`
+uniform vec3 uFogColor; uniform float uFar; uniform samplerCube uSky; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uHaze; uniform float uUnder;
+varying vec3 vWorld; varying float vDepth;
+void main(){
+  if (uUnder > 0.5) discard;
+  vec3 toCam = cameraPosition - vWorld; float dist = length(toCam); vec3 V = toCam / dist;
+  vec3 skyH = min(textureLod(uSky, normalize(vec3(-V.x, 0.015, -V.z)), 2.0).rgb, vec3(4.0));
+  // the wave grid ends in the fog colour where the far plane cuts it; past that the haze turns to the sky's horizon colour
+  vec3 col = mix(uFogColor, skyH, smoothstep(1.0, 2.6, vDepth / uFar) * uHaze);
+  // the sun's path on the far water: a soft column of glitter under the sun
+  vec3 H = normalize(V + uSunDir);
+  col += uSunColor * 0.6 * pow(max(H.y, 0.0), 900.0) * smoothstep(0.0, 0.25, uSunDir.y + 0.05);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+function skirtGeometry() {
+  const R = [0, 400, 1500, 5000, 12000, 25000, 50000, 100000, 200000, 400000], S = 72, pos = [], idx = [];
+  for (const r of R) for (let j = 0; j < S; j++) { const a = (j / S) * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+  for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < S; j++) { const a = i * S + j, b = i * S + (j + 1) % S, c = a + S, d = b + S; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+}
 
 function gridGeometry(N) {
   // uniform fine cells near the camera, geometrically growing rings beyond
@@ -251,12 +296,15 @@ export const ocean = {
       uHorizon: { value: new THREE.Color(0.55, 0.7, 0.85) }, uZenith: { value: new THREE.Color(0.12, 0.3, 0.62) },
       uShipA: { value: Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4()) }, uShipB: { value: Array.from({ length: MAX_SHIPS }, () => new THREE.Vector4()) }, uShipCount: { value: 0 }, uHoleA: { value: new THREE.Vector4() }, uHoleB: { value: new THREE.Vector4() },
       uIsl: { value: Array.from({ length: MAX_ISL }, () => new THREE.Vector4(0, 0, 1, 0)) }, uIslCount: { value: 0 },
-      uSplash: { value: Array.from({ length: MAX_SPLASH }, () => new THREE.Vector4(0, 0, 1, 0)) }, uSplashCount: { value: 0 }, uUnder: { value: 0 }, uFlash: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+      uSplash: { value: Array.from({ length: MAX_SPLASH }, () => new THREE.Vector4(0, 0, 1, 0)) }, uSplashCount: { value: 0 }, uUnder: { value: 0 }, uHzn: { value: new THREE.Vector3(SEA.haze, SEA.hazeAngle, SEA.hazeFrom) }, uFlash: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     };
     this.mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vert, fragmentShader: fragFor(2), side: THREE.DoubleSide, defines: { WATER: 2 } });
     this.mesh = new THREE.Mesh(gridGeometry(128), this.mat);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -2;
     gfx.scene.add(this.mesh);
+    const SU = { uFogColor: U.uFogColor, uFar: U.uFar, uSky: U.uSky, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uUnder: U.uUnder, uHaze: { value: SEA.haze }, uCurve: { value: 0.5 / SEA.earthR } };
+    this.skirt = new THREE.Mesh(skirtGeometry(), new THREE.ShaderMaterial({ uniforms: SU, vertexShader: skirtVert, fragmentShader: skirtFrag, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    this.skirt.frustumCulled = false; this.skirt.renderOrder = -3; gfx.scene.add(this.skirt);
     // underwater light shafts: a ring of soft additive blades hanging from the surface around the camera
     const sc = document.createElement('canvas'); sc.width = 64; sc.height = 64; const sx = sc.getContext('2d'); const gr = sx.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#000'); gr.addColorStop(0.5, '#fff'); gr.addColorStop(1, '#000'); sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64); const gv = sx.createLinearGradient(0, 0, 0, 64); gv.addColorStop(0, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(0,0,0,1)'); sx.fillStyle = gv; sx.fillRect(0, 0, 64, 64);
     const sg = new THREE.Group(), sm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.8, 0.85), map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -297,5 +345,6 @@ export const ocean = {
     u.uSplashCount.value = S.length;
     const sh = this.shafts; sh.visible = gfx.underwater && camera.position.y > -70 && !gfx.q.simpleWater; if (sh.visible) { sh.position.set(camera.position.x, 0, camera.position.z); sh.rotation.y = seaTime * 0.02; this.shaftMat.opacity = 0.16 + 0.05 * Math.sin(seaTime * 1.7); }
     const c = this.cell; this.mesh.position.set(Math.round(camera.position.x / c) * c, 0, Math.round(camera.position.z / c) * c);
+    this.skirt.position.set(camera.position.x, -0.6, camera.position.z); this.skirt.visible = !gfx.underwater;
   },
 };

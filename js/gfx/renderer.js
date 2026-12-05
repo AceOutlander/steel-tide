@@ -143,7 +143,7 @@ export const gfx = {
     this.base = { sunI: L.sunI, hemiI: L.hemiI, fogMul: L.fogMul || 1 };
     this.sun.color.setHex(L.sun); this.hemi.color.setHex(L.hemiSky); this.hemi.groundColor.setHex(L.hemiGround);
     this.airFog.setHex(L.fog); this.sunGlint.setHex(L.glint); this.renderer.toneMappingExposure = L.exposure; this.scene.environmentIntensity = L.env;
-    if (this.clouds) this.clouds.material.opacity = 0.85 * Math.min(1.15, L.clouds || 1);
+    if (this.clouds) this.cloudOp = this.clouds.material.opacity = 0.85 * Math.min(1.15, L.clouds || 1);
     if (this.rain) this.rain.visible = this.rainOn;
     this.underwater = !this.underwater; this.setUnderwater(0); // (puts the air's fog, sun and sky light back as the new look has them)
     this.buildEnvironment(); this._lookKey = tod + '|' + this.rainOn;
@@ -292,7 +292,9 @@ export const gfx = {
   },
 
   render(scene = this.scene, camera = this.camera) {
-    if (this.clouds && scene === this.scene) { this.clouds.position.x = camera.position.x; this.clouds.position.z = camera.position.z; this.cloudTex.offset.x += 0.00002; }
+    if (this.clouds && scene === this.scene) { this.clouds.position.x = camera.position.x; this.clouds.position.z = camera.position.z; this.cloudTex.offset.x += 0.00002;
+      // the layer is drawn under the sea (no depth): from above it, it would only show past the sea's far edge, so it fades out on the climb
+      this.clouds.material.opacity = (this.cloudOp ?? 0.85) * (1 - Math.min(1, Math.max(0, (camera.position.y - 3000) / 1000))); }
     if (scene === this.scene) {
       const st = save.settings; if (this._lookKey !== (LOOK.time[st.timeOfDay] ? st.timeOfDay : 'day') + '|' + (st.weather === 'rain')) this.setLook(st.timeOfDay || 'day', st.weather === 'rain');
       if (this.rain.visible) { const u = this.rain.material.uniforms; u.camPos.value.copy(camera.position); u.time.value = (performance.now() - this.t0) / 1000; u.alpha.value = this.indoors ? 0 : 0.32; }
