@@ -106,7 +106,7 @@ const CONTROLS = {
   // melee: MELEE is the quick strike from either gun (with the melee weapon in hand, a swing); WEAPON takes the melee
   // weapon in hand as the third weapon, and then FIRE swings, AIM stabs or chops (a tap each) and INSPECT looks at it
   melee: { type: 'tap', act: 'melee', icon: 'knife', label: 'MELEE', when: (c) => onFoot(c) && !c.u.gun && !!c.u.melee, lit: (c) => !!(c.u.melee && c.u.melee.held) },
-  inspect: { type: 'tap', act: 'inspect', icon: 'eye', label: 'INSPECT', when: (c) => onFoot(c) && !c.u.gun && !!(c.u.melee && c.u.melee.held) },
+  inspect: { type: 'tap', act: 'inspect', icon: 'eye', label: 'INSPECT', when: (c) => onFoot(c) && !c.u.gun && (!!(c.u.melee && c.u.melee.held) || (!!c.u.w && !c.u.ads && !c.u.meleeOn)) },   // (with a gun in hand: the gun inspect, item 13)
 };
 
 // ---- the layouts: unit class -> where each control sits by default --------------------------------------------------------

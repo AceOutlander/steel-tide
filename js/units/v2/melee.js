@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { MELEE_BY, MELEE_DEFAULT } from '../../core/arsenal.js';
 import { assetTier } from '../../gfx/perf.js';
+import { dressKnife } from './skinlook.js';
 
 const ROOT = new URL('../../../', import.meta.url).href, FILES = new Map(), ASKED = new Set(), NOTED = [], LISTEN = [];
 let loader = null, listP = null, pending = 0, arrived = 0, waiters = [];
@@ -133,6 +134,7 @@ const pickLod = (rec, lod) => rec.lods[lod] || rec.lods.slice(0, lod).reverse().
 
 /** A melee weapon as a Group (see the top of this file). */
 export function buildMelee(id, o = {}) {
+  if (o.skin) { const sk = o.skin; return dressKnife(buildMelee(id, { ...o, skin: null }), sk, o); }   // a knife finish (item 13): js/units/v2/skinlook.js
   const cfg = MELEE_BY[id] && MELEE_DIMS[id] ? MELEE_BY[id] : MELEE_BY[MELEE_DEFAULT], lod = o.lod ?? 0, fp = !!o.fp, rec = FILES.get(cfg.id), g = new THREE.Group(), D = MELEE_DIMS[cfg.id]; want(cfg.id);
   const ud = g.userData = { id: cfg.id, cfg, file: !!rec, lod, pivot: new THREE.Vector3(), ring: null, parts: null, tip: new THREE.Vector3(0, 0, D.tip), a: 1, b: 1, tris: 0 };
   const src = rec ? pickLod(rec, lod) : null, S = rec ? null : standIn(cfg.id);

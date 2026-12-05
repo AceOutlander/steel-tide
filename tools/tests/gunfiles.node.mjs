@@ -23,6 +23,8 @@ const src = readFileSync(join(REPO, 'js/units/v2/guns.js'), 'utf8')
   .replace("from 'three'", `from '${THREE_URL}'`).replace("from './humankit.js'", `from "${stubKit}"`)
   .replace("from '../../core/arsenal.js'", `from '${url('js/core/arsenal.js')}'`).replace("from '../../sim/v2/handposes.js'", `from '${url('js/sim/v2/handposes.js')}'`).replace("from '../../gfx/perf.js'", `from "data:text/javascript,export const assetTier = () => '';"`);
 const tmp = join(mkdtempSync(join(tmpdir(), 'gunfiles-')), 'guns.mjs'); writeFileSync(tmp, src);
+// (guns.js dresses a gun in a weapon skin through skinlook.js: the same treatment, beside it)
+writeFileSync(join(dirname(tmp), 'skinlook.js'), readFileSync(join(REPO, 'js/units/v2/skinlook.js'), 'utf8').replace("from 'three'", `from '${THREE_URL}'`).replace("from '../../core/skins.js'", `from '${url('js/core/skins.js')}'`));
 const G = await import(pathToFileURL(tmp).href), A = await import(url('js/core/arsenal.js'));
 
 const out = []; const ok = (name, pass, note = '') => out.push([name, !!pass, note]);

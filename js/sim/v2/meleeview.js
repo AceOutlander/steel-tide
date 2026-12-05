@@ -27,9 +27,9 @@ export function meleeView() {
   const clear = () => { if (knife && knife.parent) knife.parent.remove(knife); for (const g of ghosts) if (g.parent) g.parent.remove(g); ghosts = []; hist.length = 0; };
   return {
     get knife() { return knife; }, tracks: P,
-    set(a, id) {
-      const k = id + '|' + melee.version; if (a === arms && k === key && knife && knife.parent) return knife;
-      clear(); arms = a; key = k; knife = buildMelee(id, { lod: 0, fp: true }); knife.name = 'meleeknife';
+    set(a, id, skin = '') {   // skin: a knife finish (item 13, js/units/v2/skinlook.js); '' = the plain one
+      const k = id + '|' + melee.version + '|' + skin; if (a === arms && k === key && knife && knife.parent) return knife;
+      clear(); arms = a; key = k; knife = buildMelee(id, { lod: 0, fp: true, skin: skin || null }); knife.name = 'meleeknife';
       const hb = handBones(arms), onFinger = id === 'karambit' && !!hb.index; (onFinger ? hb.index : hb.hand).add(knife); knife.userData.onFinger = onFinger;
       return knife;
     },

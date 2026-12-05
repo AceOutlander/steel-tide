@@ -16,6 +16,7 @@ import { kit } from './humankit.js';
 import { GUN, ATT, ATTACHMENTS, RET, RETICLE_SHAPES, RETICLE_SIZE, cleanFit, defaultGun, DEFAULT_RETICLE, NATION_KEYS } from '../../core/arsenal.js';
 import { assetTier } from '../../gfx/perf.js';
 import { WRIST } from '../../sim/v2/handposes.js';
+import { dressGun } from './skinlook.js';
 
 const PI = Math.PI, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 const HEX = new Map(), hex = (h) => { let v = HEX.get(h); if (!v) { _c.setHex(h); v = [_c.r, _c.g, _c.b]; HEX.set(h, v); } return v; };
@@ -790,6 +791,7 @@ function geometry(id, fit, lod) {
 
 export function buildGun(id, fit, o = {}) {
   if (!GUN[id]) id = 'm4a1';
+  if (o.skin) { const sk = o.skin; return dressGun(buildGun(id, fit, { ...o, skin: null }), sk, o); }   // a weapon skin (item 13): js/units/v2/skinlook.js
   try { return assemble(id, fit, o); } catch (e) {
     // a model file the code cannot put together: it is given up for good (its stand-in is drawn), and says so once.
     // Which file? The fitted parts' files are taken away first; if that does not help they come back and the gun's goes.

@@ -14,6 +14,7 @@ import { Unit } from './unit.js';
 import { weapons } from './weapons.js';
 import { buildSoldier, animateSoldier } from '../units/human.js';
 import { setFigureGun, figureLamp, setFigureShield, setFigureMelee } from '../units/v2/human.js';
+import { skinInv } from '../core/skininv.js';
 import { surfaceBelow, deckUnder, blocked, blockedWorld, slide } from './surface.js';
 
 const _a = new V3(), _b = new V3(), _l = new V3(), _q = new THREE.Quaternion(), YA = new V3(0, 1, 0);
@@ -64,7 +65,7 @@ export class Soldier extends Unit {
   setLoadout(lo, quiet = false) {
     this.guns = [carried(lo.main), carried(lo.side)]; this.ret = lo.ret || 'red'; this.slot = 0; this.w = this.guns[0]; this.swapT = 0;
     if (this.melee) { this.melee.held = false; this.melee.quick = false; this.melee.anim = ''; this.melee.hitAt = -1; }
-    if (!quiet && this.lod0) { setFigureGun(this.lod0, this.w); if (lo.shield !== undefined) this.setShield(lo.shield); if (lo.melee !== undefined) this.setMelee(lo.melee); }   // (a loadout that does not speak of a shield or a melee weapon leaves the one carried)
+    if (!quiet && this.lod0) { setFigureGun(this.lod0, this.figGun(this.w)); if (lo.shield !== undefined) this.setShield(lo.shield); if (lo.melee !== undefined) this.setMelee(lo.melee); }   // (a loadout that does not speak of a shield or a melee weapon leaves the one carried)
   }
   // the weapon in hand, as the rest of the game reads it: 'main' | 'side' | 'melee'; the magazine and the reload are the
   // gun's (with the melee weapon in hand, `w` stays the gun that was put away: it is the one that comes back)
@@ -145,7 +146,7 @@ export class Soldier extends Unit {
     this.melee = { id: cfg.id, cfg, held: false, quick: false, anim: '', t: 0, len: 0, hitAt: -1, hit: false, next: 0, n: 0, seq: (this.melee ? this.melee.seq : 0) + 1, last: '', swing: 0, cue: 0,
       def: { key: 'melee', melee: cfg.id, name: cfg.name, cls: 'Melee', type: 'melee', dmg: MELEE_RULES.damage } };
     if (was) { this.slot = 0; this.w = this.guns[0]; }
-    if (this.lod0) { setFigureMelee(this.lod0, { id: cfg.id }); if (was) setFigureGun(this.lod0, this.w); }
+    if (this.lod0) { setFigureMelee(this.lod0, { id: cfg.id }); if (was) setFigureGun(this.lod0, this.figGun(this.w)); }
   }
   get meleeOn() { const M = this.melee; return !!M && (M.held || M.quick); }
   meleePlay(anim, len, hitAt = -1, next = 0) { const M = this.melee; M.anim = anim; M.t = 0; M.len = len; M.hitAt = hitAt; M.hit = false; M.next = next; M.cue = 0; M.seq++; }
@@ -154,7 +155,7 @@ export class Soldier extends Unit {
   // put it away at once and take the gun back (swimming, boarding, the Heavy shield going up)
   meleeClear() {
     const M = this.melee; if (!M) return; M.anim = ''; M.t = 0; M.hitAt = -1; M.quick = false;
-    if (M.held) { M.held = false; this.slot = 0; this.w = this.guns[0]; this.swapT = HANDLING.swap; if (this.lod0) setFigureGun(this.lod0, this.w); }
+    if (M.held) { M.held = false; this.slot = 0; this.w = this.guns[0]; this.swapT = HANDLING.swap; if (this.lod0) setFigureGun(this.lod0, this.figGun(this.w)); }
   }
   // an attack with the melee weapon in hand: 'swing' (the primary: alternating left and right) or 'second' (a stab; a chop
   // for the two heavy blades). It cuts an inspect short at once, and a draw once MELEE_RULES.drawLock has passed.
@@ -174,6 +175,8 @@ export class Soldier extends Unit {
     const T = M.cfg.quick; M.quick = true; this.w.reloadT = 0; this.meleePlay('quick', T[1], T[0], T[2]); return true;
   }
   // X / INSPECT: a look at the weapon in hand. Attacking, switching or sprinting ends it at once.
+  /** the gun as the figure draws it: the player's own carries the skin equipped on it (item 13, js/core/skininv.js) */
+  figGun(w) { const l = this.isPlayer && w ? skinInv.look(w.id) : null; return l ? { id: w.id, fit: w.fit, skin: l.skin, kc: l.kc } : w; }
   inspect() {
     const M = this.melee; if (!this.meleeCan() || !M.held || (M.anim && M.anim !== 'inspect') || (this.ctl.run && this.moving > 0.1)) return false;
     this.meleePlay('inspect', M.cfg.inspect); return true;
@@ -223,7 +226,7 @@ export class Soldier extends Unit {
       if (!M || this.slot === 2 || !this.meleeCan()) return false;
       if (S && S.k > 0) { if (S.want) { S.want = false; S.back = 2; } return false; }   // behind the Tactical: it is put away first, then the weapon comes out
       this.w.reloadT = 0; M.quick = false; M.held = true; this.slot = 2; this.swapT = 0; this._held = true; this._lamp = false; this.meleePlay('equip', M.cfg.equip);
-      setFigureGun(this.lod0, this.guns[0]);   // (the long gun hangs on its sling while the blade is out)
+      setFigureGun(this.lod0, this.figGun(this.guns[0]));   // (the long gun hangs on its sling while the blade is out)
       return true;
     }
     if (i === this.slot || !this.guns[i]) return false;
@@ -231,7 +234,7 @@ export class Soldier extends Unit {
     if (S && S.k > 0 && !forShield) { if (!S.cfg.fire) return false; if (S.cfg.pistolOnly && i === 0 && S.want) { S.want = false; S.back = 0; return false; } if (S.cfg.pistolOnly && i === 0) return false; }
     this.w.reloadT = 0; // a magazine change that was not finished starts again
     if (M) { M.held = false; M.quick = false; M.anim = ''; M.t = 0; M.hitAt = -1; }
-    this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.w); this._lamp = false; audio.play('equip', { pos: this.pos });
+    this.slot = i; this.w = this.guns[i]; this.swapT = HANDLING.swap; this._held = true; setFigureGun(this.lod0, this.figGun(this.w)); this._lamp = false; audio.play('equip', { pos: this.pos });
     return true;
   }
   toggleLight() { if (!this.w.st.light || this.meleeOn) return false; this.w.lightOn = !this.w.lightOn; return true; }

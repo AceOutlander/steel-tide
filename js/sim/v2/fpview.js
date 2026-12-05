@@ -27,6 +27,9 @@ import { kit } from '../../units/v2/humankit.js';
 import { fparms } from '../../units/v2/fparms.js';
 import { gunHands, SHIELD_HANDS } from './handposes.js';
 import { weapons } from '../weapons.js';
+import { skinInv } from '../../core/skininv.js';
+import { skinFire } from '../../units/v2/skinlook.js';
+import { INSPECT } from '../../core/skins.js';
 
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 0.02, 8);
 const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.7), flashLight = new THREE.PointLight(0xffb060, 0, 2.5, 2);
@@ -42,6 +45,9 @@ const _white = new THREE.Color(1, 1, 1);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const QGRIP_R = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.92, 0, 0)), GRIP_IN = 0.03;   // (the right hand's turn on a long gun's grip, as human.js QGR)
+// skinOf: the skin the player's gun in hand wears (item 13: js/core/skininv.js), part of what makes the gun be built again
+const skinOf = (u, id) => { const l = u && u.isPlayer ? skinInv.look(id) : null; return l ? l.skin : ''; };
+let skOf = '';
 let arms = null, rifle = null, flash = null, built = '', gunOf = null, retOf = '', verOf = -1, show = false, fast = false, torch = null;
 const casings = []; let casingN = 0;
 // Where the muzzle of the gun in view is, as a point in the world: on the same spot of the screen and at the same
@@ -55,7 +61,12 @@ weapons.fpMuzzle = (out) => {
   const wc = gfxRef.camera; wc.updateMatrixWorld();
   return out.set(_mz.x, _mz.y, 0.5).unproject(wc).sub(wc.position).normalize().multiplyScalar(dist).add(wc.position);
 };
-const S = { vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, fireT: -9, deck: 0, tilt: 0, ads: 0, gun: '' };
+// the gun inspect's keys: [share of INSPECT.len, x, y, z, rx, ry, rz] (metres, radians), eased between
+const INSP = [[0, 0, 0, 0, 0, 0, 0], [0.16, -0.07, 0.035, 0.07, 0.12, 0.95, 0.55], [0.42, -0.075, 0.04, 0.075, 0.2, 1.05, 0.62], [0.58, -0.06, 0.05, 0.06, -0.25, -0.35, -1.25], [0.82, -0.06, 0.05, 0.065, -0.2, -0.45, -1.35], [1, 0, 0, 0, 0, 0, 0]];
+const _ik = [0, 0, 0, 0, 0, 0];
+function inspectPose(f) { let i = 0; while (i < INSP.length - 2 && f > INSP[i + 1][0]) i++; const a = INSP[i], b = INSP[i + 1], t = sm((f - a[0]) / (b[0] - a[0])); for (let j = 0; j < 6; j++) _ik[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * t; return _ik; }
+export const inspectKeys = INSP;
+const S = { inspN: 0, insT: -1, vis: 0, unit: null, sprint: 0, crouch: 0, move: 0, air: 0, bob: 0, t: 0, yaw: 0, pitch: 0, lagX: 0, lagY: 0, kz: 0, kp: 0, ky: 0, kr: 0, landY: 0, landV: 0, shots: 0, landN: 0, flashT: 0, fireT: -9, deck: 0, tilt: 0, ads: 0, gun: '' };
 
 function build(u, isFast) {
   const uni = (u.lod0 && u.lod0.userData.uniform) || 'fatigues', key = u.nation + '|' + uni + '|' + (isFast ? 1 : 0);
@@ -77,7 +88,8 @@ function build(u, isFast) {
 // new loadout makes new carried guns)
 function buildGunFor(u) {
   if (rifle) arms.remove(rifle);
-  rifle = buildGun(u.w.id, u.w.fit, { lod: 0, fp: true, ret: u.ret }); rifle.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
+  skOf = skinOf(u, u.w.id); const kl = skOf ? skinInv.look(u.w.id) : null;
+  rifle = buildGun(u.w.id, u.w.fit, { lod: 0, fp: true, ret: u.ret, skin: skOf || null, kc: kl ? kl.kc : null }); rifle.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
   flash.position.copy(rifle.userData.muzzle); flash.position.z -= 0.06; rifle.add(flash); arms.add(rifle);
   gunOf = u.w; retOf = u.ret; verOf = guns.version; S.gun = u.w.id;
 }
@@ -132,7 +144,7 @@ const mv = meleeView(), MX = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, calm = t
 let knifeOn = false, mSeq = -1, mT = 0;
 function meleeDraw(u, M, dt, player, gfx) {
   melee.need(); if (!melee.warm) melee.warm = guns.warm;
-  const kn = mv.set(arms, M.id); kn.visible = true; arms.userData.rig2.bones[2].rotation.y = 0.2;   // (the chest squared up, the right shoulder a little forward)
+  const kn = mv.set(arms, M.id, skinOf(u, M.id)); kn.visible = true; arms.userData.rig2.bones[2].rotation.y = 0.2;   // (the chest squared up, the right shoulder a little forward)
   if (rifle) rifle.visible = false; flash.visible = false; flashLight.intensity = 0; for (const c of casings) c.visible = false;
   // the view's own clock: the marine's, carried on between its steps
   if (M.seq !== mSeq || dt <= 0 || Math.abs(mT - M.t) > 0.05 || !M.anim) { mSeq = M.seq; mT = M.t; } else mT = Math.min(M.len, mT + dt);
@@ -193,7 +205,7 @@ export const fpview = {
     shieldOn = shieldView(u, dt); if (shieldOn) lights(gfx, sm(S.ads));
     const SH = u ? u.shield : null, shk = SH && SH.k > 0 ? sm(SH.k) : 0;
     // another gun in hand (1 / 2, the wheel, WEAPON), or a new part on it: the gun in view goes down, is changed, and comes up
-    const change = !!u && (u.w !== gunOf || u.ret !== retOf || guns.version !== verOf);
+    const change = !!u && (u.w !== gunOf || u.ret !== retOf || guns.version !== verOf || skinOf(u, u.w.id) !== skOf);
     const ok = !!u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && !change && !(shk > 0 && !SH.cfg.fire);   // (the Heavy leaves no hand for a gun: it goes down)
     // the melee weapon in hand, or a quick strike: the hands are the blade's (meleeDraw above) and the gun is out of the picture
     const ML = u && u.alive && !u.aboard && !u.gun && !u.swim && !!u.hideBody && u.meleeOn && !(shk > 0 && !SH.cfg.fire) ? u.melee : null;
@@ -224,7 +236,7 @@ export const fpview = {
         S.ky += (-side * 0.6 + (Math.random() - 0.5) * 0.8) * tw * 0.5; S.kr += (-side * 0.5 + (Math.random() - 0.5)) * tw;   // (to the right is a negative turn and roll)
         if (st.flash > 0) { S.flashT = 0.05; flash.rotation.z = Math.random() * 6.28; flash.scale.setScalar((0.7 + Math.random() * 0.6) * st.flash * (ud.pistol ? 0.7 : 1)); }
         if (!fast) eject();
-        S.fireT = S.t;
+        S.fireT = S.t; skinFire(rifle); S.insT = -1;   // (a shot: the skin's own flash or jaw; it ends an inspect)
       }
       S.shots = sh;
     }
@@ -254,6 +266,11 @@ export const fpview = {
     ry -= S.lagX * hipS; _p.x -= S.lagX * 0.1 * hipS; rx -= S.lagY * hipS; _p.y -= S.lagY * 0.08 * hipS; // look lag
     rz += S.deck * hipS; _p.x += S.deck * 0.06 * hipS; // deck roll
     _p.z += S.kz; _p.y += S.kz * 0.12 * hip; rx += S.kp * lerp(1, 0.35, ads); ry += S.ky; rz += S.kr; // recoil
+    // the gun inspect (item 13): a tap of the inspect key turns the gun to show its left side, then rolls it over to its right, and back
+    if ((u.inspN | 0) !== S.inspN) { S.inspN = u.inspN | 0; S.insT = 0; }
+    if (S.insT >= 0) { S.insT += dt; if (S.insT > INSPECT.len || ads > 0.1 || rl || s > 0.3 || u.meleeOn) S.insT = -1; }
+    if (S.insT >= 0) { const k = inspectPose(S.insT / INSPECT.len); _p.x += k[0]; _p.y += k[1]; _p.z += k[2]; rx += k[3]; ry += k[4]; rz += k[5]; }
+    if (ud.skin) { const l = skinInv.look(w.id); ud.skin.kc = l ? l.kc : null; }   // (the Kill Counter's screen reads it)
     const tl = S.tilt; rz -= 0.5 * tl; rx += 0.3 * tl; ry += 0.12 * tl; _p.y += 0.03 * tl; _p.x -= 0.03 * tl; // canted for the magazine change
     _p.y -= 0.32 * low; _p.x += 0.04 * low; rx -= 0.8 * low; // raised / lowered
     _v.copy(_p).sub(HIP); arms.position.set(ARMS.x + _v.x * 0.45, ARMS.y + Math.min(0, _v.y) * 0.45, ARMS.z + _v.z * 0.45); // the shoulders follow the gun a little, but never rise into view

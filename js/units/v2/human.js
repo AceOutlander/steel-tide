@@ -963,7 +963,7 @@ export function buildSoldier(nation, opts = {}) {
   for (const k in ATTACH) { const a = ATTACH[k], o = new THREE.Object3D(); o.name = 'attach_' + k; o.position.set(a[1] - SK[a[0]][2], a[2] - SK[a[0]][3], a[3] - SK[a[0]][4]); bones[a[0]].add(o); attach[k] = o; }
   let rifle = null, rifles = null;
   const wantRifle = opts.rifle !== undefined ? !!opts.rifle : !!RD.rifle;
-  if (wantRifle && !arms) { const go = opts.gun || defaultGunOpt(nation); rifle = new THREE.Group(); rifles = lods.map((l) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l) }); r.visible = false; rifle.add(r); return r; }); rifles[0].visible = true; rifle.userData = rifles[0].userData; root.add(rifle); root.userData.gun = go; ARMED.add(new WeakRef(root)); }
+  if (wantRifle && !arms) { const go = opts.gun || defaultGunOpt(nation); rifle = new THREE.Group(); rifles = lods.map((l) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l), skin: go.skin || null, kc: go.kc ?? null }); r.visible = false; rifle.add(r); return r; }); rifles[0].visible = true; rifle.userData = rifles[0].userData; root.add(rifle); root.userData.gun = go; ARMED.add(new WeakRef(root)); }
   let shadow = null;
   if (!arms && opts.shadow !== false) { shadow = new THREE.Mesh(blobGeometry(), kit.blob()); shadow.scale.set(0.95, 1, 0.95); shadow.position.y = 0.015; shadow.renderOrder = 2; root.add(shadow); }
   const rig = { bones, skeleton, meshes, lods, tris, rifle, rifles, shadow, hasRifle: !!rifle, role, M: bones.map(() => new THREE.Matrix4()), w: {}, poses: {}, out: newPose(), t: -1e9, ph: (SEED * 0.37) % 6.28, seed: ((SEED * 0.618034) % 1), lod: 0, cur: '' };
@@ -1433,7 +1433,7 @@ function meleeFigure(rig, MS, on, pitch) {
 export function setFigureGun(model, go) {
   const rig = model.userData.rig2; if (!rig || !rig.rifle || !go) return;
   for (const r of rig.rifles) rig.rifle.remove(r);
-  rig.rifles = rig.lods.map((l, i) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l) }); r.visible = i === rig.lod; if (r.userData.beam && l > 0) r.userData.beam.visible = false; rig.rifle.add(r); return r; });
+  rig.rifles = rig.lods.map((l, i) => { const r = buildGun(go.id, go.fit, { lod: Math.max(0, l), skin: go.skin || null, kc: go.kc ?? null }); r.visible = i === rig.lod; if (r.userData.beam && l > 0) r.userData.beam.visible = false; rig.rifle.add(r); return r; });
   rig.rifle.userData = rig.rifles[0].userData; model.userData.gun = go;
 }
 // the flashlight on a figure's gun, lit or dark

@@ -10,6 +10,7 @@ import { world } from '../world/world.js';
 import { WEAPONS, REARM } from '../core/config.js';
 import { GUN, HANDLING, RECOIL_RULES, recoilOf, recoilSide } from '../core/arsenal.js';
 import { MOVE } from '../core/movecfg.js';
+import { INSPECT } from '../core/skins.js';
 import { V3, clamp, damp, wrapPi, approach } from '../core/util.js';
 import { flyToward, seekLock } from './jet.js';
 import { weapons } from './weapons.js';
@@ -283,6 +284,14 @@ export const player = {
     if (input.tap('melee')) u.quickMelee();
     const rm = input.rmb, rmPress = rm !== this._rm && (rm || input.mode === 'touch'); this._rm = rm;
     if (u.melee && u.melee.held) { c.fire = false; if (input.lmb) u.strike('swing'); else if (rmPress) u.strike('second'); if (input.tap('inspect')) u.inspect(); }
+    else {
+      // the gun inspect (item 13, js/sim/v2/fpview.js): a TAP of X (released within INSPECT.tap s) shows the gun and its skin
+      // off; X held is still the lean right (it starts after the tap window). The INSPECT touch button is its own control.
+      const x = input.held('inspect'); if (x && !this._ix) this._ixT = 0; if (x) this._ixT += dt;
+      const ok = !u.ads && !(u.w && u.w.reloadT > 0) && !c.fire && !(c.run && u.moving > 0.1);
+      if ((!x && this._ix && this._ixT < INSPECT.tap && ok) || (input.mode === 'touch' && input.tap('inspect') && ok)) u.inspN = (u.inspN | 0) + 1;
+      if (x && this._ixT < INSPECT.tap && c.lean > 0) c.lean = 0; this._ix = x;
+    }
     // context action: guns, helicopters, climbing out of the water
     let act = null;
     if (u.on) {
