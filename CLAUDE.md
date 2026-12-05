@@ -619,10 +619,20 @@ same parts (`.unitsel`, `.unitlist`, `.hitem`, `.unitinfo`, `.hact`, the turntab
   night vision, parachute; a gun slot shows the gun carried with its fitted parts and "Open in the Gunsmith"; a slot
   whose item is not built says "Not available yet", never "Coming soon": those words are kept for real-money items),
   **Gunsmith** (`js/ui/gunsmith.js`, moved whole) and **Outfits** (Helmets, Uniforms, Accessories: `am.kind`).
-- **The room** behind the Armory is `armoryRoom()`: a few hundred boxes in two instanced meshes (lockers, a work bench,
-  a rack of plain long guns), one 128 px painted pegboard texture and one warm spot light, built the first time the
-  Armory opens. `armoryLook(on, bench)` switches the showroom between the Hangar's open sea floor and the room, and
-  shows the bench under a gun only while a gun (not the marine) is on show. No files, nothing at game start.
+- **The studio** behind the Armory (item 9, replacing the locker room of boxes) is `js/ui/studio.js`, one "display
+  case" for the Loadout, the Gunsmith and the Outfits: a screen-space vignette backdrop (centre to near black), an unlit
+  floor fading into it, a lathe-turned dark-metal turntable with a glow ring and a soft floor halo in the rim colour, a
+  contact shadow (in `show.pivot`, so a gun's long shadow turns with it), a white key light from above-front and a rim
+  light from behind (Aethia blue, Extro orange, eased over `rim.ease` s when the nation tab changes), a haze glow,
+  faint blurred racks far back and an edge vignette quad. Every number is in `STUDIO` (all `placeholder`). Sizes are
+  in pedestal radii: `armoryLook(on, bench, nation)` calls `studio.place()` so a marine stands on a 0.75 m pedestal and
+  a gun hovers over one half its length across. `studio.render()` replaces the plain render in the Armory: on PC
+  presets it first draws the item and the turntable mirrored under the floor (the subtle reflection: the floor is
+  drawn over it at `1 - floor.reflect`); on Mobile, Fast and Low that pass and the racks are skipped (about ten flat
+  draws in all, frame time unchanged at 740x360). The item turns by itself (`turn.speed`, slower for a gun), stops
+  while dragged (mouse or touch, `hg.drag`) and starts again `turn.resume` s after the last touch or a new item
+  (`studio.hold()`). Built the first time the Armory opens; no files, nothing at game start; `menus.showing.room` is
+  the studio. Pictures and frame times: `tools/tests/studioshots.js` (`go`, `shot`, `frame`, `all`, `pair`, `strip`).
 - A new marine item goes in the Armory; a new vehicle look goes in the Hangar. Text that sends a player to either
   place: the title buttons, How to Play (both versions), the Pay and Get Credits screens, `store.html`, the marine's
   blurb in `js/core/config.js`.

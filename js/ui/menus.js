@@ -30,6 +30,7 @@ import { buildShield, shields } from '../units/v2/shields.js';
 import { melee } from '../units/v2/melee.js';
 import { meleeView } from '../sim/v2/meleeview.js';
 import { animOf } from '../sim/v2/meleeanim.js';
+import { studio } from './studio.js';
 
 let app = null, root = null, cur = null, stack = [];
 let nation = 'aethia', unit = 'patrol', startDock = false, startSD = false, opts = {};
@@ -201,7 +202,7 @@ const SCREENS = {
         <p class="hnote">Ships, submarines and aircraft only. The marines' guns, shields and outfits are in the Armory.</p><button class="btn small" data-go="armory" style="margin-top:.5em;width:100%">Open the Armory</button></div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
   },
   // Armory (marines only): Loadout (the six slots a marine carries), Gunsmith (js/ui/gunsmith.js) and Outfits (helmets,
-  // uniforms, accessories). Built from the Hangar's shared parts; the room drawn behind it is armoryLook() below.
+  // uniforms, accessories). Built from the Hangar's shared parts; the studio drawn behind it is armoryLook() below (js/ui/studio.js).
   armory: () => {
     const tabs = [['loadout', 'Loadout'], ['guns', 'Gunsmith'], ['outfits', 'Outfits']], kinds = [['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']];
     const list = am.tab === 'outfits' ? ITEMS.filter((i) => i.kind === am.kind && ready(i.id)) : [];
@@ -371,7 +372,7 @@ function meleeInfo(box) {
       <div class="hact">${act}</div>${note}`;
 }
 // ---- the Armory's melee preview: a pair of first-person arms of its own, holding the weapon picked and playing its
-// animations (the same tracks and the same player as in battle: js/sim/v2/meleeanim.js, meleeview.js), drawn over the room.
+// animations (the same tracks and the same player as in battle: js/sim/v2/meleeanim.js, meleeview.js), drawn over the studio.
 // Built the first time the melee slot is opened; nothing at game start. ----
 const mp = { scene: null, cam: null, arms: null, key: '', view: null, id: '', anim: '', t: 0, len: 0, cue: 0 };
 function meleePlay(anim) { const c = MELEE_BY[mp.id]; if (!c) return; mp.anim = anim; mp.t = 0; mp.len = anim === 'equip' ? c.equip : c.inspect; mp.cue = 0; }
@@ -431,73 +432,32 @@ function loadoutInfo() {
   if (L.melee) return meleeInfo(box);
   box.innerHTML = `<h2>${L.name}</h2><div class="cls" style="color:#9aa7b0">${NOT_YET}</div><p>${L.text}</p><p>This slot is not built yet, so there is nothing to put in it for now. Nothing here can be bought.</p><p class="hmsg"></p>${note}`;
 }
-// ---- the Armory's room: a weapons locker drawn behind the bench and the marine. A few hundred boxes in ONE instanced mesh,
-// one small painted texture (the pegboard) and one warm lamp; built the first time the Armory opens, so the title screen and
-// the Hangar never pay for it. Its open side faces the showroom camera (0.5 rad round, as renderShowroom places it). ----
-function armoryRoom() {
-  const room = new THREE.Group(); room.rotation.y = 0.5;
-  const list = [], soft = [], B = (w, h, d, x, y, z, c, to = list) => to.push([w, h, d, x, y, z, c]);   // size, centre, colour (list: painted steel; soft: wood, rubber, canvas)
-  const STEEL = 0x30353a, STEEL2 = 0x262a2e, EDGE = 0x0c0d0e, WOOD = 0x4a3422, RAIL = 0x7b8085, GUNC = 0x141618, OLIVE = 0x3a4030, ZW = -1.75;   // ZW: the back wall
-  B(46, 5.2, 0.3, 0, 2.6, ZW - 0.15, 0x2b3035, soft);                                              // the wall
-  B(46, 0.16, 0.06, 0, 0.08, ZW + 0.03, EDGE);                                               // its kick plate
-  for (let i = 0; i < 28; i++) {                                                             // lockers either side of the pegboard
-    const side = i < 14 ? -1 : 1, k = i % 14, x = side * (3.62 + k * 0.74), zf = ZW + 0.56;
-    B(0.72, 2.2, 0.56, x, 1.1, ZW + 0.28, k % 3 === 1 ? STEEL2 : STEEL);
-    B(0.025, 2.16, 0.02, x - 0.36, 1.1, zf, EDGE);                                           // the gap between two doors
-    for (let v = 0; v < 5; v++) B(0.4, 0.012, 0.02, x, 1.8 + v * 0.045, zf, EDGE);           // vent slots
-    for (let v = 0; v < 3; v++) B(0.4, 0.012, 0.02, x, 0.26 + v * 0.045, zf, EDGE);
-    B(0.03, 0.15, 0.035, x + 0.26, 1.12, zf + 0.012, RAIL); B(0.17, 0.065, 0.012, x, 1.56, zf, 0x9aa0a6);   // handle, label plate
-  }
-  B(46, 0.07, 0.6, 0, 2.235, ZW + 0.3, STEEL2);                                              // the lockers' top rail
-  // the work bench under the pegboard: cabinets with drawers, a wooden top, a vice-sized block and ammunition boxes
-  B(6.4, 0.9, 0.86, 0, 0.45, ZW + 0.45, STEEL2); B(6.5, 0.075, 0.98, 0, 0.9375, ZW + 0.49, WOOD, soft);
-  for (let i = 0; i < 6; i++) { const x = -2.66 + i * 1.064; for (let r = 0; r < 3; r++) { B(0.98, 0.012, 0.02, x, 0.2 + r * 0.26, ZW + 0.885, EDGE); B(0.3, 0.025, 0.03, x, 0.33 + r * 0.26, ZW + 0.9, RAIL); } B(0.014, 0.86, 0.02, x + 0.532, 0.45, ZW + 0.885, EDGE); }
-  B(0.5, 0.2, 0.3, -2.7, 1.075, ZW + 0.4, OLIVE, soft); B(0.5, 0.2, 0.3, -2.15, 1.075, ZW + 0.36, OLIVE, soft); B(0.5, 0.2, 0.3, -2.44, 1.275, ZW + 0.38, 0x4b533c, soft); B(0.34, 0.15, 0.24, 2.6, 1.05, ZW + 0.4, 0x6a2c22, soft); B(0.2, 0.26, 0.2, 2.1, 1.105, ZW + 0.42, STEEL);
-  // the rack on the pegboard: two rails, pegs, and plain dark long guns resting on them
-  for (const y of [1.5, 2.12]) {
-    B(5.6, 0.035, 0.05, 0, y, ZW + 0.06, RAIL);
-    for (let i = 0; i < 5; i++) {
-      const x = -2.2 + i * 1.1 + (y > 2 ? 0 : 0.08), yy = y + 0.11, z = ZW + 0.1;
-      B(0.03, 0.03, 0.12, x - 0.2, y + 0.03, z, RAIL); B(0.03, 0.03, 0.12, x + 0.22, y + 0.03, z, RAIL);                       // pegs
-      B(0.46, 0.075, 0.045, x, yy, z, GUNC); B(0.34, 0.026, 0.026, x + 0.4, yy + 0.012, z, GUNC); B(0.25, 0.1, 0.04, x - 0.35, yy - 0.02, z, GUNC);   // body, barrel, stock
-      B(0.055, 0.17, 0.03, x + 0.06, yy - 0.115, z, GUNC); B(0.045, 0.1, 0.035, x - 0.13, yy - 0.085, z, GUNC); B(0.2, 0.03, 0.03, x + 0.02, yy + 0.05, z, GUNC);   // magazine, grip, sight rail
-    }
-  }
-  B(3.4, 0.09, 0.34, 0, 3.08, ZW + 0.7, 0x17191b);                                           // the work lamp's housing over the bench
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.5 }), matte = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), box = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4(), C = new THREE.Color();
-  const inst = (items, mt = mat) => { const m = new THREE.InstancedMesh(box, mt, items.length); items.forEach((b, i) => { M.makeScale(b[0], b[1], b[2]).setPosition(b[3], b[4], b[5]); m.setMatrixAt(i, M); m.setColorAt(i, C.set(b[6])); }); m.frustumCulled = false; return m; };
-  room.add(inst(list), inst(soft, matte));
-  // the bench under a gun on show (not there while the marine stands in the room): a cabinet, its top and a rubber mat
-  const front = []; B(2.9, 0.98, 1.5, 0, 0.49, 0.05, 0x1d2023, front); B(3.0, 0.07, 1.6, 0, 1.015, 0.05, WOOD, front); B(1.7, 0.014, 0.75, 0, 1.057, 0.05, 0x1d2a25, front);
-  const bench = inst(front, matte); room.add(bench); room.userData.bench = bench;
-  // the floor (bare concrete) and the pegboard (hardboard with a grid of holes, painted once on a small canvas)
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 34), new THREE.MeshStandardMaterial({ color: 0x24211e, roughness: 0.82, metalness: 0.05 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 8; room.add(floor);
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#a98a62'; c.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${i % 2 ? 0 : 255},${i % 2 ? 0 : 240},${i % 2 ? 0 : 210},.03)`; c.fillRect((i * 53) % 128, (i * 31) % 128, 20 + (i % 7) * 6, 2); }   // the board's grain
-  c.fillStyle = '#17120d'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.beginPath(); c.arc(16 + x * 32, 16 + y * 32, 4.6, 0, 7); c.fill(); }
-  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6.2 / 0.16, 1.7 / 0.16); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const peg = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.7), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 })); peg.position.set(0, 1.9, ZW + 0.012); room.add(peg);
-  cv.width = cv.height = 0;
-  const tube = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.03, 0.2), new THREE.MeshBasicMaterial({ color: 0xffe6bf, toneMapped: false })); tube.position.set(0, 3.03, ZW + 0.7); room.add(tube);
-  const lamp = new THREE.SpotLight(0xffcf9c, 0, 0, 1.05, 0.8, 1.6); lamp.position.set(0, 3.3, 2.4); lamp.target.position.set(0, 1.5, -1.7); room.add(lamp, lamp.target); room.userData.lamp = lamp;
-  return room;
-}
-function armoryLook(on, bench) {
+// ---- the Armory's studio (js/ui/studio.js): one "display case" behind everything the Armory shows (Loadout, Gunsmith,
+// Outfits). armoryLook() switches the showroom between the Hangar's open sea floor and the studio, sizes the studio to the
+// item on show and gives it the nation's rim light. ----
+function armoryLook(on, bench, nat = hg.nation) {
   const sc = show.scene; if (!sc) return;
-  if (on && !show.room) { show.room = armoryRoom(); sc.add(show.room); }
-  if (show.room) { show.room.visible = on; show.room.userData.bench.visible = on && bench; show.room.userData.lamp.intensity = on ? (bench ? 60 : show.unit === 'shield' || show.unit === 'melee' ? 85 : 150) : 0; }
-  show.floor.visible = !on; show.ring.visible = (!on || !bench) && show.unit !== 'melee';
-  if (on && !bench) { show.ring.scale.setScalar(0.62); show.dist = 5.2; show.h = 1.7; show.look = 0.95; if (show.unit === 'shield') { show.dist = 4.1; show.h = 1.45; show.look = 1.0; } }   // the marine stands nearer than a unit in the Hangar: the room is small
-  sc.background.set(on ? 0x0c0b0a : 0x0b1c2b); sc.fog.color.copy(sc.background); sc.fog.near = on ? 30 : 400; sc.fog.far = on ? 90 : 1800;
-  show.sun.intensity = on ? 1.1 : 3.2; show.sun.color.set(on ? 0xffdcb8 : 0xfff2e0); show.hemi.intensity = on ? 0.45 : 0.9;
-  if (on) sc.environmentIntensity = bench ? 0.9 : 0.3;
+  studio.show(sc, show.pivot, on, gfx.presetName()); show.room = studio.group;
+  show.floor.visible = !on; show.ring.visible = !on && show.unit !== 'melee';
+  if (on) {
+    if (!bench) { show.dist = 5.2; show.h = 1.7; show.look = 0.95; if (show.unit === 'shield') { show.dist = 4.1; show.h = 1.45; show.look = 1.0; } }   // the marine stands nearer than a unit in the Hangar
+    studio.nation(nat);
+    const ud = show.model.userData, s = ud.size, H = studio.STUDIO.pedestal.height, cam = show.dist * 1.25;
+    if (bench) studio.place({ floor: ud.lift - 0.4 * s, R: 0.5 * s, top: ud.lift, dist: cam, gun: true, len: s, wide: s * 0.16, turn: Math.PI / 2 + 0.5 }, sc);   // a gun hovers over the turntable
+    else if (show.unit === 'shield') { const R = clamp(s * 0.42, 0.6, 1.1); studio.place({ floor: -H * R, R, top: 0.9, dist: cam }, sc); }
+    else studio.place({ floor: -H * 0.75, R: 0.75, top: 1.0, dist: cam, bare: show.unit === 'melee' }, sc);   // the marine stands on it (feet at 0)
+    show.sun.intensity = 0; show.hemi.intensity = 0; sc.environmentIntensity = bench ? studio.STUDIO.fill.envGun : studio.STUDIO.fill.env;
+  } else {
+    sc.background = show.bg; sc.fog.color.copy(show.bg); sc.fog.near = 400; sc.fog.far = 1800;
+    show.sun.intensity = 3.2; show.sun.color.set(0xfff2e0); show.hemi.intensity = 0.9;
+  }
 }
 const lockedWhy = (it) => { const r = rankInfo(it.rankOnly), left = r.xp - ranks.xp; return `Reach ${r.name} to unlock it${left > 0 ? `: ${fmtXp(left)} XP to go` : ''}. It cannot be bought.`; };
 const ONLY_AIR = 'Jets and helicopters only';
 // The unit on show is the player's choice ("Show on"): selecting an item never changes it. A paint that unit cannot
 // wear is not drawn on it; the unit stays as it is equipped now.
 function hangarPreview() {
-  // the Gunsmith: the gun on the bench, with the part being tried on, side on (it turns only when dragged)
+  // the Gunsmith: the gun on the bench, with the part being tried on, side on at first (then it turns slowly over the studio's turntable, still while dragged)
   const tab = tabNow(), bench = (gun) => { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'gun', gun }); if (was !== 'gun' && show.pivot) show.pivot.rotation.y = 0; };
   if (tab === 'guns') return bench(gunsmith.preview(hg.nation));
   // the Loadout: the gun in the slot as it is fitted, or the marine as dressed for a slot that holds nothing yet
@@ -591,7 +551,7 @@ function unitInfo() {
 function showroomSet(custom = null) {
   const nation_ = custom ? custom.nation : nation, unit_ = custom ? custom.unit : unit;
   if (!show.scene) {
-    show.scene = new THREE.Scene(); show.scene.background = new THREE.Color(0x0b1c2b); show.scene.environment = gfx.scene.environment; show.scene.environmentIntensity = 0.6;
+    show.scene = new THREE.Scene(); show.bg = new THREE.Color(0x0b1c2b); show.scene.background = show.bg; show.scene.environment = gfx.scene.environment; show.scene.environmentIntensity = 0.6;
     show.scene.fog = new THREE.Fog(0x0b1c2b, 400, 1800);
     const sun = new THREE.DirectionalLight(0xfff2e0, 3.2); sun.position.set(-0.6, 1, 0.7); show.sun = sun; show.hemi = new THREE.HemisphereLight(0xbcd6f0, 0x1a2835, 0.9); show.scene.add(sun, show.hemi);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(900, 64), new THREE.MeshStandardMaterial({ color: 0x0f2a3d, roughness: 0.25, metalness: 0.6 })); floor.rotation.x = -Math.PI / 2; show.scene.add(floor); show.floor = floor;
@@ -619,6 +579,7 @@ function showroomSet(custom = null) {
     else { g = BUILDERS[unit](nation, 0); applyPaint(g, nation, custom ? custom.paint : cosmetics.paintFor(nation, unit)); applyEmblem(g, nation, emblem_); const m = g.userData.model, d = m.dims; g.userData.size = Math.max(d.length, d.span || 0, d.beam || 0); g.userData.lift = UNITS[unit].kind === 'jet' || UNITS[unit].kind === 'heli' ? m.gearHeight : UNITS[unit].kind === 'sub' ? d.draft + 1 : d.draft + 0.5; if (m.gear) for (const gr of m.gear) gr.visible = true; if (m.burners) for (const b of m.burners) b.visible = false; }
     show.cache[key] = g; show.keys = show.keys || []; show.keys.push(key); if (show.keys.length > 14) delete show.cache[show.keys.shift()]; // keep the cache small
   }
+  if (show.model !== show.cache[key]) studio.hold();   // a new item on show: it stands still a moment before it turns
   if (show.model) show.pivot.remove(show.model);
   show.model = show.cache[key]; show.model.position.y = show.model.userData.lift; show.pivot.add(show.model);
   const s = show.model.userData.size; show.ring.scale.setScalar(s * 0.62); show.dist = s * 1.85 + 3; /* far enough that the whole unit fits between the two panels at any angle */ show.h = s * 0.26 + 1.0; show.look = show.model.userData.lift + s * 0.07;
@@ -626,7 +587,7 @@ function showroomSet(custom = null) {
   // a gun is sized to the gap between the two panels (wide on a desktop, narrow on a phone), whatever is fitted to its muzzle
   if (unit_ === 'gun') { const dr = el('hdrag'), free = dr && dr.clientWidth ? dr.clientWidth / innerWidth : 0.45; show.dist = Math.max(s * 1.1, s / (0.78 * free * 2 * Math.tan((16 * Math.PI) / 180) * (gfx.w / gfx.h)) / 1.27); show.h = show.model.userData.lift + s * 0.08; show.look = show.model.userData.lift; show.ring.scale.setScalar(0.7); }
   show.ring.material.color.set(NATIONS[nation_].color);
-  armoryLook(cur === 'armory', unit_ === 'gun');
+  armoryLook(cur === 'armory', unit_ === 'gun', nation_);
 }
 
 export const menus = {
@@ -819,7 +780,10 @@ export const menus = {
     if (id === 'resScale') gfx.resize(); if (id === 'fov') { gfx.camera.fov = v; gfx.camera.updateProjectionMatrix(); } if (id === 'sfx' || id === 'music') audio.setVolumes(s.sfx, s.music);
   },
   renderShowroom(dt) {
-    if (!show.scene || !show.model) return; show.t += dt; if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (shop() ? 0.22 : 0.35);
+    if (!show.scene || !show.model) return; show.t += dt;
+    const inStudio = cur === 'armory' && studio.on;   // the Armory: the studio turns the item (slowly; still while dragged, again after a pause) and eases its rim light
+    if (inStudio) show.pivot.rotation.y += studio.update(dt, hg.drag, show.unit === 'gun', show.unit !== 'melee');
+    else if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (shop() ? 0.22 : 0.35);
     if (cur === 'armory' && am.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t, gfx.renderer);   // the reticle's picture, before the frame (it uses a corner of this canvas; Prismatic drifts)
     const c = show.cam, a = 0.5, z = shop() ? hg.zoom : 1; c.aspect = gfx.w / gfx.h; c.updateProjectionMatrix();
     // the Gunsmith's gun sits in the middle of the gap between the panels, not of the screen
@@ -828,7 +792,7 @@ export const menus = {
     c.position.set(Math.sin(a) * show.dist * 1.25 * z, show.h + show.dist * 0.2 * z, Math.cos(a) * show.dist * 1.25 * z); c.lookAt(0, show.look, 0);
     if (show.unit === 'marine') animateSoldier(show.model, shop() ? 'idle' : 'aim', show.t, 0, 0);
     const m = show.model.userData.model; if (m) for (const s of m.spinners) s.node.rotation[s.axis] += s.speed * dt * (s.blades ? 0.15 : 1);
-    gfx.renderer.render(show.scene, c);
+    if (inStudio) studio.render(gfx.renderer, show.scene, c, show.pivot); else gfx.renderer.render(show.scene, c);
     if (show.unit === 'melee' && shop()) meleePreviewDraw(dt);   // the melee weapon in a pair of hands, over the room
   },
 };
