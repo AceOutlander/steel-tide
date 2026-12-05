@@ -166,6 +166,7 @@ const SCREENS = {
       <h3>Sound</h3>
       ${slider('sfx', 'Effects volume', 0, 1, 0.05, s.sfx, (v) => Math.round(v * 100) + '%')}
       ${slider('music', 'Music volume', 0, 1, 0.05, s.music, (v) => Math.round(v * 100) + '%')}
+      ${slider('voice', 'Voice volume<br><small style="color:var(--dim)">Radio and voice lines</small>', 0, 1, 0.05, s.voice ?? 0.8, (v) => Math.round(v * 100) + '%')}
       ${noKeys() ? '' : `<h3>Keys <small style="color:var(--dim);text-transform:none;letter-spacing:0">click a key, then press the new one</small></h3>
       <div class="keys">${Object.keys(KEY_LABELS).map((a) => `<span>${KEY_LABELS[a]}</span><button class="kb" data-key="${a}">${save.keysFor(a).map(keyName).join(' / ')}</button>`).join('')}</div>`}
       <div class="actions">${noKeys() ? '' : '<button class="btn small" data-resetkeys>Reset keys</button>'}<button class="btn primary" data-back>Done</button></div></div></div>`;
@@ -674,6 +675,7 @@ export const menus = {
     xpAnimStop(false);
     if (cur === 'customize' && name !== 'customize') touch.customizeClose();
     cur = name; if (shop()) fixSel(); root.innerHTML = SCREENS[name]();
+    audio.screen(name, name === 'units' ? nation : world.playerNation || nation);   // the menu music follows the screen (MUSIC_SCREENS)
     if (name === 'customize') touch.customizeOpen();
     if (name === 'results') xpAnimStart(); this.showroomActive = name === 'units' || name === 'hangar' || name === 'armory';
     if (app) app.syncHud(); // a menu is open: the battle HUD goes
@@ -831,7 +833,7 @@ export const menus = {
     if (ds.cz) { touch.customizeSet(ds.cz, Number(e.target.value)); return; }
     const id = ds.set; if (!id) return; const v = Number(e.target.value), s = save.settings; s[id] = v; save.write();
     const out = el('v-' + id); if (out) out.textContent = id === 'fov' ? v + '°' : id === 'sens' ? v.toFixed(2) : Math.round(v * 100) + '%';
-    if (id === 'resScale') gfx.resize(); if (id === 'fov') { gfx.camera.fov = v; gfx.camera.updateProjectionMatrix(); } if (id === 'sfx' || id === 'music') audio.setVolumes(s.sfx, s.music);
+    if (id === 'resScale') gfx.resize(); if (id === 'fov') { gfx.camera.fov = v; gfx.camera.updateProjectionMatrix(); } if (id === 'sfx' || id === 'music' || id === 'voice') audio.setVolumes(s.sfx, s.music, s.voice);
   },
   renderShowroom(dt) {
     if (!show.scene || !show.model) return; show.t += dt;

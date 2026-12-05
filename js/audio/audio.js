@@ -4,8 +4,10 @@
 //
 // Output chain: [battle sounds, loops] -> duckBus -> battleBus -> sfxBus -> sfxLP -+
 //                                  [interface] -> uiBus ---------------------------+-> master -> comp -+
-//                    [music] -> musicGate -> musicDuck -> musicBus ----------------+                   +-> limiter -> clip -> out
+//  [music, js/audio/music.js] -> musicGate -> musicDuck -> musicBus ----------------+                   +-> limiter -> clip -> out
+//                            [voice and radio lines] -> voiceBus ------------------+                   |
 //                                  [big guns] -> gunBus -> gunLP -> gunGate -> gunVol -----------------+
+// The music (slots, crossfades, the battle's intensity, stingers) is js/audio/music.js, loaded when sound first starts.
 // comp glues the mix. The big guns go round it, so a gun beside you really is far louder than one on the horizon; the
 // limiter catches the peaks of many guns at once, and clip is a soft ceiling: the output can never clip.
 
@@ -22,7 +24,8 @@ const SOUND_SPEED = 343;             // m/s: a far gun is seen before it is hear
 let battleBus = null, uiBus = null, scene = 'menu', amb = null, ambTimer = 0;
 const UI_SOUNDS = new Set(['click', 'hover', 'promoted']);
 let white = null, brown = null;
-let sfxVol = 0.8, musicVol = 0.5;
+let sfxVol = 0.8, musicVol = 0.5, voiceVol = 0.8, voiceBus = null;
+const MUSIC_LEVEL = 0.6;   // the music bus at a full Music slider (MUSIC_RULES.level in js/core/musiccfg.js; kept here so it applies before that file loads)
 let underwater = false;
 let voices = 0, guns = 0, lastTail = 0, lastMech = 0, rendering = false;   // rendering: an offline developer render is being set up
 const VOICE_CAP = 28, GUN_CAP = 30;
@@ -46,9 +49,13 @@ const LOOP_CAP = 18;
 let loopTimer = 0;
 const L = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
 
-// music state
-let musicMode = 'off';
-let musicTimer = 0, musicNext = 0, musicBar = 0;
+// music state: 'menu' | 'battle' | 'off'. The manager (js/audio/music.js) is loaded once sound starts; until then the
+// wanted mode and menu screen are only remembered.
+let musicMode = 'off', musicScreen = 'title', musicNation = 'aethia';
+let MusicMod = null, musicLoad = null, mm = null;
+const loadMusic = () => musicLoad || (musicLoad = import('./music.js').then((m) => { MusicMod = m; return m; }).catch(() => null));
+const musicSlot = () => (musicMode === 'battle' ? 'battle' : musicMode === 'menu' ? MusicMod.Music.slotFor(musicScreen, musicNation) : null);
+function applyMusic() { if (mm) try { mm.set(musicSlot()); } catch (e) { /* never throw */ } }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -450,6 +457,7 @@ function duck(secs) {
 }
 function gun(cls, opts) {
   if (!ctx || scene !== 'battle') return;
+  if (mm && opts && opts.own && !rendering) mm.shot();   // the player firing warms the battle music
   try {
     const o = opts || {}, big = cls === 'heavy', lite = !!o.lite, own = !!o.own;
     const s = o.pos ? spatial(o.pos, big ? 700 : 240) : { dist: 0, att: 1, pan: 0 };
@@ -565,6 +573,7 @@ function gun(cls, opts) {
 let smallN = 0;
 function small(id, opts) {
   if (!ctx || scene !== 'battle') return;
+  if (mm && opts && opts.own && !rendering) mm.shot();
   try {
     const o = opts || {}, R = GUN_SOUND_RULES, G = GUN_SOUND[id] || GUN_SOUND_DEFAULT, own = !!o.own, sup = !!o.sup, only = o.layer || '';
     const s = o.pos ? spatial(o.pos, 1) : { dist: 0, pan: 0 }, d = own ? Math.min(s.dist, 2) : s.dist;
@@ -786,86 +795,21 @@ function sweepLoops() {
   for (const [id, lp] of loops) if (now - lp.last > 500) killLoop(id, lp);
 }
 
-// ---------- music: slow minor pads, sparse drums in battle ----------
-const PROG = [
-  [45, 52, 57, 60, 64], // A minor
-  [41, 48, 53, 57, 60], // F
-  [43, 50, 55, 58, 62], // G minor
-  [40, 47, 52, 55, 59], // E minor
-];
-
-function padNote(t, midi, dur, gain, cutoff) {
-  const f = ctx.createBiquadFilter();
-  f.type = 'lowpass'; f.Q.value = 0.6;
-  f.frequency.setValueAtTime(cutoff * 0.6, t);
-  f.frequency.linearRampToValueAtTime(cutoff, t + dur * 0.5);
-  f.frequency.linearRampToValueAtTime(cutoff * 0.5, t + dur + 1.5);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(gain, t + dur * 0.35);
-  g.gain.setValueAtTime(gain, t + dur * 0.7);
-  g.gain.linearRampToValueAtTime(0, t + dur + 1.6);
-  f.connect(g); g.connect(musicGate);
-  const fr = mtof(midi);
-  for (const [w, det] of [['sawtooth', -7], ['triangle', 6]]) {
-    const o = ctx.createOscillator();
-    o.type = w; o.frequency.value = fr; o.detune.value = det;
-    o.connect(f); o.start(t); o.stop(t + dur + 1.7);
-  }
-}
-function drum(t, f0, gain, d) {
-  const o = ctx.createOscillator();
-  o.frequency.setValueAtTime(f0, t);
-  o.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + d);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g); g.connect(musicGate);
-  o.start(t); o.stop(t + d + 0.05);
-}
-function scheduleBar(t) {
-  const battle = musicMode === 'battle';
-  const len = battle ? 4.8 : 7;
-  const ch = PROG[musicBar % PROG.length];
-  const notes = battle ? [ch[0] - 12, ch[0], ch[1], ch[3]] : [ch[0], ch[1], ch[2], ch[4]];
-  for (let i = 0; i < notes.length; i++) padNote(t + i * 0.05, notes[i], len, i === 0 ? 0.075 : 0.05, battle ? 650 : 480);
-  if (!battle && musicBar % 2 === 1) padNote(t + len * 0.5, ch[4] + 12, len * 0.5, 0.025, 900);
-  if (battle) {
-    const step = len / 8;
-    const pat = musicBar % 4 === 3 ? [0, 3, 4, 6, 7] : [0, 3, 4];
-    for (const s of pat) drum(t + s * step, s === 7 ? 95 : 68, s === 0 ? 0.5 : 0.32, 0.4);
-    if (musicBar % 2 === 0) { // low pulse
-      for (let s = 0; s < 8; s += 2) drum(t + s * step + step * 0.5, mtof(ch[0] - 12), 0.12, 0.25);
-    }
-  }
-  musicBar++;
-  return len;
-}
-function musicTick() {
-  if (!ctx || musicMode === 'off' || ctx.state !== 'running') return;
-  try {
-    if (musicNext < ctx.currentTime) musicNext = ctx.currentTime + 0.1;
-    let guard = 0;
-    while (musicNext < ctx.currentTime + 1.2 && guard++ < 4) musicNext += scheduleBar(musicNext);
-  } catch (e) { /* never throw */ }
-}
+// ---------- music: js/audio/music.js plays it; these only say what is wanted ----------
+// mode: 'menu' (the slot follows the menu screen and the side being played), 'battle', or 'off'
 function music(mode) {
   if (mode !== 'menu' && mode !== 'battle') mode = 'off';
   if (mode === musicMode) return;
   musicMode = mode;
-  if (!ctx) return; // applied at init()
-  try {
-    const t = ctx.currentTime;
-    clearInterval(musicTimer); musicTimer = 0;
-    // fade out whatever is ringing, then start the new mode
-    musicGate.gain.cancelScheduledValues(t);
-    musicGate.gain.setTargetAtTime(0, t, 0.25);
-    if (mode !== 'off') {
-      musicGate.gain.setTargetAtTime(1, t + 1.2, 0.3);
-      musicNext = t + 1.3;
-      musicTimer = setInterval(musicTick, 250);
-    }
-  } catch (e) { /* never throw */ }
+  applyMusic(); // (before init(): applied once the manager is made)
+}
+function startMusic() {
+  if (mm || !ctx) return;
+  const c = ctx;
+  loadMusic().then((m) => {
+    if (!m || mm || ctx !== c) return;
+    try { mm = new m.Music(c, musicGate, musicBus, { white, brown }); mm.setAudible(musicVol > 0); applyMusic(); } catch (e) { mm = null; }
+  });
 }
 
 // ---------- lifecycle ----------
@@ -896,16 +840,17 @@ function graph(c, offline) {
   gunVol = ctx.createGain(); gunVol.gain.value = quiet ? 0 : sfxVol * GUN_TRIM;
   gunBus.connect(gunLP); gunLP.connect(gunGate); gunGate.connect(gunVol); gunVol.connect(limiter);
   uiBus = ctx.createGain(); uiBus.gain.value = sfxVol * 0.8; uiBus.connect(master);
-  musicBus = ctx.createGain(); musicBus.gain.value = musicVol * 0.6;
+  musicBus = ctx.createGain(); musicBus.gain.value = musicVol * MUSIC_LEVEL;
   musicBus.connect(master);
   musicDuck = ctx.createGain(); musicDuck.connect(musicBus);
-  musicGate = ctx.createGain(); musicGate.gain.value = 0;
+  musicGate = ctx.createGain();   // (the music manager crossfades its own slots; this stays at 1)
   musicGate.connect(musicDuck);
+  voiceBus = ctx.createGain(); voiceBus.gain.value = voiceVol; voiceBus.connect(master);
   white = makeNoise('white');
   brown = makeNoise('brown');
 }
-const grab = () => [ctx, master, comp, limiter, clip, sfxBus, sfxLP, musicBus, musicGate, musicDuck, duckBus, gunBus, gunLP, gunGate, gunVol, quiet, battleBus, uiBus, white, brown, scene];
-const put = (a) => { [ctx, master, comp, limiter, clip, sfxBus, sfxLP, musicBus, musicGate, musicDuck, duckBus, gunBus, gunLP, gunGate, gunVol, quiet, battleBus, uiBus, white, brown, scene] = a; };
+const grab = () => [ctx, master, comp, limiter, clip, sfxBus, sfxLP, musicBus, musicGate, musicDuck, duckBus, gunBus, gunLP, gunGate, gunVol, quiet, battleBus, uiBus, white, brown, scene, voiceBus];
+const put = (a) => { [ctx, master, comp, limiter, clip, sfxBus, sfxLP, musicBus, musicGate, musicDuck, duckBus, gunBus, gunLP, gunGate, gunVol, quiet, battleBus, uiBus, white, brown, scene, voiceBus] = a; };
 
 function init() {
   try {
@@ -915,7 +860,8 @@ function init() {
     graph(new AC(), false);
     loadSamples(ctx);
     loopTimer = setInterval(sweepLoops, 200);
-    { const m = musicMode === 'off' ? scene : musicMode; musicMode = 'off'; music(m); } // menus have their own calm music from the first click
+    if (musicMode === 'off') musicMode = scene;   // menus have their own music from the first click
+    startMusic();
     wantRun = true; if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch (e) { ctx = null; }
 }
@@ -929,14 +875,18 @@ export const audio = {
   get ready() { return !!ctx; },
   resume() { wantRun = true; try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); } catch (e) { /* ignore */ } },
   suspend() { wantRun = false; try { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); } catch (e) { /* ignore */ } },
-  setVolumes(sfx01, music01) {
+  // the Effects, Music and Voice sliders (0..1). Voice: radio and voice lines (voiceOut); the game has none yet
+  setVolumes(sfx01, music01, voice01) {
     sfxVol = clamp(+sfx01 || 0, 0, 1);
     musicVol = clamp(+music01 || 0, 0, 1);
+    if (voice01 !== undefined) voiceVol = clamp(+voice01 || 0, 0, 1);
     if (!ctx) return;
     try {
+      voiceBus.gain.setTargetAtTime(voiceVol, ctx.currentTime, 0.05);
+      if (mm) mm.setAudible(musicVol > 0);   // at zero the music stops its voices instead of playing them unheard
       sfxBus.gain.setTargetAtTime(sfxVol, ctx.currentTime, 0.05); uiBus.gain.setTargetAtTime(sfxVol * 0.8, ctx.currentTime, 0.05);
       gunVol.gain.setTargetAtTime(quiet ? 0 : sfxVol * GUN_TRIM, ctx.currentTime, 0.05);
-      musicBus.gain.setTargetAtTime(musicVol * 0.6, ctx.currentTime, 0.05);
+      musicBus.gain.setTargetAtTime(musicVol * MUSIC_LEVEL, ctx.currentTime, 0.05);
     } catch (e) { /* ignore */ }
   },
   setListener(pos, fwd) {
@@ -969,7 +919,21 @@ export const audio = {
     } catch (e) { /* ignore */ }
   },
   get scene() { return scene; },
-  get debug() { return { scene, battleGain: battleBus ? +battleBus.gain.value.toFixed(2) : null, loops: loops.size, voices, guns, samples: Object.keys(samples).length, duck: duckBus ? +duckBus.gain.value.toFixed(2) : null, state: ctx ? ctx.state : null, music: musicMode, ambience: !!amb }; },
+  get debug() { return { scene, battleGain: battleBus ? +battleBus.gain.value.toFixed(2) : null, loops: loops.size, voices, guns, samples: Object.keys(samples).length, duck: duckBus ? +duckBus.gain.value.toFixed(2) : null, state: ctx ? ctx.state : null, music: musicMode, musicSlot: mm ? mm.debug : null, ambience: !!amb }; },
+  // the menu screen being shown and the side being played (js/ui/menus.js): which menu music plays (MUSIC_SCREENS)
+  screen(name, nation) { musicScreen = name || 'title'; if (nation) musicNation = nation; if (musicMode === 'menu') applyMusic(); },
+  // how close the player's fight is (js/main.js, a few times a second in battle): metres to the nearest enemy, the
+  // unit's kind ('soldier' | 'ship' | 'sub' | 'air'), seconds since it was last hit. Drives the battle music's high layer.
+  fight(dist, kind, hitAgo) { if (mm) mm.setFight(dist, kind, hitAgo); },
+  // a victory or defeat stinger ('victory' | 'defeat'): the music ducks under it. With the Music slider at zero, the
+  // short win / lose sound plays on the effects instead.
+  stinger(name) {
+    if (!ctx) return;
+    if (!mm || musicVol <= 0) { const s = scene; scene = 'battle'; try { play(name === 'victory' ? 'win' : 'lose'); } finally { scene = s; } return; }
+    try { mm.stinger(name); } catch (e) { /* never throw */ }
+  },
+  /** where a voice or radio line connects (the Voice slider's bus), or null before sound starts */
+  get voiceOut() { return voiceBus; },
   // quiet harbour ambience for the unit showroom: slow water wash and a distant gull now and then
   ambience(on) {
     if (!ctx || !!amb === !!on) return;
@@ -993,17 +957,21 @@ export const audio = {
   cue: play,
   small,
   gun,
-  /** the Effects and Music sliders as set (0..1) */
-  volumes() { return [sfxVol, musicVol]; },
-  /** developer checks: one bar of the battle music into the current (offline) render */
-  musicBar() { if (!ctx) return; const m = musicMode; musicMode = 'battle'; try { musicGate.gain.value = 1; scheduleBar(ctx.currentTime + 0.05); } finally { musicMode = m; } },
+  /** the Effects, Music and Voice sliders as set (0..1) */
+  volumes() { return [sfxVol, musicVol, voiceVol]; },
+  /** developer checks, inside offline(): a slot of the music from the start of the render (heat 0..1 for the battle) */
+  musicInto(slot, secs = 6, heat = 0) { if (!ctx || !MusicMod) return; new MusicMod.Music(ctx, musicGate, musicBus, { white, brown }, true).render(slot, secs, heat); },
+  /** developer checks: a few bars of the battle music into the current (offline) render */
+  musicBar() { this.musicInto('battle', 5, 0); },
+  /** the music module once loaded (checks) */
+  loadMusic,
   // Developer check (js/debug.js): renders what fn() plays through the whole output chain into a buffer, not the speakers.
   async offline(secs, fn, sr = 48000) {
     const OC = window.OfflineAudioContext;
     if (!OC) return null;
     const oc = new OC(2, Math.ceil(secs * sr), sr);
     if (!Object.keys(samples).length) samplesReady = null;
-    await loadSamples(oc);              // decoding only: nothing is swapped while the files load
+    await loadSamples(oc); { const m = await loadMusic(); if (m) await m.makeHits(sr); }   // decoding and the music's hit cache only: nothing is swapped meanwhile
     const keep = grab(), keepL = { ...L }, counts = [voices, guns];
     try {
       graph(oc, true); scene = 'battle'; rendering = true; guns = 0;

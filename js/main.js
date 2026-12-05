@@ -36,6 +36,15 @@ import { device, guard, assetTier } from './gfx/perf.js';
 const STEP = 1 / 60, _a = new V3(), _b = new V3();
 let last = 0, acc = 0, fpsT = 0, fpsN = 0, fpsWatch = 0, orbit = 0, deadT = 0;
 let fpview = null;
+// how close the player's fight is, for the battle music's high layer (js/audio/music.js, MUSIC_RULES.heat): metres to the
+// nearest live enemy, the unit's kind and seconds since it was last hit. Sent four times a second during a battle.
+let fightT = 0;
+function fightNow() {
+  const u = player.unit; if (!u || !u.alive) { audio.fight(Infinity, 'ship', 99); return; }
+  const kind = u.kind === 'soldier' ? 'soldier' : u.kind === 'sub' ? 'sub' : u.isAir ? 'air' : 'ship', U = world.units;
+  let best = Infinity; for (let i = 0; i < U.length; i++) { const e = U[i]; if (e.alive && e.nation !== u.nation) { const d = e.pos.distanceToSquared(u.pos); if (d < best) best = d; } }
+  audio.fight(Math.sqrt(best), kind, world.t - (u.lastHitT ?? -99));
+}
 import('./sim/v2/fpview.js').then((m) => { fpview = m.fpview; }).catch((e) => console.warn('v2 first-person view not loaded: ' + e.message));
 const wakeList = [], shipList = [];
 
@@ -106,7 +115,7 @@ export const app = {
         this.state = 'menu'; el('boot').hidden = true;
         // the first launch of a save opens on the story's intro (js/ui/intro.js; never on a test page unless ?intro=1), then the title
         if (intro.wanted()) intro.start(menus, 'title', true); else menus.show('title');
-        audio.setVolumes(save.settings.sfx, save.settings.music);
+        audio.setVolumes(save.settings.sfx, save.settings.music, save.settings.voice);
         const q = new URLSearchParams(location.search);
         // Ctrl is the plane's throttle-down key and Ctrl+W closes a browser tab: ask before leaving a battle
         addEventListener('beforeunload', (e) => { if (this.state === 'battle' && !input.noLock) { e.preventDefault(); e.returnValue = ''; } });
@@ -181,6 +190,7 @@ export const app = {
       if (this.state === 'dead') { deadT -= dt; if (deadT <= 0) { if (battle.active) this.redeploy(); else this.state = 'over'; } }
     }
     audio.setScene(this.state === 'battle' || this.state === 'dead' ? 'battle' : 'menu');
+    if ((this.state === 'battle' || this.state === 'dead') && (fightT -= dt) <= 0) { fightT = 0.25; fightNow(); }
     this.syncHud();
     const showroom = menus.showroomActive && (this.state === 'select' || this.state === 'menu'); audio.ambience(showroom);
     if (showroom) { menus.renderShowroom(dt); input.endFrame(); return; } // the battle above still ran; it is just not drawn or heard

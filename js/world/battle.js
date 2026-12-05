@@ -178,7 +178,7 @@ export const battle = {
     if (!this.active) return; this.active = false; this.endT = world.t + 9; world.over = winner; this.lastWinner = winner;
     const won = winner === world.playerNation; if (won) save.stats.battlesWon++; else save.stats.battlesLost++; save.write();
     world.onBattleEnd && world.onBattleEnd(won);
-    audio.play(won ? 'win' : 'lose');
+    audio.stinger(won ? 'victory' : 'defeat');   // the music's stinger (js/audio/music.js), or the short win / lose sound with the music off
     world.say(`${NATIONS[otherNation(winner)].adj} carrier lost. ${NATIONS[winner].name} holds the sea.`, won ? 'win' : 'bad');
   },
   update(dt) {
