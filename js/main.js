@@ -32,6 +32,7 @@ import { loadPeople } from './units/v2/people.js';
 import { loadGear } from './units/v2/gear.js';
 import { loading, breathe } from './core/loading.js';
 import { device, guard, assetTier } from './gfx/perf.js';
+import { dropAfterBattle } from './ui/skinsui.js';
 
 const STEP = 1 / 60, _a = new V3(), _b = new V3();
 let last = 0, acc = 0, fpsT = 0, fpsN = 0, fpsWatch = 0, orbit = 0, deadT = 0;
@@ -72,7 +73,7 @@ export const app = {
         world.onBattleStart = () => econ.startBattle();
         world.onAdd = (u) => { if (!battle.spawning) battle.dressRandom(u); }; // not the unit the player is about to take
         wrecks.paintFn = applyPaint;
-        world.onBattleEnd = (won) => { econ.finish(won); store.refresh(); }; // with an account: send the result to be checked, then take the server's balance
+        world.onBattleEnd = (won) => { const sum = econ.finish(won); dropAfterBattle(!!(sum && sum.played)); store.refresh(); };   // (and the weekly free skin drop: js/ui/skinsui.js) // with an account: send the result to be checked, then take the server's balance
         if (store.signedIn) store.refresh(); store.wireReports();
         world.onPay = (u, by) => {
           const pu = player.unit; if (!pu || u.nation === world.playerNation || !(this.state === 'battle' || this.state === 'dead')) return null;

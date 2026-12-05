@@ -28,10 +28,13 @@ import { loadout } from '../core/loadout.js';
 import { buildGun, guns } from '../units/v2/guns.js';
 import { GUN, ATT, SHIELD, shieldsFor, gunStats, noneName, CLASS_NAMES, SLOT_NAMES, MELEE_BY, meleeFor } from '../core/arsenal.js';
 import { buildShield, shields } from '../units/v2/shields.js';
-import { melee } from '../units/v2/melee.js';
+import { melee, buildMelee } from '../units/v2/melee.js';
 import { meleeView } from '../sim/v2/meleeview.js';
 import { animOf } from '../sim/v2/meleeanim.js';
 import { studio } from './studio.js';
+import { skinsUi, sk, oddsScreen, dropScreen, resultsLine } from './skinsui.js';
+import { skinInv } from '../core/skininv.js';
+import { SKIN } from '../core/skins.js';
 import { intro } from './intro.js';
 import { STORY_RULES, STORY_TEXT, NATION_LORE, CHAPTERS, chapterFor, chapterState, loreLine } from '../core/story.js';
 
@@ -249,12 +252,12 @@ const SCREENS = {
   // Armory (marines only): Loadout (the six slots a marine carries), Gunsmith (js/ui/gunsmith.js) and Outfits (helmets,
   // uniforms, accessories). Built from the Hangar's shared parts; the studio drawn behind it is armoryLook() below (js/ui/studio.js).
   armory: () => {
-    const tabs = [['loadout', 'Loadout'], ['guns', 'Gunsmith'], ['outfits', 'Outfits']], kinds = [['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']];
+    const tabs = [['loadout', 'Loadout'], ['guns', 'Gunsmith'], ['outfits', 'Outfits'], ['skins', 'Skins']], kinds = [['helmet', 'Helmets'], ['uniform', 'Uniforms'], ['accessory', 'Accessories']];
     const list = am.tab === 'outfits' ? ITEMS.filter((i) => i.kind === am.kind && ready(i.id)) : [];
     return `<div class="screen armory"><div class="topbar"><h1>Armory</h1><span style="display:flex;gap:.8em;align-items:center">${wallet()}${store.enabled ? '<button class="btn small" data-store>Get Credits</button>' : ''}<button class="btn small" data-back>Back</button></span></div>
       <div class="unitsel${am.tab === 'guns' ? ' gsm' : ''}"><div class="unitlist"><div class="seg htabs">${tabs.map((t) => `<button data-atab="${t[0]}" class="${am.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
-        <div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>
-        ${am.tab === 'loadout' ? loadoutList() : am.tab === 'guns' ? gunsmith.list(hg.nation) : `<div class="seg htabs" style="margin:.2em 0 .5em">${kinds.map((t) => `<button data-akind="${t[0]}" class="${am.kind === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+        ${am.tab === 'skins' ? '' : `<div class="seg" style="margin:.7em 0">${['aethia', 'extro'].map((n) => `<button data-hnation="${n}" class="${hg.nation === n ? 'on' : ''}" style="color:${NATIONS[n].color}">${NATIONS[n].name}</button>`).join('')}</div>`}
+        ${am.tab === 'loadout' ? loadoutList() : am.tab === 'guns' ? gunsmith.list(hg.nation) : am.tab === 'skins' ? skinsUi.list() : `<div class="seg htabs" style="margin:.2em 0 .5em">${kinds.map((t) => `<button data-akind="${t[0]}" class="${am.kind === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
         ${am.kind === 'accessory' ? `<p class="hnote">Wear up to ${MAX_ACCESSORIES} at once, one per slot. Wearing now: ${cosmetics.set(hg.nation).acc.length}.</p>` : ''}${list.map(itemRow).join('')}`}
         </div><div class="hdrag" id="hdrag"></div><div class="unitinfo" id="hinfo"></div></div></div>`;
   },
@@ -278,9 +281,12 @@ const SCREENS = {
       ${xrow('Kills and assists', x.kills)}${xrow('Participation', x.participation)}${xrow('Win bonus', x.win)}
       <div class="stat total"><span>This battle${x.mult > 1 ? ` <em>includes +${Math.round((x.mult - 1) * 100)}% XP</em>` : ''}${x.eased ? ` <em>a big battle: XP above ${fmtXp(XP.soft.from)} counts for less</em>` : ''}</span><span>+${fmtXp(x.total)} XP</span></div>
       <div class="xpanim" id="xpanim">${badge(p0.rank.n, 3.6)}<div><b id="xa-name">${p0.rank.name}</b><i><u id="xa-fill" style="width:${(p0.frac * 100).toFixed(1)}%"></u></i><span id="xa-text">${xpLine(p0, x.from)}</span></div></div>
-      <div class="prows">${ups}</div>
+      <div class="prows">${ups}</div>${resultsLine()}
       <div class="actions"><button class="btn primary" data-continue>Next battle</button></div></div></div>`;
   },
+  // weapon skins (item 13, js/ui/skinsui.js): the chance of every rarity, and the free drop's reveal
+  skinodds: () => oddsScreen(),
+  skindrop: () => dropScreen(),
   pause: () => `<div class="screen center"><div class="panel" style="width:26em;text-align:center"><h2>Paused</h2>
       <div class="menu" style="width:100%;margin:0"><button class="btn primary" data-resume>Resume</button><button class="btn" data-change>Change unit</button><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="howto">How to Play</button><button class="btn" data-menu>Main menu</button></div>
       <div style="margin-top:1em;text-align:left">${fastRow().replace('width:24em', '')}</div></div></div>`,
@@ -419,9 +425,10 @@ function meleeInfo(box) {
 // ---- the Armory's melee preview: a pair of first-person arms of its own, holding the weapon picked and playing its
 // animations (the same tracks and the same player as in battle: js/sim/v2/meleeanim.js, meleeview.js), drawn over the studio.
 // Built the first time the melee slot is opened; nothing at game start. ----
-const mp = { scene: null, cam: null, arms: null, key: '', view: null, id: '', anim: '', t: 0, len: 0, cue: 0 };
+const mp = { scene: null, cam: null, arms: null, key: '', view: null, id: '', skin: '', anim: '', t: 0, len: 0, cue: 0 };
 function meleePlay(anim) { const c = MELEE_BY[mp.id]; if (!c) return; mp.anim = anim; mp.t = 0; mp.len = anim === 'equip' ? c.equip : c.inspect; mp.cue = 0; }
-function meleePreview(id, nat) {
+// skin: a knife finish to hold (the Skins tab's "Inspect in your hands"); '' = the plain knife
+function meleePreview(id, nat, skin = '') {
   if (!mp.scene) {
     mp.scene = new THREE.Scene(); mp.cam = new THREE.PerspectiveCamera(40, 1, 0.02, 8); mp.view = meleeView();
     const sun = new THREE.DirectionalLight(0xffe6c8, 1.7); sun.position.set(-0.5, 1, 0.8); mp.scene.add(sun, new THREE.HemisphereLight(0xcfd8e2, 0x2a2622, 0.6));
@@ -434,11 +441,11 @@ function meleePreview(id, nat) {
     mp.arms.traverse((o) => { o.frustumCulled = false; o.castShadow = false; }); mp.scene.add(mp.arms); mp.key = key;
   }
   melee.need(); if (!melee.warm) melee.warm = (m) => { for (const k of ['map', 'normalMap', 'aoMap']) if (m[k]) gfx.renderer.initTexture(m[k]); };
-  if (mp.id !== id) { mp.id = id; meleePlay('inspect'); }
+  if (mp.id !== id || mp.skin !== skin) { mp.id = id; mp.skin = skin; meleePlay('inspect'); }
 }
 function meleePreviewDraw(dt) {
   if (!mp.arms || !mp.id) return;
-  mp.view.set(mp.arms, mp.id);
+  mp.view.set(mp.arms, mp.id, mp.skin);
   if (mp.anim) {
     mp.t += dt; const A = animOf(mp.id, mp.anim), cues = A && A.sounds;
     if (cues) { const k = A.len / mp.len; while (mp.cue < cues.length && mp.t * k >= cues[mp.cue][0]) { const q = cues[mp.cue++]; audio.play(q[1], { ui: true, pitch: q[2] || 1, vol: (q[3] ?? 1) * 0.7 }); } }
@@ -451,6 +458,8 @@ function meleePreviewDraw(dt) {
   const R = gfx.renderer, ac = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(mp.scene, c); R.autoClear = ac;
 }
 const turnNote = () => (input.mode === 'touch' ? 'Drag to turn, pinch to zoom' : 'Drag to turn, wheel to zoom');
+// a carried gun ({ id, fit }) with the skin equipped on it (js/core/skininv.js), for the Loadout's bench and the marine on show
+const withSkin = (g) => { const l = g && skinInv.look(g.id); return l ? { ...g, skin: l.skin, kc: l.kc } : g; };
 const fitWords = (id, fit) => loadout.slots(id).filter((s) => fit[s]).map((s) => ATT[fit[s]].name).join(', ') || 'No attachments';
 function loadoutList() {
   const s = loadout.carry(hg.nation), N = NATIONS[hg.nation];
@@ -505,8 +514,13 @@ function hangarPreview() {
   // the Gunsmith: the gun on the bench, with the part being tried on, side on at first (then it turns slowly over the studio's turntable, still while dragged)
   const tab = tabNow(), bench = (gun) => { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'gun', gun }); if (was !== 'gun' && show.pivot) show.pivot.rotation.y = 0; };
   if (tab === 'guns') return bench(gunsmith.preview(hg.nation));
+  // the Skins tab: the skinned gun on the bench, a knife on the stand or in a pair of hands (js/ui/skinsui.js)
+  if (tab === 'skins') { const p = skinsUi.preview(); if (!p) { showroomSet({ nation: hg.nation, unit: 'marine' }); return; }
+    if (p.unit === 'gun') return bench(p.gun);
+    if (p.unit === 'melee') { showroomSet({ nation: hg.nation, unit: 'melee', melee: p.melee }); meleePreview(p.melee, hg.nation, p.skin); return; }
+    const was = show.unit; showroomSet({ nation: hg.nation, unit: 'knife', melee: p.melee, skin: p.skin }); if (was !== 'knife' && show.pivot) show.pivot.rotation.y = 0; return; }
   // the Loadout: the gun in the slot as it is fitted, or the marine as dressed for a slot that holds nothing yet
-  if (tab === 'loadout') { const L = LOADOUT_SLOTS.find((x) => x.k === am.slot), s = loadout.carry(hg.nation); if (L && L.gun) return bench({ id: s[L.k].id, fit: s[L.k].fit });
+  if (tab === 'loadout') { const L = LOADOUT_SLOTS.find((x) => x.k === am.slot), s = loadout.carry(hg.nation); if (L && L.gun) return bench(withSkin({ id: s[L.k].id, fit: s[L.k].fit }));
     /* a melee weapon in the hands (meleePreview) */ if (L && L.melee) { const id = am.melee ?? s.melee; if (MELEE_BY[id] && MELEE_BY[id].ready) { showroomSet({ nation: hg.nation, unit: 'melee', melee: id }); meleePreview(id, hg.nation); return; } }
     /* the shield on show, turning */ if (L && L.shield && SHIELD[am.shield ?? s.shield]) { const was = show.unit; showroomSet({ nation: hg.nation, unit: 'shield', shield: am.shield ?? s.shield }); if (was !== 'shield' && show.pivot) show.pivot.rotation.y = Math.PI + 0.15; return; }   /* (its face to the viewer first) */showroomSet({ nation: hg.nation, unit: 'marine', outfit: cosmetics.outfit(hg.nation) }); return; }
   if (tab === 'names') { showroomSet({ nation: hg.nation, unit: hg.unit, paint: cosmetics.paintFor(hg.nation, hg.unit) }); return; } // the unit as it is painted now
@@ -551,6 +565,7 @@ function hangarInfo() {
   const tab = tabNow();
   if (tab === 'guns') { const box = el('hinfo'); if (box) box.innerHTML = gunsmith.info(hg.nation); return; }   // (the reticle's picture is drawn with the next frame: renderShowroom)
   if (tab === 'loadout') return loadoutInfo();
+  if (tab === 'skins') { const box = el('hinfo'); if (box) box.innerHTML = skinsUi.info(hg.nation); return; }
   if (tab === 'names') return nameInfo();
   const box = el('hinfo'), it = ITEM[hg.sel]; if (!box || !it) return;
   const own = cosmetics.owns(it.id), eq = cosmetics.isEquipped(hg.nation, it.id, hg.unit), short = Math.max(0, it.price - econ.credits), T = TIERS[it.tier];
@@ -604,17 +619,21 @@ function showroomSet(custom = null) {
     show.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 4000); show.pivot = new THREE.Group(); show.scene.add(show.pivot);
   }
   const emblem_ = custom && custom.emblem !== undefined ? custom.emblem : cosmetics.emblemFor(nation_);
-  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') + (custom.gun ? ':' + guns.version : '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) + loadout.carry(nation_).shield + shields.version : '') + (unit_ === 'shield' ? ':' + custom.shield + ':' + shields.version : '');
+  const key = nation_ + ':' + unit_ + ':' + emblem_ + (custom ? ':' + (custom.paint || '') + ':' + JSON.stringify(custom.outfit || '') + JSON.stringify(custom.gun || '') + (custom.gun ? ':' + guns.version : '') : '') + (unit_ === 'marine' ? JSON.stringify(loadout.carry(nation_).main) + loadout.carry(nation_).shield + shields.version : '') + (unit_ === 'shield' ? ':' + custom.shield + ':' + shields.version : '') + (unit_ === 'knife' ? ':' + custom.melee + ':' + custom.skin + ':' + melee.version : '') + (unit_ === 'marine' ? ':' + JSON.stringify(skinInv.look(loadout.carry(nation_).main.id)) : '');
+  if (unit_ === 'knife') melee.need();
   if (unit_ === 'shield' || (unit_ === 'marine' && loadout.carry(nation_).shield)) shields.need();   // and a shield's
   if (unit_ === 'marine' || unit_ === 'gun') guns.need();   // the Hangar's marine and the Gunsmith's bench: gun model files are wanted from here on
   show.unit = unit_; show.custom = custom; show.paint = custom ? custom.paint || '' : cosmetics.paintFor(nation_, unit_);
   if (!show.cache[key]) {
     const nation = nation_, unit = unit_; // the build below uses these names
-    let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: loadout.carry(nation).main, shield: loadout.carry(nation).shield || undefined }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
+    let g; if (unit === 'marine') { g = buildSoldier(nation, { role: 'marine', ...(custom && custom.outfit ? custom.outfit : cosmetics.outfit(nation)), gun: withSkin(loadout.carry(nation).main), shield: loadout.carry(nation).shield || undefined }); g.userData.size = 2.6; g.userData.lift = 0; } // (holding the main gun as fitted in the Gunsmith)
     else if (unit === 'shield') { g = new THREE.Group(); const m = buildShield(custom.shield, nation, { lod: 0 }), h = m.userData.cfg.h; g.add(m); g.userData.size = Math.max(1.5, h * 1.25); g.userData.lift = h > 1.5 ? 0.02 : 0.5; g.userData.shield = true; }   // a shield on show in the Armory: standing, turning
     else if (unit === 'melee') { g = new THREE.Group(); g.userData.size = 1.6; g.userData.lift = 0; g.userData.melee = true; }   // (the weapon itself is drawn in a pair of hands, over the room: meleePreviewDraw)
+    else if (unit === 'knife') { // a knife on the Skins tab's stand: side on at chest height, turning (item 13)
+      g = new THREE.Group(); const m = buildMelee(custom.melee, { lod: 0, skin: custom.skin }), turn = new THREE.Group(); m.position.set(0, 0, 0); turn.rotation.set(0, Math.PI / 2, 0); turn.add(m); g.add(turn);
+      g.userData.size = 0.3; g.userData.lift = 1.3; g.userData.gun = true; }
     else if (unit === 'gun') { // a gun on the Gunsmith's bench: held at chest height, turned side on, its middle over the pivot
-      g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0 }), ud = m.userData, turn = new THREE.Group();
+      g = new THREE.Group(); const m = buildGun(custom.gun.id, custom.gun.fit, { lod: 0, skin: custom.gun.skin || null, kc: custom.gun.kc ?? null }), ud = m.userData, turn = new THREE.Group();
       if (ud.beam) { ud.beam.visible = false; if (ud.beam.userData.dot) ud.beam.userData.dot.visible = false; }   // on the bench the laser unit shows; its beam and dot are not drawn
       // (a machine pistol says where it ends at the back, rearZ: it is centred and sized by its real length, stock and suppressor and all)
       const mp = ud.rearZ !== null && ud.rearZ !== undefined;
@@ -628,11 +647,11 @@ function showroomSet(custom = null) {
   if (show.model) show.pivot.remove(show.model);
   show.model = show.cache[key]; show.model.position.y = show.model.userData.lift; show.pivot.add(show.model);
   const s = show.model.userData.size; show.ring.scale.setScalar(s * 0.62); show.dist = s * 1.85 + 3; /* far enough that the whole unit fits between the two panels at any angle */ show.h = s * 0.26 + 1.0; show.look = show.model.userData.lift + s * 0.07;
-  show.scene.environmentIntensity = unit_ === 'gun' ? 2.2 : 0.6; // (a dark gun needs more of the sky on it to show its shape)
+  show.scene.environmentIntensity = (unit_ === 'gun' || unit_ === 'knife') ? 2.2 : 0.6; // (a dark gun needs more of the sky on it to show its shape)
   // a gun is sized to the gap between the two panels (wide on a desktop, narrow on a phone), whatever is fitted to its muzzle
-  if (unit_ === 'gun') { const dr = el('hdrag'), free = dr && dr.clientWidth ? dr.clientWidth / innerWidth : 0.45; show.dist = Math.max(s * 1.1, s / (0.78 * free * 2 * Math.tan((16 * Math.PI) / 180) * (gfx.w / gfx.h)) / 1.27); show.h = show.model.userData.lift + s * 0.08; show.look = show.model.userData.lift; show.ring.scale.setScalar(0.7); }
+  if (unit_ === 'gun' || unit_ === 'knife') { const dr = el('hdrag'), free = dr && dr.clientWidth ? dr.clientWidth / innerWidth : 0.45; show.dist = Math.max(s * 1.1, s / (0.78 * free * 2 * Math.tan((16 * Math.PI) / 180) * (gfx.w / gfx.h)) / 1.27); show.h = show.model.userData.lift + s * 0.08; show.look = show.model.userData.lift; show.ring.scale.setScalar(0.7); }
   show.ring.material.color.set(NATIONS[nation_].color);
-  armoryLook(cur === 'armory', unit_ === 'gun', nation_);
+  armoryLook(cur === 'armory', unit_ === 'gun' || unit_ === 'knife', nation_);
 }
 
 export const menus = {
@@ -640,7 +659,8 @@ export const menus = {
   init(a) {
     app = a; root = el('screens');
     guns.onLoad(() => { if (show.model && show.model.userData.gun && show.custom) showroomSet(show.custom); });
-    shields.onLoad(() => { if (show.model && show.custom && (show.unit === 'shield' || show.unit === 'marine') && this.showroomActive) showroomSet(show.custom); });   // a shield's model file arrived   // a gun's model file arrived: the bench takes it
+    shields.onLoad(() => { if (show.model && show.custom && (show.unit === 'shield' || show.unit === 'marine') && this.showroomActive) showroomSet(show.custom); });
+    melee.onLoad(() => { if (show.model && show.custom && show.unit === 'knife' && this.showroomActive) showroomSet(show.custom); });   // a knife's model file arrived: the Skins tab's stand takes it   // a shield's model file arrived   // a gun's model file arrived: the bench takes it
     // the account's balance arrives a moment after the page: the screens that show Credits redraw when it does
     store.onChange = () => { if (cur === 'title' || cur === 'units' || (shop() && !typing()) || cur === 'ranks') this.refresh(); };
     // Enter in a name box presses its button; typing a different unit name takes back a "Confirm"
@@ -668,7 +688,7 @@ export const menus = {
     // first play (and the first visit after signing in to a fresh account): the title screen asks for a callsign, once
     if (name === 'title' && names.ask) { name = 'callsign'; cs.first = true; cs.msg = ''; stack = []; }
     else if (name === 'callsign' && cur !== 'callsign') { cs.first = !!o.first; cs.msg = ''; }
-    if (cur && cur !== 'intro' && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'armory' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize' || name === 'warreport')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
+    if (cur && cur !== 'intro' && name !== cur && ((name === 'callsign' && !cs.first) || name === 'settings' || name === 'howto' || name === 'pay' || name === 'hangar' || name === 'armory' || name === 'store' || name === 'account' || name === 'ranks' || name === 'customize' || name === 'warreport' || name === 'skinodds' || name === 'skindrop')) stack.push(cur); else if (name === 'title' || name === 'pause' || (name === 'units' && o.redeploy)) stack = [];
     if (name === 'results') opts = o;
     if (name === 'units') { opts = o; if (o.redeploy) nation = world.playerNation; }
     if ((name === 'hangar' || name === 'armory') && !hg.seen) { hg.seen = true; hg.nation = world.playerNation || nation; }   // the first visit opens on the nation being played
@@ -777,6 +797,9 @@ export const menus = {
     }
     if (d.htab) { hg.tab = d.htab; hg.confirm = ''; hg.msg = ''; hg.ntext = ''; return this.refresh(); }
     // ---- the Armory: its tabs, the outfit kinds, the Loadout's slots, and the jump from a carried gun to the Gunsmith ----
+    // ---- weapon skins (item 13): the Skins tab's own clicks, and Equip on the drop screen ----
+    if (cur === 'armory' && am.tab === 'skins') { const r = skinsUi.click(d); if (r === 'reveal') { this.show('skindrop'); return; } if (r) { const a = root.querySelector('.unitlist'), ya = a ? a.scrollTop : 0; this.refresh(); const a2 = root.querySelector('.unitlist'); if (a2) a2.scrollTop = ya; return; } }
+    if (d.skdropequip) { const it = skinInv.item(+d.skdropequip); if (it && skinInv.equipped(SKIN[it.s].item) !== it) skinInv.equip(it.u); t.textContent = 'Equipped'; return; }
     if (d.atab) { am.tab = d.atab; hg.confirm = ''; hg.msg = ''; gunsmith.reset(); return this.refresh(); }
     if (d.akind) { am.kind = d.akind; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
     if (d.aslot) { am.slot = d.aslot; hg.confirm = ''; hg.msg = ''; return this.refresh(); }
@@ -838,12 +861,12 @@ export const menus = {
   renderShowroom(dt) {
     if (!show.scene || !show.model) return; show.t += dt;
     const inStudio = cur === 'armory' && studio.on;   // the Armory: the studio turns the item (slowly; still while dragged, again after a pause) and eases its rim light
-    if (inStudio) show.pivot.rotation.y += studio.update(dt, hg.drag, show.unit === 'gun', show.unit !== 'melee');
+    if (inStudio) show.pivot.rotation.y += studio.update(dt, hg.drag, show.unit === 'gun' || show.unit === 'knife', show.unit !== 'melee');
     else if (!hg.drag && show.unit !== 'gun') show.pivot.rotation.y += dt * (shop() ? 0.22 : 0.35);
     if (cur === 'armory' && am.tab === 'guns') gunsmith.drawReticle(hg.nation, show.t, gfx.renderer);   // the reticle's picture, before the frame (it uses a corner of this canvas; Prismatic drifts)
     const c = show.cam, a = 0.5, z = shop() ? hg.zoom : 1; c.aspect = gfx.w / gfx.h; c.updateProjectionMatrix();
     // the Gunsmith's gun sits in the middle of the gap between the panels, not of the screen
-    const dr = show.unit === 'gun' ? el('hdrag') : null;
+    const dr = show.unit === 'gun' || show.unit === 'knife' ? el('hdrag') : null;
     if (dr) { const r = dr.getBoundingClientRect(); c.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (r.left + r.width / 2), 0, innerWidth, innerHeight); } else if (c.view) c.clearViewOffset();
     c.position.set(Math.sin(a) * show.dist * 1.25 * z, show.h + show.dist * 0.2 * z, Math.cos(a) * show.dist * 1.25 * z); c.lookAt(0, show.look, 0);
     if (show.unit === 'marine') animateSoldier(show.model, shop() ? 'idle' : 'aim', show.t, 0, 0);
