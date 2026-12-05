@@ -328,7 +328,7 @@ html:not(.mobile) .screen.armory .unitsel.gsm { grid-template-columns: 27em 1fr 
 #h-shield.busy { color: var(--warn); }
 
 /* ---- the story (item 11): lore lines, the intro, the War Report ---- */
-#boot-lore { max-width: 34em; margin-top: 1.4em; text-align: center; }
+#boot-lore { max-width: 34em; margin-top: 1.4em; text-align: center; } html:not(.mobile) #boot-lore { font-size: 1.3em; }
 .lorehead { color: var(--accent); font-size: .72em; letter-spacing: .24em; text-transform: uppercase; }
 .loretext { margin: .45em 0 0; color: var(--ink); font-style: italic; line-height: 1.5; opacity: .9; }
 .lorecell { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 1.6em 2.4em; pointer-events: none !important; }
