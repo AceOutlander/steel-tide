@@ -28,9 +28,9 @@ export const STUDIO = {
   // the contact shadow on the pedestal top (a gun hovers over it: its shadow is wider and fainter)
   shadow: { strength: 0.62, gunStrength: 0.32, placeholder: P },
   // lights: a white key from above-front, a rim from behind in the nation's colour, a little fill from the sky
-  key: { color: '#fff3e6', intensity: 3.2, at: [0.7, 2.6, 2.2], placeholder: P },
+  key: { color: '#fff3e6', intensity: 4.8, at: [0.7, 2.6, 2.2], placeholder: P },
   rim: { aethia: '#4aa3ff', extro: '#ff7a3a', intensity: 8, at: [-1.6, 1.8, -2.4], ease: 0.35, placeholder: P },   // ease: seconds to get most of the way to the new colour
-  fill: { sky: '#9fb3c8', ground: '#0b0d10', intensity: 0.35, env: 0.45, envGun: 1.1, exposure: 0.55, placeholder: P },
+  fill: { sky: '#9fb3c8', ground: '#0b0d10', intensity: 0.5, env: 0.6, envGun: 1.1, exposure: 0.55, placeholder: P },
   // the haze: a soft light behind the item (tinted a little by the rim colour), and faint weapon racks far back (PC only)
   haze: { color: '#7f93a8', strength: 0.24, tint: 0.25, back: 7, wide: 15, high: 8, placeholder: P },
   racks: { on: true, strength: 0.12, back: 10.5, wide: 20, high: 4.4, y: 2.6, placeholder: P },
