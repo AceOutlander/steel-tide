@@ -1,5 +1,15 @@
 # Steel Tide: changelog and decisions
 
+## Beta 0.19.21 (weapon skins)
+
+- **Weapon skins:** 11 rarities from Common to Godly, each with its own colour; Exotic and up are animated. The
+  first set: 11 M4A1 skins (Rusted to Leviathan) and 5 Karambit finishes (Tidal to Aethian Dawn).
+- **How you get them:** a free drop after battles (up to 7 a week) and Trade-up (10 skins of one rarity for one of
+  the next). The chance of every rarity is shown under Drop chances. No paid boxes, no trading. Buying a chosen skin,
+  the Battle Pass and events are coming later.
+- **Kill Counter** versions count your kills, and the new Skins tab has a 3D inspect view; press X in battle to show
+  your skin off. Skins are looks only: same stats, size, sight line and muzzle.
+
 ## Beta 0.19.20 (new music)
 
 - **New music, our own:** a main theme, an Aethia theme (strings, horn, sea), an Extro theme (heavy industrial
